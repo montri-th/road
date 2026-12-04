@@ -141,6 +141,8 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 .sym-doh { width: 18px; height: 6px; border-radius: 2px; background: var(--series-8-fill); box-shadow: inset 0 0 0 1px var(--border-default); }
 .sym-drr { width: 18px; height: 4px; margin-top: 1px; border-radius: 2px; background: var(--series-10-fill); box-shadow: inset 0 0 0 1px var(--border-default); }
 .sym-exat { width: 18px; height: 6px; border-radius: 2px; background: var(--series-2-fill); box-shadow: inset 0 0 0 1px var(--border-default); }
+.sym-bma { width: 18px; height: 3px; margin-top: 2px; border-radius: 2px; background: var(--series-6-fill); box-shadow: inset 0 0 0 1px var(--border-default); }
+.sym-pty { width: 18px; height: 3px; margin-top: 2px; border-radius: 2px; background: var(--series-6-fill); box-shadow: inset 0 0 0 1px var(--border-default); outline: 1px dashed var(--border-default); outline-offset: 1px; }
 .sym-province { width: 14px; height: 11px; border: 1.5px solid var(--border-emphasis); border-radius: 2px; }
 .sym-plain { display: none; }
 .metric-volume { padding-left: 26px; }
@@ -211,6 +213,15 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 .tone-toll .status-dot { background: var(--state-info-content); }
 .tone-info .status-dot { background: var(--text-disabled); }
 .status-row .source-link { padding-top: 2px; }
+/* Pattaya City evidence (0.3.0): one row per document; the kind of document as a neutral pill, never a colour code. */
+.subhead { font-size: 13px; font-weight: 700; margin: 14px 0 4px; display: flex; align-items: baseline; gap: 6px; }
+.pattaya-fact { font-size: 13px; margin: 4px 0; }
+.evidence-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
+.evidence-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border-hairline); font-size: 13px; }
+.evidence-row:last-child { border-bottom: 0; }
+.evidence-row .evidence-text { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.evidence-row .evidence-text small { font-size: 12px; color: var(--text-secondary); }
+.evidence-list > .evidence-row:not(:has(.status-pill)) { grid-template-columns: minmax(0, 1fr) auto; }
 
 /* Agency ranking (records per responsible agency in the research master) */
 .agency-list { list-style: none; padding: 0; display: grid; gap: 4px; }

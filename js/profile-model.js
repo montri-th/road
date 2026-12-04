@@ -13,14 +13,24 @@ import {KIND, provinceByCode, highwayNumber} from './model.js';
  * Top rows of a series whose record is in the scope (or every row when no scope). `rows`: data/road.json
  * traffic[series]; `sectionById`; `scopeIds`: Set of record ids after the filters, or null.
  */
+/** The first finding's province share is read over this many of the busiest rows of the scope. */
+export const SHARE_TOP = 100;
+
 export function computeInsight(rows = [], {sectionById = new Map(), scopeIds = null, top = 3, meta = {}} = {}) {
-  const inScope = rows.filter(r => r.id && sectionById.has(r.id) && (!scopeIds || scopeIds.has(r.id)));
+  // A row stands on its own record, else on the first other drawn line of its route in the scope (DRR `ids`, 0.3.0).
+  const inScope = [];
+  for (const r of rows) {
+    const id = (r.ids || (r.id ? [r.id] : [])).find(x => sectionById.has(x) && (!scopeIds || scopeIds.has(x)));
+    if (id) inScope.push(id === r.id ? r : {...r, id});
+  }
   const lead = inScope.slice(0, top).map(r => ({...r, section: sectionById.get(r.id)}));
   // The province of a value: the one the agency's table names for it (DOH: the survey station's), else the province
-  // holding the halfway point of the record's drawn line (DRR tables name none).
+  // holding the halfway point of the record's drawn line (DRR tables name none). Counted over the busiest SHARE_TOP
+  // rows of the scope (0.3.0: the full tables would make it the province with the most survey stations, not the busiest).
   const provinces = new Map();
-  const tableBasis = inScope.some(r => r.provinceTable);
-  for (const r of inScope) {
+  const shareRows = inScope.slice(0, SHARE_TOP);
+  const tableBasis = shareRows.some(r => r.provinceTable);
+  for (const r of shareRows) {
     const p = tableBasis ? r.provinceTable : provinceOfRow(r, sectionById);
     if (p) provinces.set(p, (provinces.get(p) || 0) + 1);
   }
@@ -28,7 +38,7 @@ export function computeInsight(rows = [], {sectionById = new Map(), scopeIds = n
   return {
     series: meta.id || '', rows: inScope.length, total: rows.length, lead,
     max: inScope[0]?.v ?? null, min: inScope.length ? inScope[inScope.length - 1].v : null,
-    topProvince: topProvince ? {code: topProvince[0], count: topProvince[1], name: provinceByCode(topProvince[0])?.th || topProvince[0], basis: tableBasis ? 'table' : 'line'} : null,
+    topProvince: topProvince ? {code: topProvince[0], count: topProvince[1], of: shareRows.length, name: provinceByCode(topProvince[0])?.th || topProvince[0], basis: tableBasis ? 'table' : 'line'} : null,
     unmapped: rows.filter(r => !r.id).length,
   };
 }

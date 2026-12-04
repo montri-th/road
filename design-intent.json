@@ -1,7 +1,7 @@
 {
-  "artifact": "CityMETER Road — 3D map of Thailand's public roads: types, reported traffic volumes per agency series, who maintains them and what is changing",
-  "productVersion": "0.2.0",
-  "updatedOn": "2026-12-04",
+  "artifact": "CityMETER Road — 3D map of Thailand's public roads (agency lines, the BMA official road map and Pattaya City roads from 0.3.0): types, reported traffic volumes per agency series from the agencies' full tables, who maintains them and what is changing",
+  "productVersion": "0.3.0",
+  "updatedOn": "2026-12-05",
   "ldsVersion": "0.9.7",
   "release": "v0.9.7-owner.1",
   "revision": "standalone-0.9.7-r1",
@@ -17,20 +17,20 @@
   },
   "colors": {
     "applied": "assets/theme.css — foundation pairs, map roles, data states, categorical series 1–10 (fill and ink); --basemap-* and --scene-* are context tokens, never data",
-    "analytical": "js/scales.js — activity (vehicles per day, continuous sample of the 41-value LUT within one series' min–max) and count (records per agency, official lengths; equal-interval classes round(i×40/(n−1))), identical HEX on both themes",
-    "roadTypes": "LDS categorical series: motorway series-1, national highway series-8, expressway series-2, rural highway series-10, type not confirmed series-9 — identity, resolved per theme"
+    "analytical": "js/scales.js — activity (a traffic series in its own unit — vehicles/day DOH and DRR, vehicles/year EXAT — sample of the 41-value LUT on a log scale within one series' min–max, 0.3.0) and count (records per agency, official lengths; equal-interval classes round(i×40/(n−1))), identical HEX on both themes",
+    "roadTypes": "LDS categorical series: motorway series-1, national highway series-8, expressway series-2, rural highway series-10, local road series-6 (BMA map, Pattaya City evidence), type not confirmed series-9 — identity, resolved per theme"
   },
-  "firstAha": "the busiest three records of the chosen traffic series in the scope (DOH 2568 by default; DRR FY2569 on the switch, never compared), framed in the 3D city preset with their bars; the province share of the ranked records by the DOH table's province (DRR: by the drawn line, labelled)",
+  "firstAha": "the busiest three records of the chosen traffic series in the scope (DOH 2568 by default; DRR FY2569 and EXAT FY2568 on the switch, never compared), framed in the 3D city preset with their bars; the province share of the ranked records by the DOH table's province (DRR: by the drawn line, labelled)",
   "grainContract": "one record = one source observation of 02_ROAD_RECORDS; drawn records = DOH control sections, DRR lines, EXAT systems with a line; routes group records of one source and one code for display; lengths never added across sources or years",
   "mapContract": {
     "lines": "js/map-layers.js — one GeoJSON source of every drawn record; colour by road type, width by type rank; filters and focus change filters and feature states only; traffic lines (LUT HEX, marker-ink casing) for the current series; selected route or record outlined; a wide invisible hit line",
-    "scene": "js/scene.js — one MapLibre custom layer (three.js 0.186.1): octagonal bars at the halfway point of each record of the current series, unlit exact LUT colour with marker-ink rims (hover and selection change the rims only), quiet grey bars outside a focused route; focus massing (OpenFreeMap buildings) around the first finding or the open record; depth cleared before the scene",
-    "pins": "js/pins.js — HTML buttons for keyboard and screen readers on the bar tops: the series' records in the scope (rank labels, ten below zoom 10), or a route's records with the rest as quiet context",
+    "scene": "js/scene.js — one MapLibre custom layer (three.js 0.186.1): octagonal bars at the halfway point of the busiest 150 records of the current series in the scope and of every record of an open route (0.3.0), unlit exact LUT colour with marker-ink rims (hover and selection change the rims only), quiet grey bars outside a focused route; focus massing (OpenFreeMap buildings) around the first finding or the open record; depth cleared before the scene",
+    "pins": "js/pins.js — HTML buttons for keyboard and screen readers on the bar tops: the busiest 150 records of the series in the scope (rank labels, ten below zoom 10), or a route's records with the rest as quiet context",
     "provinces": "frames only (no count fill: the traffic scale is the map's one data scale); chips with record counts at the country scale in the overview; a province view holds every record whose line passes the province (at least 500 m inside, 0.2.0) and the records the DOH table counts there",
     "reports": "optional production layer (CityMETER Traffic Incidents, iTIC via Longdo): accident ●, road closed ■, works ◆ in the marker ink, last 30 days, fetched when switched on",
     "camera": "plan / city (56/28) / model (60, FOV 14) with pitch ≤ 90 − fov/2 − 3; a record keeps zoom ≥ 8, the first finding ≥ 7; room above the ground box for the bars"
   },
-  "chartContract": "traffic: one series at a time, ranked bars in the LUT sample, unmatched rows listed (disabled) only without filters; agencies: records per responsible-agency group (count classes); length: OTP official lengths of the latest year per category, never one total",
+  "chartContract": "traffic: one series at a time in its own unit, the busiest 30 ranked bars in the LUT sample (\"first 30 of N\"), unmatched rows listed (disabled) only without filters; agencies: records per responsible-agency group (count classes); length: OTP official lengths of the latest year per category, never one total",
   "copy": "short natural Thai; units ตอนควบคุม (DOH) / สาย (DRR) / ระบบ (EXAT) / ระเบียน / คัน/วัน; provenance short and factual (title · provider · source link · checked date); methodology in DATA_METHOD.md",
   "accessibility": "keyboard reachable pins, charts and panel; visible focus; 44 px targets; reduced motion honoured; Thai and English (draft) checked at 393 px and desktop in light and dark",
   "publication": "no Google Drive/Docs links, local paths or credentials in published files (build guard + tests); noindex; release on main after the gate; verify the live site before claiming a release"

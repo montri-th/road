@@ -1,0 +1,33 @@
+{
+  "about": "CityMETER Road 0.3.0 · Pattaya City roads: the crosswalk from the road names of 28_PATTAYA_ROADS (Research Master, evidence rows written 2026-12-04) to the OpenStreetMap road names whose ways draw them. Reviewed by hand from the OSM names inside the NSO survey polygon of Pattaya (OBJECTID 2120); a road with no OSM name listed is not drawn (no line, listed in the panel). OSM gives the line only: who maintains a road comes from the evidence rows, never from OSM tags or names (OSM unsigned_ref codes ชบ.ถ2- are not used: one is on Sukhumvit, a DOH highway).",
+  "roads": [
+    {"key": "phenianchang", "evidence": ["ถนนเพนียดช้าง"], "osm": ["เพนียดช้าง"]},
+    {"key": "koh-larn-tha-rai", "evidence": ["ถนนภายในชุมชนเกาะล้านบริเวณสายท่าไร่"], "osm": []},
+    {"key": "thepprasit-9-11", "evidence": ["ซอยเทพประสิทธิ์ ๙ เชื่อมซอยเทพประสิทธิ์ ๑๑"], "osm": []},
+    {"key": "sukhumvit-pattaya-28-1-link", "evidence": ["ซอยเชื่อมซอยสุขุมวิท - พัทยา ๒๘/๑ (เยื้อง THE PRIVATE CONDO)"], "osm": []},
+    {"key": "boonkanjana-3-5", "evidence": ["ซอยเชื่อมซอยบุณย์กัญจนา ๓ เชื่อมซอยบุณย์กัญจนา ๕"], "osm": ["ซอยบุณย์กัญจนา 3 เชื่อม 5"]},
+    {"key": "sukhumvit-pattaya-25-link", "evidence": ["ซอยเชื่อมซอยสุขุมวิท-พัทยา ๒๕ (ข้างร้านกาแฟ Baking mama Pattaya)"], "osm": []},
+    {"key": "naklua-12-14", "evidence": ["ซอยนาเกลือ ๑๒ เชื่อมซอยนาเกลือ ๑๔"], "osm": []},
+    {"key": "sai-song-4-link", "evidence": ["ซอยเชื่อมซอยพัทยาสายสอง ซอย 4 (ทางเข้า Thailink Language School)"], "osm": []},
+    {"key": "chaloem-phrakiat-soi-2", "evidence": ["ถนนเฉลิมพระเกียรติ ซอย 2"], "osm": []},
+    {"key": "boonsamphan", "evidence": ["ถนนบุญสัมพันธ์"], "osm": ["ถนนบุญสัมพันธ์"]},
+    {"key": "thepprasit", "evidence": ["ถนนเทพประสิทธิ์"], "osm": ["ถนนเทพประสิทธิ์"]},
+    {"key": "pattaya-tai", "evidence": ["ถนนพัทยาใต้", "ถนนพัทยา-ใต้"], "osm": ["ถนนพัทยาใต้"]},
+    {"key": "pattaya-sai-song", "evidence": ["ถนนพัทยาสายสอง", "ถนนพัทยา สาย ๒"], "osm": ["ถนนพัทยาสายสอง"]},
+    {"key": "naklua-pattaya", "evidence": ["ถนนนาเกลือ-พัทยา"], "osm": []},
+    {"key": "pattaya-nuea", "evidence": ["ถนนพัทยา-เหนือ"], "osm": ["ถนนพัทยาเหนือ"]},
+    {"key": "pattaya-klang", "evidence": ["ถนนพัทยา-กลาง"], "osm": ["ถนนพัทยากลาง"]},
+    {"key": "chaloem-phrakiat", "evidence": ["ถนนเฉลิมพระเกียรติ"], "osm": ["ถนนเฉลิมพระเกียรติ"]},
+    {"key": "sawang-fa", "evidence": ["ถนนสว่างฟ้า"], "osm": ["สว่างฟ้า"]},
+    {"key": "photisan", "evidence": ["ถนนโพธิสาร"], "osm": ["ถนนโพธิสาร"]},
+    {"key": "pattaya-sai-nueng", "evidence": ["ถนนพัทยา สาย ๑ (เลียบชายหาด)"], "osm": ["ถนนพัทยาสายหนึ่ง"]},
+    {"key": "pattaya-sai-sam", "evidence": ["ถนนพัทยา สาย ๓"], "osm": []},
+    {"key": "chaiyaphruek", "evidence": ["ถนนชัยพฤกษ์"], "osm": ["ถนนชัยพฤกษ์"]}
+  ],
+  "unmatchedNotes": {
+    "chaloem-phrakiat-soi-2": "OSM has two names (ซอยเฉลิมพระเกียรติ 2 and เฉลิมพระเกียรติ 2); which one the work covers is not stated, so no line.",
+    "naklua-pattaya": "The report gives 8.57 km; the OSM roads named นาเกลือ / พัทยา-นาเกลือ add up to about 4.4 km, so the extent does not match: no line.",
+    "pattaya-sai-sam": "No OSM road carries this name inside the survey polygon: no line.",
+    "connector sois": "The works name a connector between two sois; OSM names the sois, not the connector (except บุณย์กัญจนา 3 เชื่อม 5): no line."
+  }
+}

@@ -2,14 +2,17 @@
  * CityMETER · Road — application orchestration.
  *
  * One committed selection drives everything (the Transit pattern). Record scopes:
- *   scope — drawn records (DOH FY2568 control sections, DRR FY2569 lines, EXAT systems) after the search, type,
+ *   scope — drawn records (DOH FY2568 control sections, DRR FY2569 lines, EXAT systems and, from 0.3.0, the lines
+ *           of the BMA official road map) after the search, type,
  *           agency and province filters, BEFORE any route selection: the comparison base of the first finding, the
  *           charts and the province chips.
  *   base  — scope narrowed to the open route (if any): the table and the counts.
  *
- * Traffic: two series that are never mixed — DOH FY2568 (per control section) and DRR FY2569 (per route). One is read
- * at a time (state.series); its records are thick lines in 2D, bars in 3D and pins (the keyboard way in), coloured by
- * the LDS `activity` 41-sample LUT within the series' own range.
+ * Traffic: two series that are never mixed — DOH 2568 (per control-section line) and DRR FY2569 (per route), the
+ * agencies' full tables from 0.3.0. One is read at a time (state.series); its records are thick lines in 2D, coloured by
+ * the LDS `activity` 41-sample LUT on a log scale within the series' own range; bars in 3D and pins (the keyboard way
+ * in) go to the busiest MARK_LIMIT records of the scope and to every record of an open route (thousands of DOM pins and
+ * meshes would not keep a phone responsive; the lines carry every value).
  *
  * Focus (state.focusMode):
  *   auto  — default overview: the busiest three records of the series in the scope are the camera focus;
@@ -24,7 +27,7 @@
  * opening a route or a record adds one browser history entry (the back button goes up a level).
  */
 import {registerDataNames} from './lang.js';
-import {decodeSections, buildRoutes, filterSections, summarize, lutIndex, provinceByCode, PROVINCE_LIST, highwayNumber, countNearLine} from './model.js';
+import {decodeSections, buildRoutes, filterSections, summarize, lutIndex, lutValue, provinceByCode, PROVINCE_LIST, highwayNumber, countNearLine, SERIES} from './model.js';
 import {decodePolyline} from './polyline.js';
 import {computeInsight, agencyRanking, buildRouteProfile, buildSectionDetail} from './profile-model.js';
 import {renderOverview, renderRoute, renderSection, renderFilterChips, typeSwatch, link, esc, num, dec} from './panel.js';
@@ -45,8 +48,13 @@ import {FAMILIES, inkFor} from './scales.js';
 
 const $ = id => document.getElementById(id);
 const FIELDS = ['search', 'type', 'agency', 'province'];
-const AGENCY_OF = Object.freeze({doh: 'AGENCY:TH:DOH', drr: 'AGENCY:TH:DRR', exat: 'AGENCY:TH:EXAT'});
-const SERIES_IDS = Object.freeze(['doh', 'drr']);
+const AGENCY_OF = Object.freeze({doh: 'AGENCY:TH:DOH', drr: 'AGENCY:TH:DRR', exat: 'AGENCY:TH:EXAT', bma: 'AGENCY:TH:BMA', pty: 'AGENCY:TH:PATTAYA'});
+const AGENCY_LABEL = Object.freeze({doh: 'กรมทางหลวง', drr: 'กรมทางหลวงชนบท', exat: 'การทางพิเศษแห่งประเทศไทย', bma: 'กรุงเทพมหานคร', pty: 'เมืองพัทยา'});
+/** Bars and pins: the busiest records of the series in the scope (plus every record of an open route). */
+const MARK_LIMIT = 150;
+/** The chart lists the busiest rows of the scope; the table and the lines carry the rest. */
+const CHART_LIMIT = 30;
+const SERIES_IDS = SERIES;
 const VIEWS = Object.freeze(['traffic', 'agencies', 'length']);
 const BANGKOK = {center: [100.56, 13.76], zoom: 10.4};
 /** Province chips show only at the country scale: around the first finding they would cover its bars. */
@@ -90,6 +98,8 @@ const typeColor = id => cssVar(`--${state.typeById.get(id)?.token || 'series-9'}
 const routeShort = route => (route ? route.short : '');
 const trafficRows = (series = state.series) => state.data?.traffic?.[series] || [];
 const seriesRow = (s, series = state.series) => state.seriesMeta[series]?.rowsById.get(s?.id) || null;
+/** The unit a series' table reports (DOH, DRR: คัน/วัน · EXAT: คัน/ปี, passages through its toll plazas). */
+const unitOf = (series = state.series) => state.seriesMeta[series]?.unit || 'คัน/วัน';
 const sheetOpen = () => mobilePortrait() && $('panel').classList.contains('is-open');
 const cameraPreset = () => presetFor({view3d: state.view3d, mode: state.panel.mode === 'overview' ? 'overview' : 'detail', twoPoint: false});
 
@@ -107,6 +117,8 @@ function sectionLabel(s) {
   if (!s) return '';
   if (s.kind === 'doh') return s.routeCode ? `ทล.${highwayNumber(s.routeCode)} ${s.name}` : s.name;
   if (s.kind === 'drr') return s.routeCode ? `${s.routeCode} ${s.name}` : s.name;
+  if (s.kind === 'bma') return [s.name || 'ถนนไม่ระบุชื่อ', s.bmaDistrict ? `เขต${s.bmaDistrict}` : ''].filter(Boolean).join(' · ');
+  if (s.kind === 'pty') return `${s.name} · พัทยา`;
   return state.routeById.get(s.routeId)?.name || s.name;
 }
 
@@ -179,7 +191,7 @@ function update({fit = false} = {}) {
   $('filter-count').textContent = activeFilterCount(f) ? String(activeFilterCount(f)) : '';
   $('filter-chips').innerHTML = renderFilterChips(f, {
     type: Object.fromEntries(state.data.types.map(t => [t.id, t.th])),
-    agency: {doh: 'กรมทางหลวง', drr: 'กรมทางหลวงชนบท', exat: 'การทางพิเศษแห่งประเทศไทย'},
+    agency: AGENCY_LABEL,
     route: () => '',
     province: Object.fromEntries(PROVINCE_LIST.map(p => [p.code, p.th])),
   });
@@ -198,9 +210,18 @@ function update({fit = false} = {}) {
   announce(`พบ ${num(state.base.length)} ตอนและสายบนแผนที่`);
 }
 
-/** Traffic rows of the current series whose record is drawn and in the scope (rank order). */
+/** The record a row is marked on inside a set: its own record, else the first other drawn line of its route (`ids`). */
+const rowIds = r => r.ids || (r.id ? [r.id] : []);
+const anchorIn = (r, ids) => rowIds(r).find(id => ids.has(id) && hasPoint(state.sectionById.get(id))) || '';
+
+/** Traffic rows of the current series with a drawn record in the scope (rank order), each anchored on that record. */
 function inScopeTraffic(series = state.series) {
-  return trafficRows(series).filter(r => r.id && state.scopeIds.has(r.id) && hasPoint(state.sectionById.get(r.id)));
+  const out = [];
+  for (const r of trafficRows(series)) {
+    const id = anchorIn(r, state.scopeIds);
+    if (id) out.push(id === r.id ? r : {...r, id});
+  }
+  return out;
 }
 
 function pinRow(s, row) {
@@ -214,7 +235,7 @@ function pinRow(s, row) {
 function updatePins() {
   if (!state.pins) return;
   const route = focusRoute();
-  const traffic = inScopeTraffic();
+  const traffic = inScopeTraffic().slice(0, MARK_LIMIT);
   if (route) {
     const rows = route.sections.filter(hasPoint).map(s => pinRow(s, seriesRow(s)));
     const ids = new Set(rows.map(r => r.id));
@@ -276,7 +297,8 @@ function provinceRows() {
 }
 
 function panelContext() {
-  return {types: state.typeById, logos: state.logos, agencies: state.agencyById, fillFor, series: state.series};
+  return {types: state.typeById, logos: state.logos, agencies: state.agencyById, fillFor, series: state.series, seriesMeta: state.seriesMeta,
+    pattaya: state.data.meta.pattaya || {}};
 }
 
 function renderPanel() {
@@ -298,6 +320,8 @@ function renderPanel() {
       provinces: $('province').value ? [] : provinceRows(), status: changeRows(), focusMode: state.focusMode, asOf: state.data.meta.asOf,
       provinceName: provinceByCode($('province').value)?.th || '', counts: state.data.meta.counts, routeById: state.routeById, fillFor,
       filtered: activeFilterCount(values()) > 0,
+      // Pattaya City (0.3.0): what is known and the roads with no line yet, when the reader filters on the city.
+      pattaya: values().agency === 'pty' ? state.data.meta.pattaya : null,
     });
     renderMapAha(insight);
   } else {
@@ -320,7 +344,7 @@ function renderMapAha(insight) {
   const meta = state.seriesMeta[state.series];
   const c = fillFor(first.v);
   const crumb = `<p class="map-aha-crumb">${esc(breadcrumbText(buildBreadcrumb({provinceCode: $('province').value})))}</p>`;
-  el.innerHTML = `<div>${crumb}<h2><i class="volume-chip" style="background:${esc(c?.fill || '')}" aria-hidden="true"></i><span class="data-number">${num(first.v)}</span> คัน/วัน · ${esc(routeShort(state.routeById.get(first.section.routeId)))}</h2><p>${esc(first.section.name)} · ${esc(meta.label)} ${esc(String(meta.year))}</p></div>${state.focusMode === 'auto'
+  el.innerHTML = `<div>${crumb}<h2><i class="volume-chip" style="background:${esc(c?.fill || '')}" aria-hidden="true"></i><span class="data-number">${num(first.v)}</span> ${esc(unitOf())} · ${esc(routeShort(state.routeById.get(first.section.routeId)))}</h2><p>${esc(first.section.name)} · ${esc(meta.label)} ${esc(String(meta.year))}</p></div>${state.focusMode === 'auto'
     ? '<button type="button" class="btn" data-action="clear-focus">ดูทั้งหมด</button>'
     : '<button type="button" class="btn primary" data-action="explore-top">โฟกัส</button>'}`;
 }
@@ -422,12 +446,17 @@ function onPanelAction(event) {
 /* ---------- legend ---------- */
 function renderLegend() {
   const meta = state.seriesMeta[state.series];
-  $('legend-title').textContent = `คัน/วัน · ${meta.label} ${meta.year}`;
+  // Short: the unit, the series as its switch names it (ทล. 2568 · ทช. 2569 · กทพ. 2568) and the scale.
+  $('legend-title').textContent = `${unitOf()} · ${{doh: 'ทล.', drr: 'ทช.', exat: 'กทพ.'}[state.series] || meta.label} ${meta.year} · สีแบบลอการิทึม`;
+  if ($('legend-bar-text')) $('legend-bar-text').textContent = `แท่งสูงตาม${unitOf()}`;
   $('legend-ramp').innerHTML = FAMILIES.activity.lut.map(c => `<i style="background:${c}"></i>`).join('');
   $('legend-min').textContent = num(meta.min);
   $('legend-max').textContent = num(meta.max);
+  // The middle tick of the log scale: the value at the ramp's centre.
+  const mid = lutValue(0.5, meta.min, meta.max);
+  if ($('legend-mid')) $('legend-mid').textContent = mid ? num(Math.round(mid)) : '';
   for (const e of document.querySelectorAll(".legend-bar, .legend-traffic-line")) e.style.background = FAMILIES.activity.lut[30];
-  $('legend-ramp').parentElement.title = `สีตามค่าในชุดนี้ (LDS activity 41 ระดับ) จาก ${num(meta.min)} ถึง ${num(meta.max)} คัน/วัน · ${meta.rows} อันดับของ${meta.label} · สีเดียวกันทั้งสองธีม`;
+  $('legend-ramp').parentElement.title = `สีตามค่าในชุดนี้ (LDS activity 41 ระดับ สเกลลอการิทึม) จาก ${num(meta.min)} ถึง ${num(meta.max)} ${unitOf()} · ${num(meta.rows)} อันดับของ${meta.label} · สีเดียวกันทั้งสองธีม`;
   const inScope = new Set(state.scope.map(s => s.typeId));
   $('type-items').innerHTML = state.data.types.filter(t => inScope.has(t.id)).map(t => `<span>${typeSwatch(t, {wide: true})}${esc(t.th)}</span>`).join('');
   const on = REPORT_IDS.filter(k => state.layers[k]);
@@ -444,7 +473,13 @@ function chartTrafficRows() {
   const filtered = activeFilterCount(values()) > 0 || Boolean(state.routeId);
   const base = state.routeId ? new Set(state.base.map(s => s.id)) : state.scopeIds;
   // A row without a drawn line has no province or type to filter by: it is listed only when nothing is filtered.
-  return trafficRows().filter(r => (r.id ? base.has(r.id) : !filtered));
+  const out = [];
+  for (const r of trafficRows()) {
+    if (!r.id) { if (!filtered) out.push(r); continue; }
+    const id = rowIds(r).find(x => base.has(x));
+    if (id) out.push(id === r.id ? r : {...r, id});
+  }
+  return out;
 }
 function drawChart() {
   if (!state.data) return;
@@ -454,11 +489,13 @@ function drawChart() {
   const rows = chartTrafficRows();
   $('chart-scope').textContent = `${num(rows.length)} อันดับของ${state.seriesMeta[state.series].label}ในตัวกรอง`;
   if ($('insight-content').hidden) return;
-  const meta = {...state.seriesMeta[state.series], all: state.seriesMeta, note: state.data.meta.trafficNote};
-  const labelFor = r => (state.series === 'doh' ? `ทล.${highwayNumber(r.r)} ${r.n}` : `${r.r} ${r.n}`);
+  const meta = {...state.seriesMeta[state.series], all: state.seriesMeta, note: state.data.meta.trafficNote, total: rows.length, limit: CHART_LIMIT};
+  // A mapped DRR row reads its name from its record (data/road.json keeps the table's name only where no line is drawn).
+  const nameOf = r => r.n || state.sectionById.get(r.id)?.name || '';
+  const labelFor = r => (state.series === 'doh' ? `ทล.${highwayNumber(r.r)} ${nameOf(r)}` : state.series === 'exat' ? nameOf(r) : `${r.r} ${nameOf(r)}`);
   chartDispose = renderInsightChart({
     elementId: 'chart', view: state.view, theme: theme(),
-    traffic: {rows, meta, series: state.series, selectedId: currentSection()?.id || '', fillFor, labelFor},
+    traffic: {rows: rows.slice(0, CHART_LIMIT), meta, series: state.series, selectedId: currentSection()?.id || '', fillFor, labelFor},
     groups: agencyRanking(state.data.agencyGroups), measures: state.data.measures, measuresMeta: state.data.meta.measures,
   }, selection => {
     if (selection.type === 'section') selectSection(selection.id, {fromMap: true});
@@ -500,11 +537,11 @@ function renderTable() {
   tableRows = [...state.base].sort((a, b) => value(b) - value(a) || a.routeId.localeCompare(b.routeId) || String(a.sectionCode).localeCompare(String(b.sectionCode)) || a.name.localeCompare(b.name, 'th'));
   const pageSize = 25, start = state.page * pageSize, rs = tableRows.slice(start, start + pageSize);
   const meta = state.seriesMeta[state.series];
-  $('table-series').textContent = `คัน/วัน ${meta.label} ${meta.year}`;
+  $('table-series').textContent = `${unitOf()} ${meta.label} ${meta.fiscal ? 'ปีงบ ' : ''}${meta.year}`;
   $('result-rows').innerHTML = rs.map(s => {
     const route = state.routeById.get(s.routeId), type = state.typeById.get(s.typeId), agency = state.agencyById.get(s.agencyId), row = seriesRow(s);
     const source = state.sourcesById.get(s.sourceId);
-    return `<tr><td><button type="button" class="row-name" data-id="${esc(s.id)}">${esc(s.kind === 'exat' ? route?.name || s.name : s.name)}</button><small>${esc([routeShort(route), s.kind === 'doh' && s.sectionCode ? `ตอน ${s.sectionCode}` : ''].filter(Boolean).join(' · '))}</small></td>
+    return `<tr><td><button type="button" class="row-name" data-id="${esc(s.id)}">${esc(s.kind === 'exat' ? route?.name || s.name : s.name)}</button><small>${esc(s.kind === 'bma' ? [s.unit, s.bmaDistrict ? `เขต${s.bmaDistrict}` : ''].filter(Boolean).join(' · ') : [routeShort(route), s.kind === 'doh' && s.sectionCode ? `ตอน ${s.sectionCode}` : ''].filter(Boolean).join(' · '))}</small></td>
       <td>${typeSwatch(type)} ${esc(type?.th || '')}</td>
       <td>${esc(agency?.short || agency?.th || '')}</td>
       <td>${esc(s.provinceCodes.map(code => provinceByCode(code)?.th || code).join(' · ') || '—')}</td>
@@ -606,13 +643,29 @@ function drawnScope() {
   return ids.size === state.sections.length ? null : ids;
 }
 
-/** One bar per record of the current series in the scope (and of the focused route), at its halfway point. */
+/**
+ * One bar per traffic row at the halfway point of its record: the busiest MARK_LIMIT of the current series in the
+ * scope, and every row of the focused route (a route's own bars are never cut). A DRR route's one value stands once,
+ * on its longest drawn line, not once per line.
+ */
 function sceneBars() {
   const route = focusRoute();
-  return trafficRows().filter(r => r.id).map(r => {
+  const rows = inScopeTraffic().slice(0, MARK_LIMIT);
+  if (route) {
+    const seen = new Set(rows.map(r => r.rank));
+    const routeIds = new Set(route.sections.map(s => s.id));
+    for (const s of route.sections) {
+      const r = seriesRow(s);
+      if (!r || seen.has(r.rank)) continue;
+      const id = anchorIn(r, routeIds);
+      if (id) { seen.add(r.rank); rows.push(id === r.id ? r : {...r, id}); }
+    }
+  }
+  return rows.map(r => {
     const s = state.sectionById.get(r.id);
-    if (!hasPoint(s) || !(state.scopeIds.has(s.id) || (route && s.routeId === route.id))) return null;
-    return {id: s.id, sid: s.index, lng: s.lng, lat: s.lat, value: r.v, fill: fillFor(r.v)?.fill, quiet: Boolean(route) && s.routeId !== route.id};
+    if (!hasPoint(s)) return null;
+    const own = Boolean(route) && s.routeId === route.id;
+    return {id: s.id, sid: s.index, lng: s.lng, lat: s.lat, value: r.v, fill: fillFor(r.v)?.fill, quiet: Boolean(route) && !own};
   }).filter(Boolean);
 }
 
@@ -704,7 +757,7 @@ function renderRayStatus(objects = [], cycle = {cycle: 0}) {
   const active = Math.min(list.length - 1, Number(cycle?.cycle) || 0);
   const s = state.sectionById.get(list[active].id);
   const row = seriesRow(s);
-  el.innerHTML = `<span class="ray-dots" aria-hidden="true">${list.map((_, i) => `<i class="ray-dot${i === active ? ' is-active' : ''}"></i>`).join('')}</span><span class="ray-name">${esc(sectionLabel(s))}<small>${row ? `${num(row.v)} คัน/วัน` : ''}${list.length > 1 ? ` · ${num(active + 1)}/${num(list.length)} กดซ้ำเพื่อสลับ` : ''}</small></span>`;
+  el.innerHTML = `<span class="ray-dots" aria-hidden="true">${list.map((_, i) => `<i class="ray-dot${i === active ? ' is-active' : ''}"></i>`).join('')}</span><span class="ray-name">${esc(sectionLabel(s))}<small>${row ? `${num(row.v)} ${unitOf()}` : ''}${list.length > 1 ? ` · ${num(active + 1)}/${num(list.length)} กดซ้ำเพื่อสลับ` : ''}</small></span>`;
   el.hidden = false;
 }
 
@@ -831,7 +884,7 @@ function initMap() {
       const s = state.sectionById.get(row.id), route = state.routeById.get(s.routeId);
       const c = Number.isFinite(row.value) ? fillFor(row.value) : null;
       return {
-        label: `${row.rank ? `อันดับ ${row.rank} · ` : ''}${sectionLabel(s)}${c ? ` · ${num(row.value)} คัน/วัน` : ''}`,
+        label: `${row.rank ? `อันดับ ${row.rank} · ` : ''}${sectionLabel(s)}${c ? ` · ${num(row.value)} ${unitOf()}` : ''}`,
         shortLabel: row.rank ? `${row.rank} · ${routeShort(route)}` : s.name,
         color: c?.fill || typeColor(s.typeId), priority: row.rank ? 200 - row.rank : 1,
       };
@@ -914,7 +967,7 @@ function fillOptions() {
   const add = (id, items) => { const s = $(id); for (const [v, label] of items) { const o = document.createElement('option'); o.value = v; o.textContent = label; s.append(o); } };
   const drawnTypes = new Set(state.sections.map(s => s.typeId));
   add('type', state.data.types.filter(t => drawnTypes.has(t.id)).map(t => [t.id, t.th]));
-  add('agency', [['doh', 'กรมทางหลวง'], ['drr', 'กรมทางหลวงชนบท'], ['exat', 'การทางพิเศษแห่งประเทศไทย']]);
+  add('agency', Object.entries(AGENCY_LABEL));
   const codes = new Set(state.sections.flatMap(s => [...s.provinceCodes, s.surveyProvince]).filter(Boolean));
   add('province', PROVINCE_LIST.filter(p => codes.has(p.code)).sort((a, b) => a.th.localeCompare(b.th, 'th')).map(p => [p.code, p.th]));
 }
@@ -1021,6 +1074,7 @@ function buildFeatures() {
       if (!c) continue;
       if (a.series === 'doh') { properties.vd = a.v; properties.fd = c.fill; }
       if (a.series === 'drr') { properties.vr = a.v; properties.fr = c.fill; }
+      if (a.series === 'exat') { properties.ve = a.v; properties.fe = c.fill; }
     }
     state.features.push({type: 'Feature', id: index, properties, geometry: parts.length === 1 ? {type: 'LineString', coordinates: parts[0]} : {type: 'MultiLineString', coordinates: parts}});
   }
@@ -1038,7 +1092,8 @@ function indexData() {
   state.trafficById = new Map(state.sections.filter(s => s.aadt.length).map(s => [s.id, s.aadt]));
   state.statusByRoute = new Map();
   for (const st of d.status) if (st.route) { if (!state.statusByRoute.has(st.route)) state.statusByRoute.set(st.route, []); state.statusByRoute.get(st.route).push(st); }
-  state.seriesMeta = Object.fromEntries(SERIES_IDS.map(k => [k, {...d.meta.series[k], rowsById: new Map(d.traffic[k].filter(r => r.id).map(r => [r.id, r]))}]));
+  // A DRR route's row reads on every drawn line of the route (`ids`); its longest line (`id`) carries the bar and the pin.
+  state.seriesMeta = Object.fromEntries(SERIES_IDS.map(k => [k, {...d.meta.series[k], rowsById: new Map(d.traffic[k].flatMap(r => (r.ids || (r.id ? [r.id] : [])).map(id => [id, r])))}]));
   // The survey station's province as the agency's table gives it (DOH only; DRR tables name none): a province view
   // also holds the ranked records counted there (filterSections).
   for (const r of d.traffic.doh || []) { const s = r.id && r.provinceTable ? state.sectionById.get(r.id) : null; if (s) s.surveyProvince = r.provinceTable; }
@@ -1062,6 +1117,8 @@ const PARTIAL = {
   'data/lines-doh.json': ['แนวตอนควบคุมกรมทางหลวง', 'แผนที่ไม่แสดงแนวทางหลวง ตัวเลขในแผงและตารางยังครบ', 'Department of Highways lines', 'The map shows no highway lines; the panel and the table are complete'],
   'data/lines-drr.json': ['แนวสายทางหลวงชนบท', 'แผนที่ไม่แสดงแนวทางหลวงชนบท ตัวเลขในแผงและตารางยังครบ', 'Department of Rural Roads lines', 'The map shows no rural highway lines; the panel and the table are complete'],
   'data/lines-exat.json': ['แนวทางพิเศษ', 'แผนที่ไม่แสดงแนวทางพิเศษ', 'Expressway lines', 'The map shows no expressway lines'],
+  'data/lines-bma.json': ['แนวถนนในแผนที่ กทม.', 'แผนที่ไม่แสดงแนวถนนของกรุงเทพมหานคร ตัวเลขในแผงและตารางยังครบ', 'Bangkok road map lines', 'The map shows no Bangkok (BMA) road lines; the panel and the table are complete'],
+  'data/lines-pty.json': ['แนวถนนพัทยา', 'แผนที่ไม่แสดงแนวถนนในหลักฐานเมืองพัทยา', 'Pattaya road lines', 'The map shows no Pattaya City road lines'],
   'data/agency-logos.json': ['ตราหน่วยงาน', 'หน่วยงานแสดงด้วยชื่ออย่างเดียว ไม่มีตรา', 'Agency marks', 'Agencies are shown by name only, without marks'],
 };
 function partial(key) {
@@ -1072,14 +1129,14 @@ function partial(key) {
 
 async function init() {
   try {
-    const resources = ['data/road.json', 'data/lines-doh.json', 'data/lines-drr.json', 'data/lines-exat.json', 'data/provinces.geojson', 'data/agency-logos.json'];
+    const resources = ['data/road.json', 'data/lines-doh.json', 'data/lines-drr.json', 'data/lines-exat.json', 'data/provinces.geojson', 'data/agency-logos.json', 'data/lines-bma.json', 'data/lines-pty.json'];
     const results = await Promise.allSettled(resources.map(fetchJSON));
     if (results[0].status === 'rejected') throw results[0].reason;
     state.data = results[0].value;
     // A file that did not load is said on the page (citymeter-shell 0.6.0).
     resources.forEach((r, i) => { if (results[i].status === 'rejected') { partial(r); console.warn('Optional dataset unavailable', r, results[i].reason); } });
     indexData();
-    for (const i of [1, 2, 3]) if (results[i].status === 'fulfilled') addLines(results[i].value);
+    for (const i of [1, 2, 3, 6, 7]) if (results[i].status === 'fulfilled') addLines(results[i].value);
     buildFeatures();
     const provinces = results[4].status === 'fulfilled' ? results[4].value : null;
     state.provinces = provinces?.type === 'FeatureCollection' && Array.isArray(provinces.features) ? provinces : {type: 'FeatureCollection', features: []};

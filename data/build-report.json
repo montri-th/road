@@ -1,5 +1,5 @@
 {
- "built": "2026-12-04T15:01:38Z",
+ "built": "2026-12-04T16:52:20Z",
  "checks": [
   {
    "check": "02_ROAD_RECORDS rows (28676) equal the README count (28676)",
@@ -11,6 +11,30 @@
   },
   {
    "check": "Road_EXAT_MOT_20261203.geojson.gz SHA-256 equals 16_NETWORK_FILES (f356e6fd27fa…)",
+   "ok": true
+  },
+  {
+   "check": "doh-aadt-2568.csv SHA-256 equals 07_SOURCES SRC-ROAD-DOH-AADT2568-20261204 (899fa137f05d…)",
+   "ok": true
+  },
+  {
+   "check": "drr-aadt-2569.csv SHA-256 equals 07_SOURCES SRC-ROAD-DRR-AADT2569-20261204 (5d7cfbbeaec8…)",
+   "ok": true
+  },
+  {
+   "check": "BMA map: 11100 features = 07_SOURCES source_record_count (11100)",
+   "ok": true
+  },
+  {
+   "check": "Pattaya_Road_NSO_SurveyBoundary_20261204.geojson SHA-256 equals Pattaya_Road_SHA256_20261204.txt (ce2b53dea104…)",
+   "ok": true
+  },
+  {
+   "check": "Traffic_EXAT_RouteByVehicleFY2568_20261204.json SHA-256 equals Pattaya_Road_SHA256_20261204.txt (96f76e0f8578…)",
+   "ok": true
+  },
+  {
+   "check": "Traffic_EXAT_PlazaFY2568_20261204.json SHA-256 equals Pattaya_Road_SHA256_20261204.txt (e3c77babafb2…)",
    "ok": true
   },
   {
@@ -30,7 +54,335 @@
    "ok": true
   },
   {
-   "check": "26_TRAFFIC_PRIORITY has 100 DOH and 100 DRR rows",
+   "check": "every BMA map feature is drawn or held for a stated reason",
+   "ok": true
+  },
+  {
+   "check": "pattaya-osm-lines-20261204.json was made from scripts/pattaya-roads.json as committed",
+   "ok": true
+  },
+  {
+   "check": "pattaya-osm-lines-20261204.json used the NSO survey polygon of 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนเพนียดช้าง” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนภายในชุมชนเกาะล้านบริเวณสายท่าไร่” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ซอยเทพประสิทธิ์ ๙ เชื่อมซอยเทพประสิทธิ์ ๑๑” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ซอยเชื่อมซอยสุขุมวิท - พัทยา ๒๘/๑ (เยื้อง THE PRIVATE CONDO)” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ซอยเชื่อมซอยบุณย์กัญจนา ๓ เชื่อมซอยบุณย์กัญจนา ๕” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ซอยเชื่อมซอยสุขุมวิท-พัทยา ๒๕ (ข้างร้านกาแฟ Baking mama Pattaya)” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ซอยนาเกลือ ๑๒ เชื่อมซอยนาเกลือ ๑๔” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ซอยเชื่อมซอยพัทยาสายสอง ซอย 4 (ทางเข้า Thailink Language School)” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนเฉลิมพระเกียรติ ซอย 2” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนบุญสัมพันธ์” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนเทพประสิทธิ์” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนพัทยาใต้” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนพัทยาสายสอง” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนนาเกลือ-พัทยา” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนพัทยา-เหนือ” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนพัทยา-กลาง” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนพัทยา-ใต้” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนเทพประสิทธิ์” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนเฉลิมพระเกียรติ” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนสว่างฟ้า” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนโพธิสาร” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนพัทยา สาย ๑ (เลียบชายหาด)” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนพัทยา สาย ๒” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนพัทยา สาย ๓” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "28_PATTAYA_ROADS road “ถนนชัยพฤกษ์” is in scripts/pattaya-roads.json",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road phenianchang has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road koh-larn-tha-rai has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road thepprasit-9-11 has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road sukhumvit-pattaya-28-1-link has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road boonkanjana-3-5 has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road sukhumvit-pattaya-25-link has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road naklua-12-14 has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road sai-song-4-link has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road chaloem-phrakiat-soi-2 has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road boonsamphan has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road thepprasit has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road pattaya-tai has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road pattaya-sai-song has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road naklua-pattaya has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road pattaya-nuea has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road pattaya-klang has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road chaloem-phrakiat has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road sawang-fa has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road photisan has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road pattaya-sai-nueng has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road pattaya-sai-sam has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "scripts/pattaya-roads.json road chaiyaphruek has evidence rows in 28_PATTAYA_ROADS",
+   "ok": true
+  },
+  {
+   "check": "every Pattaya road of the crosswalk is drawn or listed without a line",
+   "ok": true
+  },
+  {
+   "check": "every 28_PATTAYA_ROADS row is evidence of one road or a summary row",
+   "ok": true
+  },
+  {
+   "check": "29_TRAFFIC_SOURCES lists the two EXAT tables",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class: 21 rows = 29_TRAFFIC_SOURCES record_count",
+   "ok": true
+  },
+  {
+   "check": "EXAT by plaza: 129 rows = 29_TRAFFIC_SOURCES record_count",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 1 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 2 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 3 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 4 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 5 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 6 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 7 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 8 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 9 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 10 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 11 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 12 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 13 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 14 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 15 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 16 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 17 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 18 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 19 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 20 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT by vehicle class row 21 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "EXAT 2568 “ฉลองรัช” joins a drawn expressway system",
+   "ok": true
+  },
+  {
+   "check": "EXAT 2568 “ทางพิเศษกาญจนาภิเษก(บางพลี-สุขสวัสดิ์)” joins a drawn expressway system",
+   "ok": true
+  },
+  {
+   "check": "EXAT 2568 “บูรพาวิถี” joins a drawn expressway system",
+   "ok": true
+  },
+  {
+   "check": "EXAT 2568 “ศรีรัช” joins a drawn expressway system",
+   "ok": true
+  },
+  {
+   "check": "EXAT 2568 “ศรีรัช-วงแหวนรอบนอกกรุงเทพมหานคร” joins a drawn expressway system",
+   "ok": true
+  },
+  {
+   "check": "EXAT 2568 “อุดรรัถยา” joins a drawn expressway system",
+   "ok": true
+  },
+  {
+   "check": "EXAT 2568 “เฉลิมมหานคร” joins a drawn expressway system",
    "ok": true
   },
   {
@@ -39,6 +391,26 @@
   },
   {
    "check": "drr traffic ranks follow the vehicles per day",
+   "ok": true
+  },
+  {
+   "check": "exat traffic ranks follow the vehicles per day",
+   "ok": true
+  },
+  {
+   "check": "doh: every 26_TRAFFIC_PRIORITY row on a drawn record (96) comes out of the full table with the same value on the same record (96)",
+   "ok": true
+  },
+  {
+   "check": "drr: every 26_TRAFFIC_PRIORITY row on a drawn record (99) comes out of the full table with the same value on the same record (99)",
+   "ok": true
+  },
+  {
+   "check": "every DOH station is on a line, unmapped or held",
+   "ok": true
+  },
+  {
+   "check": "DRR: 3236 rows kept + 195 held = 07_SOURCES source_record_count (3431)",
    "ok": true
   },
   {
@@ -86,34 +458,118 @@
    "ok": true
   },
   {
+   "check": "lines-bma.json carries no Drive/Docs link or local path",
+   "ok": true
+  },
+  {
+   "check": "lines-pty.json carries no Drive/Docs link or local path",
+   "ok": true
+  },
+  {
    "check": "agency-logos.json carries no Drive/Docs link or local path",
    "ok": true
   }
  ],
  "warnings": [
-  "Road_DOH_2568_lines.geojson.gz has no 16_NETWORK_FILES row; SHA-256 recorded 0229ee2a13555ba0b1fd61699dec2bee5bbbb2d3e5129336fb2aad9edd2af0a6"
+  "Road_DOH_2568_lines.geojson.gz has no 16_NETWORK_FILES row; SHA-256 recorded 0229ee2a13555ba0b1fd61699dec2bee5bbbb2d3e5129336fb2aad9edd2af0a6",
+  "Bangkok_Official_Road_Map_Lines_20261204.geojson.gz: fetched from the agency 2026-12-04 (not the research team copy); SHA-256 5b1b17365a707174abaa32c9c643584ec39adb9a862afa37290fa183aa50ee11"
  ],
  "master": {
   "title": "CityMETER Road Thailand — Research Master 2026-11-11",
-  "sha256": "b5bd66aa858d6e104dae6cf149aef45ab4c9d83170e447909fe17a321f92594f",
+  "sha256": "d426108b0be2e739ffa0351b8304b41033c8f7df0ae29a1e767f0d859705a7dc",
   "asOf": "2026-12-04",
   "records": 28676
  },
  "simplifiedKm": {
   "doh": 52915.7,
   "exat": 698.9,
-  "drr": 51199.4
+  "drr": 51199.4,
+  "bma": 5989.8,
+  "pty": 39.7
+ },
+ "bma": {
+  "drawn": 10680,
+  "layer0": 834,
+  "registryName": 2367,
+  "layer1": 9846,
+  "noGeometry": 1,
+  "private": 348,
+  "otherAgencyLayer": 71
+ },
+ "pattaya": {
+  "drawn": 13,
+  "drawnMaintained": 6,
+  "notDrawn": 9,
+  "notDrawnMaintained": 7,
+  "notDrawnReport": 2,
+  "drawnReport": 7,
+  "evidenceRows": 25,
+  "summaryRows": 6,
+  "alongAgencyShare": {
+   "phenianchang": 0.0,
+   "boonkanjana-3-5": 0.0,
+   "boonsamphan": 0.0,
+   "thepprasit": 0.0,
+   "pattaya-tai": 0.0,
+   "pattaya-sai-song": 0.0,
+   "pattaya-nuea": 0.0,
+   "pattaya-klang": 0.0,
+   "chaloem-phrakiat": 0.0,
+   "sawang-fa": 0.0,
+   "photisan": 0.0,
+   "pattaya-sai-nueng": 0.0,
+   "chaiyaphruek": 0.0
+  }
+ },
+ "picks": {
+  "doh": {
+   "rows": 100,
+   "matched": 96,
+   "sameValueSameRecord": 96,
+   "differ": []
+  },
+  "drr": {
+   "rows": 100,
+   "matched": 99,
+   "sameValueSameRecord": 99,
+   "differ": []
+  }
+ },
+ "exat": {
+  "rows": 7,
+  "plazaDiffer": [
+   {
+    "n": "เฉลิมมหานคร",
+    "byClass": 111028114,
+    "byPlaza": 111038064
+   },
+   {
+    "n": "ทางพิเศษกาญจนาภิเษก(บางพลี-สุขสวัสดิ์)",
+    "byClass": 87353554,
+    "byPlaza": 83353554
+   },
+   {
+    "n": "อุดรรัถยา",
+    "byClass": 28060463,
+    "byPlaza": 28050463
+   }
+  ],
+  "noValue": [
+   "บางนา-อาจณรงค์ (S1)"
+  ]
  },
  "sizes": {
-  "road.json": 1949397,
-  "lines-doh.json": 501299,
-  "lines-drr.json": 673372,
-  "lines-exat.json": 27833,
+  "road.json": 5215693,
+  "lines-doh.json": 501300,
+  "lines-drr.json": 673373,
+  "lines-exat.json": 27834,
+  "lines-bma.json": 436224,
+  "lines-pty.json": 2670,
   "agency-logos.json": 1931
  },
  "counts": {
-  "sections": 6781,
-  "routes": 5177,
+  "sections": 17474,
+  "routes": 15272,
   "types": {
    "motorway": [
     39,
@@ -137,7 +593,7 @@
    ],
    "local_highway": [
     15744,
-    0
+    10686
    ],
    "other_public_road": [
     1,
@@ -145,20 +601,49 @@
    ],
    "unclassified": [
     2468,
-    145
+    152
    ]
   },
   "traffic": {
-   "doh": 100,
-   "drr": 100
+   "doh": 2181,
+   "drr": 3236,
+   "exat": 7
   },
   "trafficDrawn": {
-   "doh": 96,
-   "drr": 99
+   "doh": 2172,
+   "drr": 3232,
+   "exat": 7
+  },
+  "trafficExcluded": {
+   "doh": {},
+   "drr": {
+    "totalMismatch": 95,
+    "codeFormat": 10,
+    "duplicateConflict": 89,
+    "duplicateSame": 1
+   },
+   "exat": {}
+  },
+  "bma": {
+   "drawn": 10680,
+   "layer0": 834,
+   "registryName": 2367,
+   "layer1": 9846,
+   "noGeometry": 1,
+   "private": 348,
+   "otherAgencyLayer": 71
+  },
+  "pattaya": {
+   "drawn": 13,
+   "drawnMaintained": 6,
+   "notDrawn": 9,
+   "notDrawnMaintained": 7,
+   "notDrawnReport": 2,
+   "drawnReport": 7
   },
   "status": 44,
   "measures": 63,
-  "agencies": 149
+  "agencies": 150
  },
  "geometry": {
   "doh": {
@@ -181,6 +666,61 @@
    "features": 8,
    "sourceId": "SRC-ROAD-MOT-EXAT-GIS-20261203",
    "checkedAgainstSheet": true
+  }
+ },
+ "raw": {
+  "bma": {
+   "file": "Bangkok_Official_Road_Map_Lines_20261204.geojson.gz",
+   "sha256": "5b1b17365a707174abaa32c9c643584ec39adb9a862afa37290fa183aa50ee11",
+   "sourceId": "SRC-ROAD-BMA-CPUD-MAP-20261204",
+   "checkedAgainstSheet": false,
+   "features": 11100,
+   "retrievedAt": "2026-12-04T16:08:17.633Z"
+  },
+  "doh_aadt": {
+   "file": "doh-aadt-2568.csv",
+   "sha256": "899fa137f05d5eee887550e68784f845234007fc65af4bf069e3c0db65bc6330",
+   "sourceId": "SRC-ROAD-DOH-AADT2568-20261204",
+   "checkedAgainstSheet": true
+  },
+  "drr_aadt": {
+   "file": "drr-aadt-2569.csv",
+   "sha256": "5d7cfbbeaec87095a832fa08d07d66ef209a4ddc8d5a08cdbfbc58a54ef29246",
+   "sourceId": "SRC-ROAD-DRR-AADT2569-20261204",
+   "checkedAgainstSheet": true
+  },
+  "pattaya_boundary": {
+   "file": "Pattaya_Road_NSO_SurveyBoundary_20261204.geojson",
+   "sha256": "ce2b53dea1049658f026df43c8ae3657090ce12410c4cd4f8584e91b4007a5a1",
+   "sourceId": "28_PATTAYA_ROADS",
+   "checkedAgainstSheet": true
+  },
+  "exat_route": {
+   "file": "Traffic_EXAT_RouteByVehicleFY2568_20261204.json",
+   "sha256": "96f76e0f8578c21589ec5a1806c6a193f9a5ce4f70e989cef4cb821e9f72d644",
+   "sourceId": "29_TRAFFIC_SOURCES",
+   "checkedAgainstSheet": true
+  },
+  "exat_plaza": {
+   "file": "Traffic_EXAT_PlazaFY2568_20261204.json",
+   "sha256": "e3c77babafb2a522f5464b8d14ef8330e42a713da2498b5573a2dade4d77b477",
+   "sourceId": "29_TRAFFIC_SOURCES",
+   "checkedAgainstSheet": true
+  },
+  "pty": {
+   "file": "pattaya-osm-lines-20261204.json",
+   "sha256": "402db94bd6980ad5421039b00348c426a960a09d1ce83222d5e7ba04c0b8b2a2",
+   "sourceId": "SRC-ROAD-OSM-PATTAYA-20261124",
+   "checkedAgainstSheet": false,
+   "osm": {
+    "file": "thailand-261124.osm.pbf",
+    "sha256": "62b496bf2383ddd266cfcd3456cd03064db1887399f2a4c869bbf953bfd12d24",
+    "timestamp": "2026-11-24T21:21:23Z"
+   },
+   "boundary": {
+    "file": "Pattaya_Road_NSO_SurveyBoundary_20261204.geojson",
+    "sha256": "ce2b53dea1049658f026df43c8ae3657090ce12410c4cd4f8584e91b4007a5a1"
+   }
   }
  }
 }

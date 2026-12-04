@@ -10,7 +10,10 @@
  */
 const year = (y, fiscal = false) => `${fiscal ? 'FY' : ''}${Number(y) - 543}`;
 /** A traffic series' year: the DRR table is by fiscal year (ปีงบประมาณ), the DOH table by year. */
-const seriesYear = (agencyTh, y) => year(y, agencyTh === 'กรมทางหลวงชนบท');
+const seriesYear = (agencyTh, y) => year(y, agencyTh === 'กรมทางหลวงชนบท' || agencyTh === 'การทางพิเศษแห่งประเทศไทย');
+/** The unit of a series in English (DOH, DRR: vehicles/day · EXAT: vehicles/year at its toll plazas, 0.3.0). */
+const unitEn = th => (th === 'ปี' ? 'vehicles/year' : 'vehicles/day');
+const SERIES_AGENCY = '(กรมทางหลวง(?:ชนบท)?|การทางพิเศษแห่งประเทศไทย)';
 const AGENCY = {
   'กรมทางหลวง': 'Department of Highways', 'กรมทางหลวงชนบท': 'Department of Rural Roads', 'การทางพิเศษแห่งประเทศไทย': 'Expressway Authority of Thailand',
   'กรุงเทพมหานคร': 'Bangkok Metropolitan Administration', 'สำนักงานนโยบายและแผนการขนส่งและจราจร': 'Office of Transport and Traffic Policy and Planning',
@@ -30,7 +33,8 @@ const road = (text, tools) => {
   if (m) return `Highway ${m[1]}`;
   m = /^ทางหลวงชนบท (.+)$/.exec(s);
   if (m) return `Rural highway ${tools.name(m[1])}`;
-  return tools.text(s);
+  // A name with no English stays Thai (never “null” inside a sentence).
+  return tools.text(s) ?? tools.name(s);
 };
 
 export default {
@@ -95,9 +99,11 @@ export default {
     // Help
     'หน้าแรกคือเมือง 3 มิติที่โฟกัสช่วงทางที่รถมากที่สุดตามรายงานของหน่วยงาน — เลือกสายทาง แล้วเจาะลงถึงตอนควบคุมและหลักฐาน': 'The first view is a 3D city focused on the busiest road sections the agencies report — pick a route, then drill down to its control sections and their evidence.',
     'แผงขวาบอกช่วงทางที่รถมากที่สุดของชุดที่เลือก · สลับ “ทล. 2568” กับ “ทช. 2569” ได้ แต่ไม่เทียบข้ามกัน เพราะสองหน่วยงานนับต่างวิธีและต่างปี · “ดูทั้งหมด” เปิดทุกเส้นเท่ากัน': 'The right panel names the busiest sections of the chosen series · switch between “DOH 2025” and “DRR FY2026”, never across them: the two agencies count differently and in different years · “Fit all” shows every road alike',
+    'แผงขวาบอกช่วงทางที่รถมากที่สุดของชุดที่เลือก · สลับ “ทล. 2568” “ทช. 2569” และ “กทพ. 2568” ได้ แต่ไม่เทียบข้ามกัน เพราะแต่ละหน่วยงานนับต่างวิธี ต่างหน่วย และต่างปี (กทพ. นับคันที่ผ่านด่านทั้งปีงบประมาณ) · ใช้ตารางของหน่วยงานครบทุกแถว: ทล. ทุกจุดสำรวจ ทช. ทุกสายที่ยอดตรวจผ่าน กทพ. ทุกสายทาง · “ดูทั้งหมด” เปิดทุกเส้นเท่ากัน': 'The right panel names the busiest records of the chosen series · switch between “DOH 2025”, “DRR FY2026” and “EXAT FY2025”, never across them: each agency counts in its own way, unit and year (EXAT counts passages through its toll plazas over the fiscal year) · every row of the agencies’ tables is used: every DOH survey point, every DRR route whose total checks out, every EXAT route · “Fit all” shows every road alike',
     'เส้นทาง': 'Path',
     'ประเทศไทย › จังหวัด › สายทาง › ตอน — กดระดับใดก็ได้เพื่อย้อนกลับ ปุ่มย้อนกลับของเบราว์เซอร์ขึ้นไปหนึ่งระดับ': 'Thailand › province › route › section — press any level to go back; the browser’s back button goes up one level',
     'แนวถนน': 'Road lines',
+    'สีบอกประเภทถนนตามทะเบียนของหน่วยงาน: มอเตอร์เวย์ ทางหลวงแผ่นดิน ทางพิเศษ ทางหลวงชนบท และทางหลวงท้องถิ่น · ถนนของกรุงเทพมหานครมาจากแผนที่ถนนทางการของ กทม. บอกหน่วยที่ดูแลตามแผนที่ (สำนักการโยธา หรือสำนักงานเขต) · ถนนพัทยามีเฉพาะสายที่เอกสารของเมืองพัทยาระบุ แนววาดจาก OpenStreetMap · เส้นหนาคือแนวที่มีปริมาณจราจร สีเข้มตามคัน/วันแบบลอการิทึม (แต่ละขั้นสีคือคูณเท่ากัน) · แท่ง 3 มิติและหมุดแสดง 150 อันดับแรกในตัวกรอง และทุกตอนของสายที่เปิด · ถนนท้องถิ่นนอก กทม. ส่วนใหญ่ยังไม่มีแนวบนแผนที่ จึงนับอยู่ในแผงเท่านั้น': 'Colour tells the road type in the agency’s register: motorway, national highway, expressway, rural highway and local road · Bangkok’s roads come from the BMA’s official road map, with the unit the map gives each one (Public Works Department or a district office) · Pattaya has only the roads its city documents name, drawn from OpenStreetMap · thick lines have a traffic count, darker with the count on a log scale (each colour step is the same multiple) · 3D bars and pins show the top 150 in the filter and every section of an open route · most local roads outside Bangkok have no line yet, so they are counted in the panel only',
     'สีบอกประเภทถนนตามทะเบียนของหน่วยงาน: มอเตอร์เวย์ ทางหลวงแผ่นดิน ทางพิเศษ ทางหลวงชนบท · เส้นหนาและแท่ง 3 มิติคือช่วงที่มีปริมาณจราจร สูงและเข้มตามคัน/วัน · ถนนท้องถิ่นและของ กทม. ยังไม่มีแนวบนแผนที่ จึงนับอยู่ในแผงเท่านั้น': 'Colour tells the road type in the agency’s register: motorway, national highway, expressway, rural highway · thick lines and 3D bars are records with a traffic count, taller and darker with vehicles/day · local and Bangkok roads have no lines on the map yet, so they are counted in the panel only',
     'วัตถุซ้อนกัน': 'Stacked objects',
     'ชี้เมาส์บนแท่ง จุดด้านล่างบอกว่ามีแท่งซ้อนกันกี่ชิ้น กดซ้ำที่เดิมเพื่อสลับไปชิ้นถัดไป': 'Point at a bar: the dots below tell how many bars are stacked there; press again at the same place for the next one',
@@ -105,6 +111,7 @@ export default {
     'กราฟและตาราง': 'Charts and table',
     '“เปิดกราฟ” เทียบช่วงที่รถมาก ผู้ดูแลถนน และความยาวทางการของ สนข. · “รายการ” เปิดตารางตามตัวกรอง': '“Open charts” compares the busiest records, who maintains the roads and the official lengths of the OTP · “List” opens the table of the filter',
     'การนับ': 'Counting',
+    'หนึ่งระเบียนคือหนึ่งการสังเกตตามแหล่ง: ตอนควบคุมของกรมทางหลวง สายของกรมทางหลวงชนบท ระบบทางพิเศษ แนวหนึ่งเส้นในแผนที่ถนน กทม. หรือถนนหนึ่งสายในหลักฐานเมืองพัทยา ไม่ใช่ถนนจริงไม่ซ้ำ และไม่รวมความยาวข้ามแหล่ง · เลือกจังหวัดแล้วเห็นทุกแนวที่ผ่านจังหวัดนั้น (อยู่ในจังหวัดอย่างน้อย 500 ม.) คำนวณเพื่อแสดงผล แนวหนึ่งจึงอยู่ได้หลายจังหวัด': 'One record is one source observation: a Department of Highways control section, a Department of Rural Roads line, an expressway system, one line of the BMA road map or one road of the Pattaya City evidence — not a unique physical road, and lengths are never added across sources · a province shows every line that passes through it (at least 500 m inside), computed for display, so one line can be in several provinces',
     'หนึ่งระเบียนคือหนึ่งการสังเกตตามแหล่ง: ตอนควบคุมของกรมทางหลวง สายของกรมทางหลวงชนบท หรือระบบทางพิเศษ ไม่ใช่ถนนจริงไม่ซ้ำ และไม่รวมความยาวข้ามแหล่ง · เลือกจังหวัดแล้วเห็นทุกแนวที่ผ่านจังหวัดนั้น (อยู่ในจังหวัดอย่างน้อย 500 ม.) คำนวณเพื่อแสดงผล แนวหนึ่งจึงอยู่ได้หลายจังหวัด': 'One record is one source observation: a Department of Highways control section, a Department of Rural Roads line or an expressway system — not a unique physical road, and lengths are never added across sources · a province shows every line that passes through it (at least 500 m inside), computed for display, so one line can be in several provinces',
     'Tab ไปยังปุ่ม · ลูกศรเลื่อนระหว่างหมุด · Enter เลือก · Escape ปิด': 'Tab moves between controls · arrows move between pins · Enter selects · Escape closes',
     'เว็บ Road': 'Road site',
@@ -150,6 +157,79 @@ export default {
     'โฟกัสทางที่รถมากที่สุด': 'Focus the busiest roads',
     'โฟกัส': 'Focus',
     'ดูรายการ': 'See the list',
+    // 0.3.0: three series, the BMA map, Pattaya City
+    'กทพ. 2568': 'EXAT FY2025',
+    'คัน/ปี': 'vehicles/year',
+    'คัน/ปี สูงสุด': 'vehicles/year at most',
+    'คัน/ปี ตามตาราง': 'vehicles/year as tabled',
+    'แท่งสูงตามคัน/ปี': 'Bar height = vehicles/year',
+    'สีแบบลอการิทึม': 'log colour scale',
+    'ความยาวแท่งตามค่าจริง': 'bar length = the value',
+    'หมุดและแท่ง = 150 อันดับแรกในตัวกรอง': 'Pins and bars = the top 150 in the filter',
+    'แนวถนน กทม.': 'BMA map lines',
+    'ถนนพัทยา': 'Pattaya roads',
+    'พัทยา': 'Pattaya',
+    'ไม่มีทะเบียนเปิด': 'no open register',
+    'ระบบทางพิเศษ (ยอดทั้งสาย รวม 3 ประเภทรถ)': 'Expressway system (whole-route total of 3 vehicle classes)',
+    'นับการผ่านด่านเก็บค่าผ่านทางตลอดปีงบประมาณ ไม่ใช่จำนวนรถไม่ซ้ำ และไม่ใช่ค่าเฉลี่ยต่อวัน': 'passages through the toll plazas over the fiscal year — not unique vehicles and not a daily average',
+    'แนวตอนควบคุม (จุดสำรวจที่ยอดสูงสุดในช่วง กม. ของแนว)': 'Control-section line (the survey point with the highest count inside the line’s km range)',
+    'ยอดรายสายจากตารางจำแนกตามประเภทรถ รวม 4 ล้อ 6-10 ล้อ และเกิน 10 ล้อ': 'one total per route from the by-vehicle-class table: 4 wheels, 6–10 wheels and over 10 wheels added',
+    'ตารางรายด่านใช้ตรวจทาน': 'the by-plaza table is the cross-check',
+    // BMA official road map (0.3.0)
+    'ถนนในแผนที่ กทม.': 'Road on the BMA map',
+    'ถนนไม่ระบุชื่อ': 'Unnamed road',
+    'ถนนไม่ระบุชื่อในแผนที่': 'Road unnamed on the map',
+    'ผู้ดูแลตามแผนที่': 'Maintained by (map)',
+    'สำนักการโยธา': 'Public Works Department',
+    'สำนักงานเขต': 'District office',
+    'ชั้นแผนที่ของหน่วยนี้': 'this unit’s map layer',
+    'ชื่อเดียวกัน': 'Same name',
+    'จาก – ถึง': 'From – to',
+    'ตามแผนที่': 'per the map',
+    'ความกว้าง': 'Width',
+    'ช่องจราจร': 'Lanes',
+    'ผิวจราจร': 'Surface',
+    'ทะเบียนทางหลวงท้องถิ่น': 'Local road register',
+    'ชื่อนี้ในเขตนี้มี': 'This name in this district has',
+    'ระเบียนในทะเบียนของ กทม.': 'records in the BMA register',
+    'ไม่พบชื่อนี้ในทะเบียนของเขตนี้ที่มีอยู่': 'This name is not in the district’s register as published',
+    'จับคู่ชื่อและเขต (คำนวณเพื่อแสดงผล) ไม่ได้ยืนยันว่าเป็นช่วงเดียวกัน': 'matched by name and district (computed for display), not confirmed to be the same stretch',
+    'ม.': 'm',
+    'แนว': 'lines',
+    'ยังไม่มีตัวเลขปริมาณจราจรของถนน กทม. ในชุดข้อมูลนี้': 'No traffic count for BMA roads in this dataset yet',
+    'ตัวเลขที่มีคือของกรมทางหลวง กรมทางหลวงชนบท และการทางพิเศษแห่งประเทศไทย': 'the counts here are those of the Department of Highways, the Department of Rural Roads and EXAT',
+    'สำนักการจราจรและขนส่ง กทม. เผยแพร่ปริมาณรถรายแยก (ต.ค. 2569 มี 20 แยก) ยังไม่ได้นำเข้า': 'the BMA Traffic and Transportation Department publishes intersection counts (20 intersections in Oct 2026), not imported yet',
+    'ถนน': 'Road', 'ซอย': 'Soi (lane)', 'ตรอก': 'Alley', 'ซอยแยก': 'Branch soi', 'ถนนซอย': 'Soi road', 'สายหลัก': 'Main road', 'สายรอง': 'Secondary road',
+    'โครงข่ายฯ': 'Network road', 'สาธารณะ': 'Public', 'สาธารณะ/ส่วนบุคคล': 'Public / private',
+    // Pattaya City (0.3.0)
+    'เมืองพัทยา': 'Pattaya City',
+    'ถนนในเขตเมืองพัทยา': 'Road in Pattaya City',
+    'ถนนในหลักฐานเมืองพัทยา': 'Pattaya City evidence',
+    'ผู้ดูแลตามเอกสาร': 'Maintained by (documents)',
+    'เอกสารจัดจ้างหรืองบประมาณของเมืองพัทยาระบุงานบนถนนนี้': 'Pattaya City’s procurement or budget documents name works on this road',
+    'ยังไม่ยืนยัน': 'Not confirmed',
+    'รายงาน GIS ของเมืองพัทยาไม่ระบุผู้ดูแลรายสาย': 'Pattaya City’s GIS report names no maintainer per road',
+    'โดยประมาณตามรายงาน GIS ของเมืองพัทยา': 'approximate, per Pattaya City’s GIS report',
+    'แนวบนแผนที่': 'Line on the map',
+    'เส้นที่ชื่อตรงกัน': 'ways with the same name',
+    'ตัดตามเขตสำรวจ สสช. (ไม่ใช่แนวเขตตามกฎหมาย)': 'clipped to the NSO survey area (not the legal boundary)',
+    'หลักฐาน': 'Evidence',
+    'รายงาน GIS': 'GIS report',
+    'งบประมาณ/แผน': 'Budget / plan',
+    'จัดจ้าง': 'Procurement',
+    'เอกสาร': 'Document',
+    'ไม่ระบุผู้ดูแลรายสาย': 'no maintainer per road',
+    'งบผูกพันเดิม': 'earlier commitment',
+    'ยังไม่มีตัวเลขของถนนเมืองพัทยาในชุดนี้': 'No traffic count for Pattaya City roads in this dataset yet',
+    'เมืองพัทยาเผยแพร่ปริมาณรถรายแยก 31 แยก แต่ยังไม่มีพิกัดแยก': 'Pattaya City publishes counts for 31 intersections, without their coordinates yet',
+    'ยังไม่พบทะเบียนทางหลวงท้องถิ่นรายสาย และไฟล์แนวถนนของเมืองพัทยาที่เปิดให้ดาวน์โหลด': 'No per-road local road register and no road line file of Pattaya City is open for download',
+    'รายงาน GIS ของเมืองพัทยาระบุชั้นถนน 3,607 เส้นในระบบของเมือง': 'Pattaya City’s GIS report names a road layer of 3,607 lines in the city’s own system',
+    'แนวบนแผนที่มาจาก OpenStreetMap ที่ชื่อตรงกับถนนในเอกสาร ตัดตามเขตสำรวจของ สสช.': 'the lines on the map are OpenStreetMap roads with the same name as in the documents, clipped to the NSO survey area',
+    'ผู้ดูแลอ่านจากเอกสารเมืองพัทยาเท่านั้น': 'who maintains a road is read from Pattaya City’s documents only',
+    'เอกสารระบุเมืองพัทยา': 'documents name Pattaya City',
+    'ยังหาแนวที่ตรงกับเอกสารไม่ได้': 'no line matching the documents yet',
+    'ไม่พบแนวในเขตสำรวจ': 'no line inside the survey area',
+    'แนวจาก OpenStreetMap': 'lines from OpenStreetMap',
     // Road types and agency labels of the types
     'อปท. / กรุงเทพมหานคร': 'Local governments / Bangkok',
     'กรมทางหลวง / ผู้รับสัมปทาน': 'Department of Highways / concessionaire',
@@ -238,6 +318,8 @@ export default {
     'โหลดข้อมูลถนนไม่สำเร็จ กรุณาลองอีกครั้ง': 'The road data did not load. Please try again.',
   },
   patterns: [
+    // OSM data date (0.3.0), before the general “ข้อมูล …” date pattern
+    [/^ข้อมูล OSM (\d{4}-\d{2}-\d{2})$/, 'OpenStreetMap data of $1'],
     // Road labels and codes
     [/^ทล\.(\d+)$/, 'Hwy $1'],
     [/^ทล\.(\d+) (.+)$/, (m, t) => road(m[0], t)],
@@ -251,10 +333,10 @@ export default {
     [/^([ก-ฮ]{1,3}\.\d{3,5}) (.+)$/, (m, t) => road(m[0], t)],
     [/^([\d,]+) · เรียงตามรหัสตอน$/, '$1 · by section code'],
     [/^(\d+) · (ทล\.\d+|[ก-ฮ]{1,3}\.\d{3,5}|ทางพิเศษ.+)$/, (m, t) => `${m[1]} · ${road(m[2], t)}`],
-    [/^อันดับ (\d+) · (.+) · ([\d,]+) คัน\/วัน$/, (m, t) => `Rank ${m[1]} · ${road(m[2], t)} · ${m[3]} vehicles/day`],
+    [/^อันดับ (\d+) · (.+) · ([\d,]+) คัน\/(วัน|ปี)$/, (m, t) => `Rank ${m[1]} · ${road(m[2], t)} · ${m[3]} ${unitEn(m[4])}`],
     [/^อันดับ (\d+) · (.+)$/, (m, t) => `Rank ${m[1]} · ${road(m[2], t)}`],
-    [/^อันดับ (\d+) (.+): ([\d,]+) คันต่อวัน กดเพื่อดูช่วงทางนี้$/, (m, t) => `Rank ${m[1]} ${road(m[2], t)}: ${m[3]} vehicles per day — press to open this record`],
-    [/^อันดับ (\d+) (.+): ([\d,]+) คันต่อวัน ยังไม่มีแนวเส้นที่จับคู่ได้$/, (m, t) => `Rank ${m[1]} ${road(m[2], t)}: ${m[3]} vehicles per day — no matched line yet`],
+    [/^อันดับ (\d+) (.+): ([\d,]+) (?:คันต่อวัน|คัน\/(วัน|ปี)) กดเพื่อดูช่วงทางนี้$/, (m, t) => `Rank ${m[1]} ${road(m[2], t)}: ${m[3]} ${unitEn(m[4])} — press to open this record`],
+    [/^อันดับ (\d+) (.+): ([\d,]+) (?:คันต่อวัน|คัน\/(วัน|ปี)) ยังไม่มีแนวเส้นที่จับคู่ได้$/, (m, t) => `Rank ${m[1]} ${road(m[2], t)}: ${m[3]} ${unitEn(m[4])} — no matched line yet`],
     // Provinces and counts
     [/^(.+): ([\d,]+) ตอนและสาย กดเพื่อดูจังหวัด$/, (m, t) => `${t.name(m[1])}: ${m[2]} records — press to open the province`],
     [/^(.+) ([\d,]+) ตอนและสาย กดเพื่อดูจังหวัด$/, (m, t) => `${t.name(m[1])} ${m[2]} records — press to open the province`],
@@ -272,18 +354,24 @@ export default {
     [/^([\d,]+) สาย$/, (m, t) => `${m[1]} ${t.plural(m[1], 'line', 'lines')}`],
     [/^([\d,]+) ระบบ$/, (m, t) => `${m[1]} ${t.plural(m[1], 'system', 'systems')}`],
     [/^([\d,]+) อันดับ$/, '$1 ranked'],
-    [/^ใน ([\d,]+) อันดับอยู่ใน(.+)$/, (m, t) => `of ${m[1]} ranked are in ${t.name(m[2])}`],
+    [/^ใน ([\d,]+) อันดับ(แรก)?อยู่ใน(.+)$/, (m, t) => `of ${m[2] ? 'the top ' : ''}${m[1]} ranked are in ${t.name(m[3])}`],
+    [/^([\d,]+) แรกจาก ([\d,]+) อันดับในตัวกรอง$/, 'first $1 of $2 ranked in the filter'],
     [/^([\d,]+) อันดับของ(.+)ในตัวกรอง$/, (m, t) => withAgency(m[2], t, a => `${m[1]} ranked records of the ${a} in the filter`)],
     [/^([\d,]+) อันดับในตัวกรอง$/, '$1 ranked in the filter'],
     [/^([\d,]+) รายการ$/, '$1 records'],
     // Series, years, agencies
     [/^ปี(งบ(?:ประมาณ)?)? ?(25\d\d)$/, m => year(m[2], Boolean(m[1]))],
-    [/^(กรมทางหลวง(?:ชนบท)?) (?:ปี(?:งบ(?:ประมาณ)?)? ?)?(25\d\d)$/, (m, t) => withAgency(m[1], t, a => `${a} ${seriesYear(m[1], m[2])}`)],
+    [new RegExp(`^${SERIES_AGENCY} (?:ปี(?:งบ(?:ประมาณ)?)? ?)?(25\\d\\d)$`), (m, t) => withAgency(m[1], t, a => `${a} ${seriesYear(m[1], m[2])}`)],
     // The chart's series switcher, “กรมทางหลวง · 2568” (live 0.1.1 kept the Buddhist year: “Department of Highways · 2568”).
-    [/^(กรมทางหลวง(?:ชนบท)?) · (25\d\d)$/, (m, t) => withAgency(m[1], t, a => `${a} · ${seriesYear(m[1], m[2])}`)],
-    [/^คัน\/วัน · (.+)$/, (m, t) => `vehicles/day · ${t.text(m[1]) ?? road(m[1], t)}`],
-    [/^คัน\/วัน (กรมทางหลวง(?:ชนบท)?) (25\d\d)$/, (m, t) => withAgency(m[1], t, a => `vehicles/day, ${a} ${seriesYear(m[1], m[2])}`)],
-    [/^ปริมาณจราจร · (กรมทางหลวง(?:ชนบท)?) ปี (25\d\d)$/, (m, t) => withAgency(m[1], t, a => `Traffic volume · ${a} ${seriesYear(m[1], m[2])}`)],
+    [new RegExp(`^${SERIES_AGENCY} · (25\\d\\d)$`), (m, t) => withAgency(m[1], t, a => `${a} · ${seriesYear(m[1], m[2])}`)],
+    [/^คัน\/(วัน|ปี) · (.+)$/, (m, t) => `${unitEn(m[1])} · ${t.text(m[2]) ?? road(m[2], t)}`],
+    [new RegExp(`^คัน\\/(วัน|ปี) ${SERIES_AGENCY} (?:ปีงบ )?(25\\d\\d)$`), (m, t) => withAgency(m[2], t, a => `${unitEn(m[1])}, ${a} ${seriesYear(m[2], m[3])}`)],
+    [new RegExp(`^ปริมาณจราจร · ${SERIES_AGENCY} ปี(?:งบ)? (25\\d\\d)$`), (m, t) => withAgency(m[1], t, a => `Traffic volume · ${a} ${seriesYear(m[1], m[2])}`)],
+    [/^ทางพิเศษที่รถผ่านด่านมากที่สุดของ([^·]+)$/, (m, t) => withAgency(m[1], t, a => `The expressway with the most toll-plaza passages of the ${a}`)],
+    [/^ยอดสูงสุดจาก ([\d,]+) จุดสำรวจในแนวนี้$/, 'the highest of $1 survey points on this line'],
+    [/^ยอดรายสาย ใช้กับทั้ง ([\d,]+) แนวของสายนี้$/, 'one total per route, on all $1 lines of this route'],
+    [/^(.+?) ตรวจ (\d{1,2} \S+ 25\d\d)$/, (m, t) => ({'แผนที่ถนน กทม.': 'BMA road map', 'เอกสารเมืองพัทยา': 'Pattaya City documents'}[m[1]] ? `${{'แผนที่ถนน กทม.': 'BMA road map', 'เอกสารเมืองพัทยา': 'Pattaya City documents'}[m[1]]}, checked ${t.date(m[2])}` : null)],
+    [/^ตรวจ (\d{1,2} \S+ 25\d\d)$/, (m, t) => `checked ${t.date(m[1])}`],
     [/^ช่วงทางที่รถมากที่สุดของ([^·]+)$/, (m, t) => withAgency(m[1], t, a => `The busiest section of the ${a}`)],
     [/^สายที่รถมากที่สุดของ([^·]+)$/, (m, t) => withAgency(m[1], t, a => `The busiest line of the ${a}`)],
     [/^ไม่มีรายการปริมาณจราจรของ(.+)ในตัวกรองนี้$/, (m, t) => withAgency(m[1], t, a => `No traffic count of the ${a} in this filter`)],
@@ -323,6 +411,21 @@ export default {
     // Charts
     [/^สีตามค่าในชุดนี้ \(LDS activity 41 ระดับ ค่าต่ำสุด–สูงสุดของ ([\d,]+) อันดับ\)$/, 'Colour by value in this series (LDS activity, 41 steps, min–max of the $1 ranked)'],
     [/^สีตามค่าในชุดนี้ \(LDS activity 41 ระดับ\) จาก ([\d,]+) ถึง ([\d,]+) คัน\/วัน$/, 'Colour by value in this series (LDS activity, 41 steps) from $1 to $2 vehicles/day'],
+    [/^สีตามค่าในชุดนี้ \(LDS activity 41 ระดับ สเกลลอการิทึม ค่าต่ำสุด–สูงสุดของ ([\d,]+) อันดับ\)$/, 'Colour by value in this series (LDS activity, 41 steps, log scale, min–max of the $1 ranked)'],
+    [/^สีตามค่าในชุดนี้ \(LDS activity 41 ระดับ สเกลลอการิทึม\) จาก ([\d,]+) ถึง ([\d,]+) คัน\/(วัน|ปี)$/, (m) => `Colour by value in this series (LDS activity, 41 steps, log scale) from ${m[1]} to ${m[2]} ${unitEn(m[3])}`],
+    // BMA map and Pattaya (0.3.0)
+    [/^([\d,]+) แนวในแผนที่$/, '$1 lines on the map'],
+    [/^ทะเบียน ([\d,]+)$/, 'register $1'],
+    [/^แผนที่ กทม\. ([\d,]+) แนว$/, 'BMA map $1 lines'],
+    [/^หลักฐานงานถนน ([\d,]+) สาย$/, 'road-work evidence on $1 roads'],
+    [/^สำนักงานเขต([^·\s]+)$/, (m, t) => `District Office ${t.name(m[1])}`],
+    [/^เขตทาง ([\d.,]+) ม\.$/, 'right of way $1 m'],
+    [/^ผิวจราจร ([\d.,]+) ม\.$/, 'carriageway $1 m'],
+    [/^([\d.,]+) ม\.$/, '$1 m'],
+    [/^([\d.,]+) กม\. โดยประมาณ$/, '$1 km, approximate'],
+    [/^ระบุ (.+)$/, (m, t) => `names ${t.text(m[1]) ?? t.name(m[1])}`],
+    [/^([^·]+) – ([^·]+)$/, (m, t) => `${t.name(m[1])} – ${t.name(m[2])}`],
+    [/^ชื่อนี้ในเขตนี้มี ([\d,]+) ระเบียนในทะเบียนของ กทม\.$/, (m, t) => `This name in this district has ${m[1]} ${t.plural(m[1], 'record', 'records')} in the BMA register`],
     [/^([\d,]+) อันดับของ(.+)$/, (m, t) => withAgency(m[2], t, a => `${m[1]} ranked records of the ${a}`)],
     [/^สีเดียวกันทั้งสองธีม$/, 'same colours on both themes'],
     [/^(.+): ([\d,]+) ระเบียน$/, (m, t) => withAgency(m[1], t, a => `${a}: ${m[2]} records`)],

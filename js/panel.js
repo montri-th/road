@@ -7,10 +7,12 @@
  *
  * Copy is Thai, short and visual first (owner, Administrative Area 2026-12-02: icons, symbols and colours before
  * text, the key insight fast). Units: ตอน = one DOH control section record, สาย = one DRR line or one route, ระบบ = one
- * EXAT system; คัน/วัน = the vehicles per day the agency's table reports for its own series. Missing is never zero;
- * a value comes with its unit, year and source or not at all.
+ * EXAT system, แนว = one line of the BMA official road map (0.3.0), สาย (พัทยา) = one road of the Pattaya City evidence
+ * drawn from OpenStreetMap (0.3.0); คัน/วัน = the vehicles per day a DOH or DRR table reports, คัน/ปี = the passages
+ * through EXAT toll plazas in fiscal 2568 (0.3.0) — each series in its own unit (meta.unit), never compared across.
+ * Missing is never zero; a value comes with its unit, year and source or not at all.
  */
-import {KIND, provinceByCode, thaiDate, highwayNumber} from './model.js';
+import {KIND, SERIES, provinceByCode, thaiDate, highwayNumber} from './model.js';
 
 const NUMBER = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 0});
 const DECIMAL = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 1});
@@ -41,8 +43,11 @@ export function metricTile(value, label, kind = 'plain', {unit = ''} = {}) {
 /** The colour chip of an AADT value: its LDS `activity` sample (41-value LUT, same HEX on both themes). */
 const volumeChip = (fill, ink) => fill ? `<i class="volume-chip" style="background:${esc(fill)};color:${esc(ink || '#182327')}" aria-hidden="true"></i>` : '';
 
+/** The unit of a traffic series as its table reports it (DOH, DRR: คัน/วัน · EXAT: คัน/ปี). */
+const unitOf = m => m?.unit || 'คัน/วัน';
+
 function seriesSwitch(current, meta) {
-  return `<div class="series-switch" role="group" aria-label="ชุดปริมาณจราจร (ไม่เทียบข้ามชุด)">${['doh', 'drr'].map(k => {
+  return `<div class="series-switch" role="group" aria-label="ชุดปริมาณจราจร (ไม่เทียบข้ามชุด)">${SERIES.filter(k => meta[k]).map(k => {
     const m = meta[k] || {};
     return `<button type="button" class="series-button" data-action="series" data-id="${k}" aria-pressed="${current === k}"><span>${esc(KIND[k].short)} ${esc(String(m.year || ''))}</span></button>`;
   }).join('')}</div>`;
@@ -52,13 +57,14 @@ const routeLabel = (s, route) => {
   if (!s) return '';
   if (s.kind === 'doh') return `ทล.${highwayNumber(s.routeCode)} ${s.name}`;
   if (s.kind === 'drr') return `${s.routeCode ? `${s.routeCode} ` : ''}${s.name}`;
+  if (s.kind === 'bma' || s.kind === 'pty') return s.name || 'ถนนไม่ระบุชื่อ';
   return route?.name || s.name;
 };
 
 /* ---------- Overview ---------- */
 
 export function renderOverview({insight, series = 'doh', seriesMeta = {}, summary, agencies = [], logos = {}, types = [], typeCounts = new Map(), provinces = [],
-  status = [], focusMode = 'auto', asOf = '', provinceName = '', counts = {}, routeById = new Map(), fillFor = () => null, filtered = false} = {}) {
+  status = [], focusMode = 'auto', asOf = '', provinceName = '', counts = {}, routeById = new Map(), fillFor = () => null, filtered = false, pattaya = null} = {}) {
   const meta = seriesMeta[series] || {};
   let aha;
   if (!summary.sections) {
@@ -74,14 +80,14 @@ export function renderOverview({insight, series = 'doh', seriesMeta = {}, summar
     }).join('');
     // A place beside the value only when the agency's table names it (DOH: the survey station's province).
     const where = first.provinceTable ? provinceByCode(first.provinceTable)?.th || '' : '';
-    const share = insight.topProvince && insight.rows > 3 ? `<p class="aha-secondary"><strong class="data-number">${num(insight.topProvince.count)}</strong> ใน ${num(insight.rows)} อันดับอยู่ใน${esc(insight.topProvince.name)}${insight.topProvince.basis === 'line' ? ' <span class="hint">ตามแนวที่วาด</span>' : ''}</p>` : '';
+    const share = insight.topProvince && insight.rows > 3 ? `<p class="aha-secondary"><strong class="data-number">${num(insight.topProvince.count)}</strong> ใน ${num(insight.topProvince.of)} อันดับแรกอยู่ใน${esc(insight.topProvince.name)}${insight.topProvince.basis === 'line' ? ' <span class="hint">ตามแนวที่วาด</span>' : ''}</p>` : '';
     const toggle = focusMode === 'auto'
       ? '<button type="button" data-action="clear-focus" class="btn">ดูทั้งหมด</button>'
       : '<button type="button" data-action="explore-top" class="btn primary">โฟกัสทางที่รถมากที่สุด</button>';
     aha = `<section class="aha${focusMode === 'auto' ? ' is-auto' : ''}" aria-label="ข้อค้นพบ"><div class="aha-top"><p class="eyebrow">ข้อค้นพบแรก${provinceName ? ` · ${esc(provinceName)}` : ''}</p>${seriesSwitch(series, seriesMeta)}</div>
-      <h2><span class="aha-number data-number">${num(first.v)}</span><span class="aha-unit">คัน/วัน</span></h2>
+      <h2><span class="aha-number data-number">${num(first.v)}</span><span class="aha-unit">${esc(unitOf(meta))}</span></h2>
       <p class="aha-headline">${volumeChip(chip?.fill, chip?.ink)}<button type="button" class="link-button" data-action="select-section" data-id="${esc(first.id)}">${esc(routeLabel(first.section, route))}</button>${where ? `<span class="aha-place"> · ${esc(where)}</span>` : ''}</p>
-      <p class="aha-copy">${series === 'drr' ? 'สาย' : 'ช่วงทาง'}ที่รถมากที่สุดของ${esc(meta.label || '')} · ${esc(meta.period || '')}</p>
+      <p class="aha-copy">${series === 'drr' ? 'สาย' : series === 'exat' ? 'ทางพิเศษ' : 'ช่วงทาง'}ที่รถ${series === 'exat' ? 'ผ่านด่าน' : ''}มากที่สุดของ${esc(meta.label || '')} · ${esc(meta.period || '')}</p>
       <ol class="aha-lead" start="2">${others}</ol>
       ${share}
       <div class="aha-actions">${toggle}<button type="button" data-action="open-charts" class="btn quiet">${num(insight.rows)} อันดับ</button></div></section>`;
@@ -95,6 +101,8 @@ export function renderOverview({insight, series = 'doh', seriesMeta = {}, summar
     ${metricTile(summary.byKind.doh, 'ตอนควบคุม ทล.', 'doh')}
     ${metricTile(summary.byKind.drr, 'สาย ทช.', 'drr')}
     ${metricTile(summary.byKind.exat, 'ทางพิเศษ', 'exat')}
+    ${summary.byKind.bma ? metricTile(summary.byKind.bma, 'แนวถนน กทม.', 'bma') : ''}
+    ${summary.byKind.pty ? metricTile(summary.byKind.pty, 'ถนนพัทยา', 'pty') : ''}
     ${metricTile(summary.provinces, 'จังหวัด', 'province')}
   </section>`;
   const maxRecords = Math.max(1, ...agencies.map(a => a.records));
@@ -103,11 +111,14 @@ export function renderOverview({insight, series = 'doh', seriesMeta = {}, summar
     <ol class="agency-list">${agencies.map(a => {
       const logo = logos[a.logo];
       const pct = Math.max(2, Math.round((a.records / maxRecords) * 100));
-      const sub = a.kind === 'group' ? `${num(a.authorities || 0)} หน่วยงาน${a.logoFallback ? ' · ตราแทน' : ''}` : a.drawn ? `บนแผนที่ ${num(a.drawn)}` : 'ยังไม่มีแนวบนแผนที่';
+      const sub = a.kind === 'group' ? `${num(a.authorities || 0)} หน่วยงาน${a.logoFallback ? ' · ตราแทน' : ''}`
+        : a.kind === 'evidence' ? `ไม่มีทะเบียนเปิด · หลักฐานงานถนน ${num(a.evidence || 0)} สาย · บนแผนที่ ${num(a.drawn || 0)}`
+          : a.id === 'AGENCY:TH:BMA' && a.drawn ? `ทะเบียน ${num(a.records)} · แผนที่ กทม. ${num(a.drawn)} แนว`
+            : a.drawn ? `บนแผนที่ ${num(a.drawn)}` : 'ยังไม่มีแนวบนแผนที่';
       return `<li class="agency-row${a.kind === 'none' ? ' is-none' : ''}"><span class="agency-mark">${logo ? logoMark(logo, {height: 28, fallback: a.logoFallback}) : `<i class="agency-blank" aria-hidden="true"></i>`}</span>
         <span class="agency-name">${esc(a.th)}<small>${esc(sub)}</small></span>
         <span class="rank-track" aria-hidden="true"><span class="rank-fill" style="width:${pct}%"></span></span>
-        <span class="rank-value data-number">${num(a.records)}</span></li>`;
+        <span class="rank-value data-number">${a.kind === 'evidence' ? '—' : num(a.records)}</span></li>`;
     }).join('')}</ol>
     <p class="hint">นับระเบียนตามแหล่ง ไม่ใช่จำนวนถนนจริงไม่ซ้ำ · ${num(counts.undrawn || 0)} ระเบียนยังไม่มีแนวเส้น</p>
   </section>` : '';
@@ -123,12 +134,62 @@ export function renderOverview({insight, series = 'doh', seriesMeta = {}, summar
     <div class="section-heading"><h3 id="province-title">จังหวัด</h3><span class="hint">${num(provinces.length)} จังหวัด · ตอนและสายบนแผนที่</span></div>
     <ul class="province-list">${provinces.slice(0, 20).map(p => `<li><button type="button" class="province-row" data-action="select-province" data-id="${esc(p.code)}" aria-label="${esc(p.name)} ${num(p.stations)} ตอนและสาย กดเพื่อดูจังหวัด"><i class="province-frame" aria-hidden="true"></i><span class="province-name">${esc(p.name)}</span><span class="province-count data-number">${num(p.stations)}<small>${num(p.lines)} สายทาง</small></span></button></li>`).join('')}</ul>
   </section>` : '';
-  return `${aha}${metrics}${filtered ? '' : agencyList}${typeList}${upcoming}${provinceList}<p class="hint panel-foot">CityMETER Road · ข้อมูล ${esc(thaiDate(asOf))}</p>`;
+  return `${aha}${metrics}${pattaya ? renderPattayaBlock(pattaya) : ''}${filtered ? '' : agencyList}${typeList}${upcoming}${provinceList}<p class="hint panel-foot">CityMETER Road · ข้อมูล ${esc(thaiDate(asOf))}</p>`;
+}
+
+/* ---------- Pattaya City (0.3.0) ---------- */
+
+/** One evidence row of 28_PATTAYA_ROADS: its document, where in it, its period and who it names. */
+function evidenceItem(e) {
+  if (!e) return '';
+  const what = e.type === 'gis' ? 'รายงาน GIS' : e.type === 'plan' ? 'งบประมาณ/แผน' : 'จัดจ้าง';
+  return `<li class="evidence-row"><span class="status-pill tone-neutral">${esc(what)}</span><span class="evidence-text">${e.url ? link(e.url, e.title || 'เอกสาร') : esc(e.title || '')}
+    <small>${esc([e.at, e.period, e.agency ? `ระบุ ${e.agency}` : 'ไม่ระบุผู้ดูแลรายสาย', Number.isFinite(e.km) ? `${dec(e.km)} กม. โดยประมาณ` : ''].filter(Boolean).join(' · '))}</small></span></li>`;
+}
+
+/** The Pattaya block of the overview (agency filter = เมืองพัทยา): what is known, and the roads with no line yet. */
+function renderPattayaBlock(pt) {
+  const unplaced = (pt.roads || []).filter(r => !r.drawn);
+  return `<section class="panel-section pattaya-block" aria-labelledby="pattaya-title">
+    <div class="section-heading"><h3 id="pattaya-title">เมืองพัทยา</h3><span class="hint">ตรวจ 4 ธ.ค. 2569</span></div>
+    <p class="pattaya-fact">ยังไม่พบทะเบียนทางหลวงท้องถิ่นรายสาย และไฟล์แนวถนนของเมืองพัทยาที่เปิดให้ดาวน์โหลด · รายงาน GIS ของเมืองพัทยาระบุชั้นถนน 3,607 เส้นในระบบของเมือง</p>
+    <p class="hint">แนวบนแผนที่มาจาก OpenStreetMap ที่ชื่อตรงกับถนนในเอกสาร ตัดตามเขตสำรวจของ สสช. · ผู้ดูแลอ่านจากเอกสารเมืองพัทยาเท่านั้น</p>
+    ${unplaced.length ? `<h4 class="subhead">ยังไม่มีแนวบนแผนที่ <span class="data-number">${num(unplaced.length)}</span></h4>
+      <ul class="evidence-list">${unplaced.map(r => `<li class="evidence-row"><span class="evidence-text"><strong>${esc(r.name)}</strong><small>${esc(r.maintainer ? `เอกสารระบุ${r.maintainer}` : 'ไม่ระบุผู้ดูแลรายสาย')} · ${esc(r.held === 'noOsmName' ? 'ยังหาแนวที่ตรงกับเอกสารไม่ได้' : 'ไม่พบแนวในเขตสำรวจ')}</small></span>${(r.ev || []).slice(0, 1).map(i => link(pt.evidence?.[i]?.url, 'แหล่ง')).join('')}</li>`).join('')}</ul>` : ''}
+  </section>`;
+}
+
+/** A Pattaya road (kind pty): the evidence rows, the OSM line and what is not known. */
+function renderPattayaRoad(d, {types = new Map(), pattaya = {}} = {}) {
+  const s = d.section;
+  const type = types.get(s.typeId);
+  const rows = (s.evidence || []).map(i => pattaya.evidence?.[i]).filter(Boolean);
+  const maintained = s.agencyId === 'AGENCY:TH:PATTAYA';
+  const line = pattaya.line || {};
+  return `<section class="detail-head station">
+      <button type="button" class="btn quiet back" data-action="back">กลับ</button>
+      <p class="eyebrow">ถนนในเขตเมืองพัทยา · ชลบุรี</p>
+      <h2>${typeSwatch(type)} ${esc(s.name)}</h2>
+      <p class="store-status"><span class="status-pill tone-neutral">${esc(type?.th || '')}</span></p>
+      <section class="volume-card is-empty" aria-label="ปริมาณจราจร"><p class="eyebrow">ปริมาณจราจร</p><p class="hint">ยังไม่มีตัวเลขของถนนเมืองพัทยาในชุดนี้ · เมืองพัทยาเผยแพร่ปริมาณรถรายแยก 31 แยก แต่ยังไม่มีพิกัดแยก</p></section>
+      <dl class="facts">
+        <dt>ผู้ดูแลตามเอกสาร</dt><dd>${maintained ? 'เมืองพัทยา <span class="hint">เอกสารจัดจ้างหรืองบประมาณของเมืองพัทยาระบุงานบนถนนนี้</span>' : 'ยังไม่ยืนยัน <span class="hint">รายงาน GIS ของเมืองพัทยาไม่ระบุผู้ดูแลรายสาย</span>'}</dd>
+        ${Number.isFinite(s.lengthKm) ? `<dt>ความยาว</dt><dd><span class="data-number">${dec(s.lengthKm)}</span> กม. <span class="hint">โดยประมาณตามรายงาน GIS ของเมืองพัทยา</span></dd>` : ''}
+        ${s.fromRef || s.toRef ? `<dt>จาก – ถึง</dt><dd>${esc(s.fromRef || '…')} – ${esc(s.toRef || '…')}</dd>` : ''}
+        ${s.surface ? `<dt>ผิวจราจร</dt><dd>${esc(s.surface)} <span class="hint">ตามเอกสาร</span></dd>` : ''}
+        <dt>แนวบนแผนที่</dt><dd>OpenStreetMap <span class="data-number">${num(s.osmWays)}</span> เส้นที่ชื่อตรงกัน<br><span class="hint">ตัดตามเขตสำรวจ สสช. (ไม่ใช่แนวเขตตามกฎหมาย) · ข้อมูล OSM ${esc(String(line.timestamp || '').slice(0, 10))} · ${esc(line.attribution || '© OpenStreetMap contributors')}</span></dd>
+        <dt>จังหวัด</dt><dd>${d.provinces.length ? d.provinces.map(x => `<button type="button" class="link-button" data-action="select-province" data-id="${esc(x.code)}">${esc(x.th)}</button>`).join(' · ') : 'ไม่ระบุ'}</dd>
+      </dl>
+      <h3 class="subhead">หลักฐาน <span class="data-number">${num(rows.length)}</span></h3>
+      <ul class="evidence-list">${rows.map(evidenceItem).join('')}</ul>
+      <p class="hint record-id" translate="no">${esc(s.id)}</p>
+    </section>
+    <section id="section-reports" class="panel-section" aria-labelledby="section-reports-title" hidden></section>`;
 }
 
 /* ---------- Route ---------- */
 
-export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Map(), fillFor = () => null, series = 'doh'} = {}) {
+export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Map(), fillFor = () => null, series = 'doh', seriesMeta = {}} = {}) {
   if (!p) return '';
   const r = p.route;
   const type = types.get(r.typeId);
@@ -140,7 +201,9 @@ export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Ma
     const c = t ? fillFor(t.v, t.series) : null;
     return `<li><button type="button" class="station-row${s.inScope ? '' : ' is-quiet'}" data-action="select-section" data-id="${esc(s.id)}">
       <span class="station-seq" aria-hidden="true">${esc(r.kind === 'doh' ? s.sectionCode : '•')}</span>
-      <span class="station-text"><strong>${esc(s.name)}</strong><span>${[s.fromRef && s.toRef ? `กม. ${esc(s.fromRef)}–${esc(s.toRef)}` : '', Number.isFinite(s.lengthKm) ? `${dec(s.lengthKm)} กม.` : '', s.provinceCode ? esc(provinceByCode(s.provinceCode)?.th || '') : ''].filter(Boolean).join(' · ')}</span></span>
+      <span class="station-text"><strong>${esc(s.name || 'ถนนไม่ระบุชื่อ')}</strong><span>${(r.kind === 'bma'
+        ? [s.bmaDistrict ? `เขต${esc(s.bmaDistrict)}` : '', s.fromRef || s.toRef ? `${esc(s.fromRef || '…')} – ${esc(s.toRef || '…')}` : '', Number.isFinite(s.lengthKm) ? `${dec(s.lengthKm * 1000)} ม.` : '']
+        : [s.fromRef && s.toRef ? `กม. ${esc(s.fromRef)}–${esc(s.toRef)}` : '', Number.isFinite(s.lengthKm) ? `${dec(s.lengthKm)} กม.` : '', s.provinceCode ? esc(provinceByCode(s.provinceCode)?.th || '') : '']).filter(Boolean).join(' · ')}</span></span>
       ${t ? `<span class="row-volume">${volumeChip(c?.fill, c?.ink)}<span class="data-number">${num(t.v)}</span></span>` : ''}</button></li>`;
   }).join('');
   const status = p.status.length ? `<section class="panel-section"><div class="section-heading"><h3>ประกาศล่าสุด</h3><span class="hint">ตามแหล่ง ไม่ใช่การเดินรถสด</span></div>
@@ -148,14 +211,14 @@ export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Ma
   const peakChip = p.peak ? fillFor(p.peak.v, p.peak.series) : null;
   return `<section class="detail-head route">
       <button type="button" class="btn quiet back" data-action="back">กลับ</button>
-      <p class="eyebrow">สายทาง · ${esc(p.kind?.th || '')}</p>
+      <p class="eyebrow">${r.kind === 'bma' ? 'ถนนในแผนที่ กทม.' : r.kind === 'pty' ? 'ถนนในเขตเมืองพัทยา' : 'สายทาง'} · ${esc(p.kind?.th || '')}</p>
       <div class="line-title">${logo ? logoMark(logo, {height: 34, title: agency?.th || ''}) : ''}<h2>${typeSwatch(type)} ${esc(p.title)}</h2></div>
       ${r.full && r.full !== p.title ? `<p class="subtle">${esc(r.full)}</p>` : ''}
       <p class="store-status"><span class="status-pill tone-neutral">${esc(type?.th || '')}</span></p>
-      <div class="metrics compact">${metricTile(p.sectionsCount, unit, r.kind)}${metricTile(p.provinces.length, 'จังหวัด', 'province')}${p.peak ? `<div class="metric metric-volume">${volumeChip(peakChip?.fill, peakChip?.ink)}<strong class="data-number">${num(p.peak.v)}</strong><span>คัน/วัน สูงสุด</span></div>` : ''}</div>
+      <div class="metrics compact">${metricTile(p.sectionsCount, unit, r.kind)}${metricTile(p.provinces.length, 'จังหวัด', 'province')}${p.peak ? `<div class="metric metric-volume">${volumeChip(peakChip?.fill, peakChip?.ink)}<strong class="data-number">${num(p.peak.v)}</strong><span>${esc(unitOf(seriesMeta[p.peak.series]))} สูงสุด</span></div>` : ''}</div>
       <dl class="facts">
         ${Number.isFinite(p.lengthKm) ? `<dt>ความยาว</dt><dd><span class="data-number">${dec(p.lengthKm)}</span> กม.<br><span class="hint">ผลรวมความยาวตามแหล่งของทุกรายการในสายทางนี้ · ${esc(p.kind?.period || '')}</span></dd>` : ''}
-        <dt>ผู้ดูแลตามแหล่ง</dt><dd>${esc(agency?.th || p.kind?.th || 'ไม่ระบุ')}</dd>
+        <dt>ผู้ดูแลตามแหล่ง</dt><dd>${esc(agency?.th || p.kind?.th || 'ไม่ระบุ')}${r.kind === 'bma' ? `<br><span class="hint">${esc([...new Set(p.sections.map(s => s.unit).filter(Boolean))].join(' · '))}</span>` : ''}</dd>
         <dt>จังหวัด</dt><dd>${p.provinces.map(x => `<button type="button" class="link-button" data-action="select-province" data-id="${esc(x.code)}">${esc(x.th)}</button>`).join(' · ') || 'ไม่ระบุ'}<br><span class="hint">ทุกจังหวัดที่แนวในสายทางนี้ผ่าน (คำนวณเพื่อแสดงผล)</span></dd>
       </dl>
       <div class="detail-actions"><button type="button" class="btn" data-action="open-table">ดูรายการ</button><button type="button" class="btn quiet" data-action="open-charts">เปรียบเทียบ</button></div>
@@ -171,8 +234,11 @@ const OPERATION = {
   undated_published_catalogue_not_live_verified: 'อยู่ในบัญชีที่เผยแพร่ ไม่ระบุวันที่ · ยังไม่ยืนยันการเปิดใช้ปัจจุบัน',
 };
 
-export function renderSection(d, {types = new Map(), logos = {}, agencies = new Map(), fillFor = () => null} = {}) {
+export function renderSection(d, ctx = {}) {
   if (!d) return '';
+  if (d.section.kind === 'bma') return renderBmaLine(d, ctx);
+  if (d.section.kind === 'pty') return renderPattayaRoad(d, ctx);
+  const {types = new Map(), logos = {}, agencies = new Map(), fillFor = () => null} = ctx;
   const s = d.section;
   const type = types.get(s.typeId);
   const agency = agencies.get(s.agencyId);
@@ -185,8 +251,8 @@ export function renderSection(d, {types = new Map(), logos = {}, agencies = new 
     const row = (m.rowsById || new Map()).get(s.id) || {};
     return `<section class="volume-card" aria-label="ปริมาณจราจร">
       <p class="eyebrow">ปริมาณจราจร · ${esc(m.label || '')} ปี ${esc(String(m.year || ''))}</p>
-      <p class="volume-number">${volumeChip(c?.fill, c?.ink)}<strong class="data-number">${num(t.v)}</strong><span>คัน/วัน</span></p>
-      <p class="volume-meta">อันดับ <strong class="data-number">${num(t.rank)}</strong> จาก ${num(m.rows || 100)} ในชุดนี้${row.kmPoint ? ` · จุดสำรวจ กม. ${esc(row.kmPoint)}` : ''}${row.provinceTable ? ` · ${esc(provinceByCode(row.provinceTable)?.th || row.provinceTable)}` : ''}</p>
+      <p class="volume-number">${volumeChip(c?.fill, c?.ink)}<strong class="data-number">${num(t.v)}</strong><span>${esc(unitOf(m))}</span></p>
+      <p class="volume-meta">อันดับ <strong class="data-number">${num(t.rank)}</strong> จาก ${num(m.rows || 100)} ในชุดนี้${row.kmPoint ? ` · จุดสำรวจ กม. ${esc(row.kmPoint)}` : ''}${row.provinceTable ? ` · ${esc(provinceByCode(row.provinceTable)?.th || row.provinceTable)}` : ''}${row.st > 1 ? ` · ยอดสูงสุดจาก ${num(row.st)} จุดสำรวจในแนวนี้` : ''}${row.ids?.length > 1 ? ` · ยอดรายสาย ใช้กับทั้ง ${num(row.ids.length)} แนวของสายนี้` : ''}</p>
       <p class="hint">${esc(m.grain || '')} · ${esc(m.scope || '')}${m.url ? ` · ${link(m.url, 'แหล่ง')}` : ''}</p>
     </section>`;
   }).join('');
@@ -214,6 +280,45 @@ export function renderSection(d, {types = new Map(), logos = {}, agencies = new 
     </section>
     <section id="section-reports" class="panel-section" aria-labelledby="section-reports-title" hidden></section>
     ${d.status.length ? `<section class="panel-section"><div class="section-heading"><h3>ประกาศของสายนี้</h3><span class="hint">ตามแหล่ง</span></div><ul class="status-list">${d.status.map(x => `<li class="status-row tone-${esc(x.tone)}"><i class="status-dot" aria-hidden="true"></i><span class="status-text"><strong>${esc(x.road)}</strong><span>${esc(x.th)}${x.from ? ` · มีผล ${esc(thaiDate(x.from))}` : x.published ? ` · ประกาศ ${esc(thaiDate(x.published))}` : ''}</span></span>${link(x.url, 'แหล่ง')}</li>`).join('')}</ul></section>` : ''}`;
+}
+
+/* ---------- BMA official road map line (0.3.0) ---------- */
+
+const metres = v => (Number.isFinite(v) ? `${dec(v)} ม.` : '');
+
+/** A source value shown only when the source writes a word (the BMA map also holds codes such as “D” or “2,1”). */
+const word = v => (/[ก-๙]/.test(v || '') ? v : '');
+
+function renderBmaLine(d, {types = new Map(), logos = {}, agencies = new Map()} = {}) {
+  const s = d.section;
+  const type = types.get(s.typeId);
+  const agency = agencies.get(s.agencyId);
+  const logo = logos[agency?.logo];
+  const route = d.route;
+  const widths = [s.widthM ? `เขตทาง ${metres(s.widthM)}` : '', s.surfaceWidthM ? `ผิวจราจร ${metres(s.surfaceWidthM)}` : ''].filter(Boolean).join(' · ');
+  return `<section class="detail-head station">
+      <button type="button" class="btn quiet back" data-action="back">กลับ</button>
+      <p class="eyebrow">ถนนในแผนที่ กทม.${s.bmaDistrict ? ` · เขต${esc(s.bmaDistrict)}` : ''}</p>
+      <h2>${typeSwatch(type)} ${esc(s.name || 'ถนนไม่ระบุชื่อในแผนที่')}</h2>
+      <p class="store-status"><span class="status-pill tone-neutral">${esc(type?.th || '')}</span>${word(s.mapType) ? ` <span class="status-pill tone-neutral">${esc(s.mapType)}</span>` : ''}</p>
+      <section class="volume-card is-empty" aria-label="ปริมาณจราจร"><p class="eyebrow">ปริมาณจราจร</p><p class="hint">ยังไม่มีตัวเลขปริมาณจราจรของถนน กทม. ในชุดข้อมูลนี้ · ตัวเลขที่มีคือของกรมทางหลวง กรมทางหลวงชนบท และการทางพิเศษแห่งประเทศไทย · สำนักการจราจรและขนส่ง กทม. เผยแพร่ปริมาณรถรายแยก (ต.ค. 2569 มี 20 แยก) ยังไม่ได้นำเข้า</p></section>
+      <dl class="facts">
+        <dt>ผู้ดูแลตามแผนที่</dt><dd><span class="operator-name">${logo ? logoMark(logo, {height: 22}) : ''}<span>${esc(agency?.th || 'กรุงเทพมหานคร')}</span></span>${s.unit ? `<br><span class="hint">${esc(s.unit)} · ชั้นแผนที่ของหน่วยนี้</span>` : ''}</dd>
+        ${route && route.sections.length > 1 ? `<dt>ชื่อเดียวกัน</dt><dd><button type="button" class="link-button" data-action="select-route" data-id="${esc(route.id)}">${esc(route.name)}</button> <span class="hint">${num(route.sections.length)} แนวในแผนที่</span></dd>` : ''}
+        ${s.fromRef || s.toRef ? `<dt>จาก – ถึง</dt><dd>${esc(s.fromRef || '…')} – ${esc(s.toRef || '…')}</dd>` : ''}
+        ${Number.isFinite(s.lengthKm) ? `<dt>ความยาว</dt><dd><span class="data-number">${dec(s.lengthKm * 1000)}</span> ม. <span class="hint">ตามแผนที่</span></dd>` : ''}
+        ${widths ? `<dt>ความกว้าง</dt><dd>${esc(widths)}</dd>` : ''}
+        ${s.lanes ? `<dt>ช่องจราจร</dt><dd><span class="data-number">${num(s.lanes)}</span></dd>` : ''}
+        ${word(s.surface) ? `<dt>ผิวจราจร</dt><dd>${esc(s.surface)} <span class="hint">ตามแผนที่</span></dd>` : ''}
+        <dt>ทะเบียนทางหลวงท้องถิ่น</dt><dd>${s.registryNames ? `ชื่อนี้ในเขตนี้มี ${num(s.registryNames)} ระเบียนในทะเบียนของ กทม.` : 'ไม่พบชื่อนี้ในทะเบียนของเขตนี้ที่มีอยู่'}<br><span class="hint">จับคู่ชื่อและเขต (คำนวณเพื่อแสดงผล) ไม่ได้ยืนยันว่าเป็นช่วงเดียวกัน</span></dd>
+        <dt>จังหวัด</dt><dd>${d.provinces.length ? `${d.provinces.map(x => `<button type="button" class="link-button" data-action="select-province" data-id="${esc(x.code)}">${esc(x.th)}</button>`).join(' · ')}<br><span class="hint">จังหวัดที่แนวอยู่ (คำนวณเพื่อแสดงผล)</span>` : 'ไม่ระบุ'}</dd>
+        <dt>แหล่ง</dt><dd>${d.source ? `${esc(String(d.source.title || '').split(' — ')[0])}<br><span class="hint">${esc(d.source.provider || '')}</span>` : esc(s.sourceId)}</dd>
+        <dt>ตรวจเมื่อ</dt><dd>${esc(thaiDate(s.checkedOn)) || '—'}</dd>
+      </dl>
+      <p class="links">${d.source?.url ? link(d.source.url, 'เปิดแหล่งข้อมูล') : ''}</p>
+      <p class="hint record-id" translate="no">${esc(s.id)}</p>
+    </section>
+    <section id="section-reports" class="panel-section" aria-labelledby="section-reports-title" hidden></section>`;
 }
 
 /* ---------- Active filter chips ---------- */
