@@ -278,6 +278,8 @@ export default {
     // Series, years, agencies
     [/^ปี(งบ(?:ประมาณ)?)? ?(25\d\d)$/, m => year(m[2], Boolean(m[1]))],
     [/^(กรมทางหลวง(?:ชนบท)?) (?:ปี(?:งบ(?:ประมาณ)?)? ?)?(25\d\d)$/, (m, t) => withAgency(m[1], t, a => `${a} ${seriesYear(m[1], m[2])}`)],
+    // The chart's series switcher, “กรมทางหลวง · 2568” (live 0.1.1 kept the Buddhist year: “Department of Highways · 2568”).
+    [/^(กรมทางหลวง(?:ชนบท)?) · (25\d\d)$/, (m, t) => withAgency(m[1], t, a => `${a} · ${seriesYear(m[1], m[2])}`)],
     [/^คัน\/วัน · (.+)$/, (m, t) => `vehicles/day · ${t.text(m[1]) ?? road(m[1], t)}`],
     [/^คัน\/วัน (กรมทางหลวง(?:ชนบท)?) (25\d\d)$/, (m, t) => withAgency(m[1], t, a => `vehicles/day, ${a} ${seriesYear(m[1], m[2])}`)],
     [/^ปริมาณจราจร · (กรมทางหลวง(?:ชนบท)?) ปี (25\d\d)$/, (m, t) => withAgency(m[1], t, a => `Traffic volume · ${a} ${seriesYear(m[1], m[2])}`)],
@@ -334,6 +336,8 @@ export default {
     // The metric tile labels under their numbers, and the route panel's unit.
     ['.metric span', {'ทางพิเศษ': 'expressways', 'จังหวัด': 'provinces', 'ตอนควบคุม': 'control sections', 'สาย': 'lines', 'ระบบ': 'systems'}],
     ['.station-row .station-text span', {}, [[/^กม\. (.+)$/, m => `km ${m[1]}`]]],
+    // The record's reports near its line: “8 รายงาน” is “8 reports” (live 0.1.1 read “8 Report”).
+    ['.mode-near-list .mode-text > span', {'รายงาน': (el, t) => t.plural(el.querySelector('.data-number')?.textContent, 'report', 'reports')}],
     ['th', {'จังหวัด': 'Province', 'กม.': 'km'}],
   ],
 };

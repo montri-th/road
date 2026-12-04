@@ -7,7 +7,7 @@
  * English columns). Road and section names, highway names, local governments, DOH offices and source titles have no
  * English in the research master, so they stay Thai (keepThai) and are marked lang="th" where they stand alone.
  */
-import {LANG, registerDictionary, registerNames, keepThai, startTranslation} from './shell/i18n.js';
+import {LANG, registerDictionary, registerNames, keepThai, startTranslation, translate} from './shell/i18n.js';
 import {PROVINCE_LIST} from './provinces-list.js';
 import ROAD_EN from './lang-en.js';
 
@@ -49,7 +49,10 @@ export function registerDataNames(state) {
   for (const r of state.routeById.values()) { add(r.full); if (r.kind === 'exat') add(r.name); }
   for (const a of d.agencies || []) if (!a.en) add(a.th);
   for (const s of d.status || []) add(s.road);
-  for (const s of d.meta?.sources || []) { add(s.title); add(String(s.title || '').split(' — ')[0]); add(s.provider); add(s.period); }
+  // A period the dictionary reads (ปีงบประมาณ 2569 = FY2026, a Thai date) is not a name: kept Thai it left the series
+  // period of the first finding in Thai inside an English sentence (live 0.1.1: “… Rural Roads · ปีงบประมาณ 2569”).
+  const period = v => { if (v && translate(v) == null) add(v); };
+  for (const s of d.meta?.sources || []) { add(s.title); add(String(s.title || '').split(' — ')[0]); add(s.provider); period(s.period); }
   for (const k of ['doh', 'drr']) for (const r of d.traffic?.[k] || []) add(r.n);
   keepThai([...thai]);
 }
