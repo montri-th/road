@@ -1,0 +1,186 @@
+{
+ "built": "2026-12-04T12:59:38Z",
+ "checks": [
+  {
+   "check": "02_ROAD_RECORDS rows (28676) equal the README count (28676)",
+   "ok": true
+  },
+  {
+   "check": "Road_DRR_FY2569_20261203.geojson.gz SHA-256 equals 16_NETWORK_FILES (f73d1c9b8d97…)",
+   "ok": true
+  },
+  {
+   "check": "Road_EXAT_MOT_20261203.geojson.gz SHA-256 equals 16_NETWORK_FILES (f356e6fd27fa…)",
+   "ok": true
+  },
+  {
+   "check": "eight EXAT system lines join 03_GEOMETRY_INDEX by OID",
+   "ok": true
+  },
+  {
+   "check": "every DOH FY2568 line has its 02 record",
+   "ok": true
+  },
+  {
+   "check": "every DRR FY2569 line has its 02 record",
+   "ok": true
+  },
+  {
+   "check": "eight EXAT systems drawn",
+   "ok": true
+  },
+  {
+   "check": "26_TRAFFIC_PRIORITY has 100 DOH and 100 DRR rows",
+   "ok": true
+  },
+  {
+   "check": "doh traffic ranks follow the vehicles per day",
+   "ok": true
+  },
+  {
+   "check": "drr traffic ranks follow the vehicles per day",
+   "ok": true
+  },
+  {
+   "check": "AGENCY:TH:DOH logo doh.png SHA-256 equals 17_AGENCIES (99b4d7ecb660…)",
+   "ok": true
+  },
+  {
+   "check": "AGENCY:TH:DRR logo drr.png SHA-256 equals 17_AGENCIES (1208080a595b…)",
+   "ok": true
+  },
+  {
+   "check": "AGENCY:TH:EXAT logo exat.svg SHA-256 equals 17_AGENCIES (95571f23c1e8…)",
+   "ok": true
+  },
+  {
+   "check": "AGENCY:TH:BMA logo bma.png SHA-256 equals 17_AGENCIES (065890998d62…)",
+   "ok": true
+  },
+  {
+   "check": "AGENCY:TH:DLA logo dla.png SHA-256 equals 17_AGENCIES (8a8174297373…)",
+   "ok": true
+  },
+  {
+   "check": "agency groups add up to every record (no double count)",
+   "ok": true
+  },
+  {
+   "check": "section order recorded",
+   "ok": true
+  },
+  {
+   "check": "road.json carries no Drive/Docs link or local path",
+   "ok": true
+  },
+  {
+   "check": "lines-doh.json carries no Drive/Docs link or local path",
+   "ok": true
+  },
+  {
+   "check": "lines-drr.json carries no Drive/Docs link or local path",
+   "ok": true
+  },
+  {
+   "check": "lines-exat.json carries no Drive/Docs link or local path",
+   "ok": true
+  },
+  {
+   "check": "agency-logos.json carries no Drive/Docs link or local path",
+   "ok": true
+  }
+ ],
+ "warnings": [
+  "Road_DOH_2568_lines.geojson.gz has no 16_NETWORK_FILES row; SHA-256 recorded 0229ee2a13555ba0b1fd61699dec2bee5bbbb2d3e5129336fb2aad9edd2af0a6"
+ ],
+ "master": {
+  "title": "CityMETER Road Thailand — Research Master 2026-11-11",
+  "sha256": "b5bd66aa858d6e104dae6cf149aef45ab4c9d83170e447909fe17a321f92594f",
+  "asOf": "2026-12-04",
+  "records": 28676
+ },
+ "simplifiedKm": {
+  "doh": 52915.7,
+  "exat": 698.9,
+  "drr": 51199.4
+ },
+ "sizes": {
+  "road.json": 1938090,
+  "lines-doh.json": 501299,
+  "lines-drr.json": 673372,
+  "lines-exat.json": 27833,
+  "agency-logos.json": 1931
+ },
+ "counts": {
+  "sections": 6781,
+  "routes": 5177,
+  "types": {
+   "motorway": [
+    39,
+    39
+   ],
+   "national_highway": [
+    2912,
+    2889
+   ],
+   "expressway": [
+    8,
+    8
+   ],
+   "concession_highway": [
+    2,
+    0
+   ],
+   "rural_highway": [
+    7502,
+    3700
+   ],
+   "local_highway": [
+    15744,
+    0
+   ],
+   "other_public_road": [
+    1,
+    0
+   ],
+   "unclassified": [
+    2468,
+    145
+   ]
+  },
+  "traffic": {
+   "doh": 100,
+   "drr": 100
+  },
+  "trafficDrawn": {
+   "doh": 96,
+   "drr": 99
+  },
+  "status": 44,
+  "measures": 63,
+  "agencies": 149
+ },
+ "geometry": {
+  "doh": {
+   "file": "Road_DOH_2568_lines.geojson.gz",
+   "sha256": "0229ee2a13555ba0b1fd61699dec2bee5bbbb2d3e5129336fb2aad9edd2af0a6",
+   "features": 3073,
+   "sourceId": "SRC-ROAD-DOH-CL2568-20261111",
+   "checkedAgainstSheet": false
+  },
+  "drr": {
+   "file": "Road_DRR_FY2569_20261203.geojson.gz",
+   "sha256": "f73d1c9b8d97dd1335eb35ab4f2f415dc9a48e0684c1ac7ce22de7d3d857f5ea",
+   "features": 3700,
+   "sourceId": "SRC-ROAD-DRR-GIS2569-20261203",
+   "checkedAgainstSheet": true
+  },
+  "exat": {
+   "file": "Road_EXAT_MOT_20261203.geojson.gz",
+   "sha256": "f356e6fd27fa411bb05f0253d6fd3cfc1904369f5914c18cfa01f4c659e4839d",
+   "features": 8,
+   "sourceId": "SRC-ROAD-MOT-EXAT-GIS-20261203",
+   "checkedAgainstSheet": true
+  }
+ }
+}

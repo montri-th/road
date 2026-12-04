@@ -1,0 +1,36 @@
+// The English dictionary (js/lang-en.js) on the shared translator (js/shell/i18n.js): sentences the panels build read
+// in English, names stay as the sources write them, and a part without English gives way instead of printing “null”.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { registerDictionary, registerNames, keepThai, translate, SHELL_EN } from '../js/shell/i18n.js';
+import ROAD_EN from '../js/lang-en.js';
+
+registerDictionary(SHELL_EN);
+registerDictionary(ROAD_EN);
+registerNames([['กรุงเทพมหานคร', 'Bangkok'], ['นนทบุรี', 'Nonthaburi']]);
+registerDictionary({exact: {'กรมทางหลวง': 'Department of Highways', 'กรมทางหลวงชนบท': 'Department of Rural Roads'}});
+keepThai(['แขวงคลองสองต้นนุ่น - พิมพา', 'นบ.3021', 'ถนนราชพฤกษ์ (กม.ที่ 28+000 - 42+200)']);
+
+test('road labels, ranks and series years', () => {
+  assert.equal(translate('ทล.7'), 'Hwy 7');
+  assert.equal(translate('ทล.7 แขวงคลองสองต้นนุ่น - พิมพา'), 'Hwy 7 แขวงคลองสองต้นนุ่น - พิมพา');
+  assert.equal(translate('นบ.3021 ถนนราชพฤกษ์ (กม.ที่ 28+000 - 42+200)'), 'นบ.3021 ถนนราชพฤกษ์ (กม.ที่ 28+000 - 42+200)');
+  assert.equal(translate('1 · ทล.7'), '1 · Hwy 7');
+  assert.equal(translate('คัน/วัน · กรมทางหลวง 2568'), 'vehicles/day · Department of Highways 2025');
+  assert.equal(translate('คัน/วัน · กรมทางหลวงชนบท 2569'), 'vehicles/day · Department of Rural Roads FY2026');
+  assert.equal(translate('ช่วงทางที่รถมากที่สุดของกรมทางหลวง · ปี 2568'), 'The busiest section of the Department of Highways · 2025');
+  assert.equal(translate('สายที่รถมากที่สุดของกรมทางหลวงชนบท · ปีงบประมาณ 2569'), 'The busiest line of the Department of Rural Roads · FY2026');
+  assert.equal(translate('ใน 96 อันดับอยู่ในนนทบุรี'), 'of 96 ranked are in Nonthaburi');
+});
+
+test('a part without English gives way: never “null” in a sentence', () => {
+  assert.equal(translate('ช่วงทางที่รถมากที่สุดของหน่วยงานสมมติ'), null);
+  assert.equal(translate('สายทาง · หน่วยงานสมมติ'), null);
+});
+
+test('dates and counts', () => {
+  assert.equal(translate('ประกาศยกเว้นค่าผ่านทางชั่วคราว · มีผล 30 ธ.ค. 2569'), null, 'the status label itself comes from the data');
+  assert.equal(translate('มีผล 30 ธ.ค. 2569'), 'effective 30 Dec 2026');
+  assert.equal(translate('12 หมุด · 6,781 ตอนและสายบนแผนที่'), '12 pins · 6,781 records on the map');
+  assert.equal(translate('1 รายงาน'), '1 report');
+});

@@ -1,0 +1,272 @@
+/**
+ * 2D MapLibre layers of the road map.
+ *
+ *  - Road lines: every drawn record (DOH FY2568 control sections, DRR FY2569 lines, the 8 EXAT systems) in ONE
+ *    GeoJSON source set once; filters and focus change layer filters and paint, never the data, so a filter change
+ *    does not re-tile 6,781 lines. Colour = the road type's LDS categorical series (identity, not a scale); width =
+ *    the type's rank on the network (motorway > national > expressway > rural), never a metric. Records outside the
+ *    focus go quiet grey.
+ *  - Traffic: the records of the current traffic series drawn over their line, thicker, in the value's sample of the
+ *    LDS `activity` 41-value LUT (the plan-view form of the 3D walls).
+ *  - Road reports (optional, off by default, lazy): traffic reports of the last 30 days from CityMETER production's
+ *    Traffic Incidents (iTIC Foundation via Longdo; source reports, not verified incidents). Shape tells the kind
+ *    apart (accident ●, closure ■, works ◆), in quiet map-role colours.
+ *  - Area labels (province chips) — the generic HTML label host carried over from Transit.
+ */
+export const ROAD_SOURCE = 'road-lines';
+export const ROAD_LAYERS = Object.freeze({casing: 'road-casing', line: 'road-line', trafficCasing: 'road-traffic-casing', traffic: 'road-traffic', selected: 'road-selected', hover: 'road-hover', hit: 'road-hit'});
+export const INCIDENT_SOURCE = 'road-reports';
+export const INCIDENT_LAYER = 'road-report-symbol';
+/** Width class of a road type: the network rank in the source's own classification (display only). */
+export const TYPE_RANK = Object.freeze({motorway: 4, expressway: 4, national_highway: 3, concession_highway: 3, rural_highway: 2, unclassified: 1.5, local_highway: 1, other_public_road: 1});
+
+function cssVar(name, fallback) {
+  const value = typeof getComputedStyle === 'function' && typeof document !== 'undefined' ? getComputedStyle(document.documentElement).getPropertyValue(name).trim() : '';
+  return value || fallback;
+}
+
+/** First basemap line layer id, so data fills stay under roads and labels. */
+export function firstLineLayerId(map) {
+  const layers = map.getStyle()?.layers || [];
+  return (layers.find(l => l.type === 'line') || layers.find(l => l.type === 'symbol'))?.id;
+}
+
+export function featureBounds(feature, LngLatBounds) {
+  const b = new LngLatBounds();
+  const walk = v => { if (typeof v[0] === 'number') b.extend(v); else v.forEach(walk); };
+  walk(feature.geometry.coordinates);
+  return b;
+}
+
+/**
+ * features: [{type: 'Feature', id, geometry, properties: {sid, t, k, route, color, vd, vr, fd, fr}}] (js/app.js builds
+ * them once from data/lines-*.json). update() changes only filters and paint.
+ */
+export function installRoadLines(map, features, {beforeId, onSelect, onHover} = {}) {
+  map.addSource(ROAD_SOURCE, {type: 'geojson', data: {type: 'FeatureCollection', features}, promoteId: 'sid', tolerance: 0.45,
+    attribution: 'แนวถนน: กรมทางหลวง · กรมทางหลวงชนบท · กทพ./กระทรวงคมนาคม'});
+  const quiet = () => cssVar('--scene-line-quiet', '#B4BDB7');
+  const halo = () => cssVar('--map-marker-halo', '#FFFFFF');
+  const ink = () => cssVar('--map-marker-stroke', '#182327');
+  const rank = ['match', ['get', 't'], ...Object.entries(TYPE_RANK).flat(), 1];
+  // Zoom must be the top-level input of a paint expression, so each width is its own interpolate.
+  const widthAt = (k = 1, add = 0) => ['interpolate', ['exponential', 1.5], ['zoom'],
+    5, ['+', ['*', ['*', rank, 0.32], k], add], 8, ['+', ['*', ['*', rank, 0.6], k], add], 11, ['+', ['*', ['*', rank, 1.05], k], add], 15, ['+', ['*', ['*', rank, 2.1], k], add]];
+  const state = {focusRoute: '', selectedRoute: '', series: 'doh'};
+  const colour = () => ['case', ['boolean', ['feature-state', 'quiet'], false], quiet(), ['coalesce', ['get', 'color'], quiet()]];
+  map.addLayer({id: ROAD_LAYERS.casing, type: 'line', source: ROAD_SOURCE, minzoom: 7,
+    layout: {'line-cap': 'round', 'line-join': 'round'},
+    paint: {'line-color': halo(), 'line-width': widthAt(1, 2), 'line-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0, 9, 0.85]}}, beforeId);
+  map.addLayer({id: ROAD_LAYERS.line, type: 'line', source: ROAD_SOURCE,
+    layout: {'line-cap': 'round', 'line-join': 'round'},
+    paint: {'line-color': colour(), 'line-width': widthAt(), 'line-opacity': 0.95}}, beforeId);
+  // Outside the focused route the traffic line goes quiet with its road (the comparison stays inside the focus).
+  const trafficFill = series => ['case', ['boolean', ['feature-state', 'quiet'], false], quiet(), ['get', series === 'drr' ? 'fr' : 'fd']];
+  // The traffic line keeps its LUT HEX; a casing in the marker ink keeps its pale end readable on both themes (LDS:
+  // outline, never a changed data colour).
+  const trafficWidth = (add = 0) => ['interpolate', ['linear'], ['zoom'], 5, 2.6 + add, 9, 5 + add, 13, 9 + add, 16, 14 + add];
+  map.addLayer({id: ROAD_LAYERS.trafficCasing, type: 'line', source: ROAD_SOURCE, filter: ['has', 'vd'],
+    layout: {'line-cap': 'round', 'line-join': 'round'},
+    paint: {'line-color': ink(), 'line-width': trafficWidth(2), 'line-opacity': 0.9}}, beforeId);
+  map.addLayer({id: ROAD_LAYERS.traffic, type: 'line', source: ROAD_SOURCE, filter: ['has', 'vd'],
+    layout: {'line-cap': 'round', 'line-join': 'round'},
+    paint: {'line-color': trafficFill('doh'), 'line-width': trafficWidth(), 'line-opacity': 1}}, beforeId);
+  map.addLayer({id: ROAD_LAYERS.selected, type: 'line', source: ROAD_SOURCE, filter: ['==', ['get', 'route'], ''],
+    layout: {'line-cap': 'round', 'line-join': 'round'},
+    paint: {'line-color': cssVar('--map-selected-stroke', '#176B82'), 'line-width': 2.4, 'line-gap-width': widthAt(1, 2)}}, beforeId);
+  map.addLayer({id: ROAD_LAYERS.hover, type: 'line', source: ROAD_SOURCE, filter: ['==', ['get', 'sid'], -1],
+    layout: {'line-cap': 'round', 'line-join': 'round'},
+    paint: {'line-color': cssVar('--map-hover-stroke', '#347DA8'), 'line-width': 2, 'line-gap-width': widthAt(1, 3)}}, beforeId);
+  // Wide invisible hit target so thin lines are easy to pick.
+  map.addLayer({id: ROAD_LAYERS.hit, type: 'line', source: ROAD_SOURCE,
+    paint: {'line-color': '#000000', 'line-opacity': 0, 'line-width': widthAt(1, 12)}}, beforeId);
+  const hitHandler = e => { if (e.originalEvent?.__citymeterSceneHandled) return; const f = e.features?.[0]; if (f) onSelect?.(f.properties.sid, f.properties.route); };
+  const enter = e => {
+    map.getCanvas().style.cursor = 'pointer';
+    const sid = e.features?.[0]?.properties.sid ?? -1;
+    if (sid !== hoverSid) { setHover(sid); onHover?.(sid); }
+  };
+  const leave = () => { map.getCanvas().style.cursor = ''; setHover(-1); onHover?.(-1); };
+  map.on('click', ROAD_LAYERS.hit, hitHandler);
+  map.on('mousemove', ROAD_LAYERS.hit, enter);
+  map.on('mouseleave', ROAD_LAYERS.hit, leave);
+  let quietIds = new Set();
+
+  let hoverSid = -1;
+  function setHover(sid) {
+    const next = Number.isFinite(sid) ? sid : -1;
+    if (next === hoverSid || !map.getLayer(ROAD_LAYERS.hover)) return;
+    hoverSid = next;
+    map.setFilter(ROAD_LAYERS.hover, ['==', ['get', 'sid'], next]);
+  }
+
+  /**
+   * scope: Set of sids inside the filters (null = all); focusRoute: the route that keeps its colour when one is
+   * selected (others quiet); series: the traffic series drawn.
+   */
+  function update({scope = null, focusRoute = '', selectedRoute = '', selectedSid = -1, series = 'doh', showTraffic = true} = {}) {
+    const filter = scope ? ['in', ['get', 'sid'], ['literal', [...scope]]] : null;
+    for (const id of [ROAD_LAYERS.casing, ROAD_LAYERS.line, ROAD_LAYERS.hit]) if (map.getLayer(id)) map.setFilter(id, filter);
+    const key = series === 'drr' ? 'vr' : 'vd';
+    const trafficFilter = filter ? ['all', ['has', key], filter] : ['has', key];
+    for (const id of [ROAD_LAYERS.trafficCasing, ROAD_LAYERS.traffic]) {
+      if (!map.getLayer(id)) continue;
+      map.setFilter(id, trafficFilter);
+      map.setLayoutProperty(id, 'visibility', showTraffic ? 'visible' : 'none');
+    }
+    if (map.getLayer(ROAD_LAYERS.traffic)) map.setPaintProperty(ROAD_LAYERS.traffic, 'line-color', trafficFill(series));
+    // The selected outline: a whole route while its panel is open, one record while its panel is open.
+    map.setFilter(ROAD_LAYERS.selected, selectedRoute ? ['==', ['get', 'route'], selectedRoute] : ['==', ['get', 'sid'], Number.isFinite(selectedSid) ? selectedSid : -1]);
+    // Quiet = feature state (no re-tiling): every record outside the focused route.
+    const next = new Set();
+    if (focusRoute) for (const f of features) if (f.properties.route !== focusRoute) next.add(f.properties.sid);
+    for (const sid of quietIds) if (!next.has(sid)) map.setFeatureState({source: ROAD_SOURCE, id: sid}, {quiet: false});
+    for (const sid of next) if (!quietIds.has(sid)) map.setFeatureState({source: ROAD_SOURCE, id: sid}, {quiet: true});
+    quietIds = next;
+    Object.assign(state, {focusRoute, selectedRoute, series});
+  }
+  function retheme() {
+    if (map.getLayer(ROAD_LAYERS.casing)) map.setPaintProperty(ROAD_LAYERS.casing, 'line-color', halo());
+    if (map.getLayer(ROAD_LAYERS.line)) map.setPaintProperty(ROAD_LAYERS.line, 'line-color', colour());
+    if (map.getLayer(ROAD_LAYERS.selected)) map.setPaintProperty(ROAD_LAYERS.selected, 'line-color', cssVar('--map-selected-stroke', '#176B82'));
+    if (map.getLayer(ROAD_LAYERS.trafficCasing)) map.setPaintProperty(ROAD_LAYERS.trafficCasing, 'line-color', ink());
+  }
+  /** Replace the per-feature colours (theme change: categorical fills differ by theme). */
+  function recolor(colorOf) {
+    for (const f of features) f.properties.color = colorOf(f.properties.t);
+    map.getSource(ROAD_SOURCE)?.setData({type: 'FeatureCollection', features});
+    quietIds = new Set();
+  }
+  function dispose() {
+    map.off('click', ROAD_LAYERS.hit, hitHandler);
+    map.off('mousemove', ROAD_LAYERS.hit, enter);
+    map.off('mouseleave', ROAD_LAYERS.hit, leave);
+    for (const id of Object.values(ROAD_LAYERS)) if (map.getLayer(id)) map.removeLayer(id);
+    if (map.getSource(ROAD_SOURCE)) map.removeSource(ROAD_SOURCE);
+  }
+  return {update, retheme, recolor, dispose, setHover, layerIds: ROAD_LAYERS};
+}
+
+/** Small symbol images drawn per theme (pixel ratio 2): one shape per report kind, so the cue never rests on colour. */
+function drawSymbol(shape, {ink, halo}) {
+  const size = 24, c = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  if (!c) return null;
+  c.width = c.height = size;
+  const g = c.getContext('2d'), m = size / 2;
+  g.beginPath();
+  if (shape === 'square') g.rect(m - 6, m - 6, 12, 12);
+  else if (shape === 'diamond') { g.moveTo(m, m - 8); g.lineTo(m + 8, m); g.lineTo(m, m + 8); g.lineTo(m - 8, m); g.closePath(); }
+  else g.arc(m, m, 6.5, 0, Math.PI * 2);
+  g.lineWidth = 4; g.strokeStyle = halo; g.stroke();
+  g.fillStyle = ink; g.fill();
+  return g.getImageData(0, 0, size, size);
+}
+
+/** Report kinds and their Longdo type codes (production: traffic_incident_backfill.sql, web-v3 typeCodeMap.ts). */
+export const REPORT_KINDS = Object.freeze({
+  accident: Object.freeze({id: 'accident', code: 3, th: 'อุบัติเหตุ', en: 'Accidents', shape: 'circle'}),
+  roadclosed: Object.freeze({id: 'roadclosed', code: 19, th: 'ปิดถนน', en: 'Road closed', shape: 'square'}),
+  construction: Object.freeze({id: 'construction', code: 2, th: 'ก่อสร้าง', en: 'Works', shape: 'diamond'}),
+});
+
+export function installReportLayer(map, {beforeId, onPick} = {}) {
+  const ink = () => cssVar('--map-marker-stroke', '#182327');
+  const halo = () => cssVar('--map-marker-halo', '#FFFFFF');
+  let added = false;
+  function images() {
+    for (const shape of ['circle', 'square', 'diamond']) {
+      const id = `report-sym-${shape}`;
+      if (map.hasImage?.(id)) continue;
+      const img = drawSymbol(shape, {ink: ink(), halo: halo()});
+      if (img) map.addImage(id, img, {pixelRatio: 2});
+    }
+  }
+  const click = e => { const f = e.features?.[0]; if (f) onPick?.({properties: f.properties, lngLat: e.lngLat}); };
+  function setData(fc) {
+    if (!added) {
+      images();
+      map.addSource(INCIDENT_SOURCE, {type: 'geojson', data: fc, attribution: 'รายงานเหตุ: iTIC Foundation ผ่าน Longdo · CityMETER Traffic Incidents'});
+      map.addLayer({id: INCIDENT_LAYER, type: 'symbol', source: INCIDENT_SOURCE,
+        layout: {'icon-image': ['concat', 'report-sym-', ['get', 'shape']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.55, 10, 0.8, 14, 1.1], 'icon-allow-overlap': true, 'icon-ignore-placement': true}}, beforeId);
+      map.on('click', INCIDENT_LAYER, click);
+      map.on('mouseenter', INCIDENT_LAYER, () => { map.getCanvas().style.cursor = 'pointer'; });
+      map.on('mouseleave', INCIDENT_LAYER, () => { map.getCanvas().style.cursor = ''; });
+      added = true;
+    } else map.getSource(INCIDENT_SOURCE)?.setData(fc);
+  }
+  function setVisible(on) { if (map.getLayer(INCIDENT_LAYER)) map.setLayoutProperty(INCIDENT_LAYER, 'visibility', on ? 'visible' : 'none'); }
+  function dispose() {
+    if (map.getLayer(INCIDENT_LAYER)) { map.off('click', INCIDENT_LAYER, click); map.removeLayer(INCIDENT_LAYER); }
+    if (map.getSource(INCIDENT_SOURCE)) map.removeSource(INCIDENT_SOURCE);
+    for (const shape of ['circle', 'square', 'diamond']) if (map.hasImage?.(`report-sym-${shape}`)) map.removeImage(`report-sym-${shape}`);
+    added = false;
+  }
+  return {setData, setVisible, dispose, get added() { return added; }};
+}
+
+/**
+ * HTML labels for areas (province chips): name + count badge. Collision-managed against each other and the map
+ * chrome; shown only inside [minZoom, maxZoom). `areas`: [{id, name, count, state, quiet, feature|labelPoint}].
+ */
+export function installAreaLabels(map, container, {onSelect, reservedBottom = () => 0, className = 'area-label', hostId = 'area-labels', hostLabel = 'พื้นที่บนแผนที่', minZoom = 0, maxZoom = Infinity, verb = 'กดเพื่อสำรวจ', unit = 'ตอนและสาย'} = {}) {
+  const host = document.createElement('div');
+  host.id = hostId;
+  host.className = 'area-labels';
+  host.setAttribute('aria-label', hostLabel);
+  container.append(host);
+  let labels = [], frame = 0;
+  const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+  function layout() {
+    const width = container.clientWidth, height = container.clientHeight - reservedBottom();
+    const panel = container.closest('.map-panel'), rect = container.getBoundingClientRect();
+    const chrome = panel ? [...panel.querySelectorAll('.map-toolbar, .mode-bar, .mode-menu, .map-legend, .map-status, .map-aha, .ray-status, .maplibregl-ctrl-top-right')]
+      .filter(e => e.offsetWidth && e.offsetHeight)
+      .map(e => { const b = e.getBoundingClientRect(); return {left: b.left - rect.left - 4, right: b.right - rect.left + 4, top: b.top - rect.top - 4, bottom: b.bottom - rect.top + 4}; }) : [];
+    const placed = [];
+    const zoom = map.getZoom();
+    const inWindow = zoom >= minZoom && zoom < maxZoom;
+    for (const e of labels) {
+      const p = map.project(e.center);
+      e.button.hidden = !(e.visible && inWindow && p.x > 0 && p.x < width && p.y > 48 && p.y < height);
+      if (e.button.hidden) continue;
+      const w = e.button.offsetWidth, h = e.button.offsetHeight;
+      let position = null;
+      for (const [dx, dy] of [[0, 0], [0, -30], [0, 30], [-40, 0], [40, 0], [0, -60], [0, 60]]) {
+        const x = p.x + dx, y = p.y + dy;
+        const box = {left: x - w / 2 - 4, right: x + w / 2 + 4, top: y - h / 2 - 3, bottom: y + h / 2 + 3};
+        if (box.left < 4 || box.right > width - 4 || box.top < 48 || box.bottom > height || placed.some(b => overlaps(box, b)) || chrome.some(b => overlaps(box, b))) continue;
+        position = {x, y, box};
+        break;
+      }
+      e.button.hidden = !position;
+      if (position) { e.button.style.left = `${position.x}px`; e.button.style.top = `${position.y}px`; placed.push(position.box); }
+    }
+  }
+  const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(layout); };
+
+  function update(areas, {selectedId = '', visible = true, LngLatBounds} = {}) {
+    host.replaceChildren();
+    labels = [];
+    for (const a of areas) {
+      if (a.state === 'out_of_scope') continue;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `${className} is-${a.state}${a.id === selectedId ? ' is-selected' : ''}${a.quiet ? ' is-quiet' : ''}${a.state === 'measured_zero' ? ' is-zero' : ''}`;
+      button.innerHTML = `<span class="label-name"></span><span class="label-count data-number" aria-hidden="true"></span>`;
+      button.querySelector('.label-name').textContent = a.name;
+      button.querySelector('.label-count').textContent = String(a.count);
+      button.setAttribute('aria-label', `${a.name}: ${a.count} ${unit} ${verb}`);
+      button.title = `${a.name} · ${a.count} ${unit}`;
+      button.setAttribute('aria-pressed', String(a.id === selectedId));
+      button.onclick = () => onSelect?.(a.id);
+      const center = a.labelPoint || (a.feature ? featureBounds(a.feature, LngLatBounds).getCenter().toArray() : [a.longitude, a.latitude]);
+      host.append(button);
+      labels.push({button, center, visible});
+    }
+    schedule();
+  }
+  map.on('move', schedule);
+  map.on('resize', schedule);
+  return {update, layout: schedule, dispose() { cancelAnimationFrame(frame); map.off('move', schedule); map.off('resize', schedule); host.remove(); }};
+}
