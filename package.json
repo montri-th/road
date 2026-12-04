@@ -1,6 +1,6 @@
 {
   "name": "citymeter-road",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "CityMETER · Road — 3D map of Thailand's public roads: national highways, rural highways and expressways by type, reported traffic volumes per agency series, who maintains them and the announced changes, with evidence per record",

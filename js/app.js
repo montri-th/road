@@ -339,8 +339,9 @@ function selectRoute(id, {fromMap = false} = {}) {
   if (state.panel.mode !== 'route' || state.routeId !== id) pushHistory();
   state.routeId = id;
   state.panel = {mode: 'route', id};
-  update({fit: true});
+  // The phone's sheet opens before the camera moves, so the route is framed in the strip of map above it.
   if (!fromMap) openMobilePanel();
+  update({fit: true});
   announce(`เลือก${route.name}`);
 }
 
@@ -351,8 +352,8 @@ function selectSection(id, {fromMap = false, fly = true} = {}) {
   // A record opened from its own route keeps the route open (the way back); another record leaves it.
   if (state.routeId && state.routeId !== s.routeId) state.routeId = '';
   state.panel = {mode: 'section', id};
-  update({fit: fly});
   if (!fromMap || mobilePortrait()) openMobilePanel();
+  update({fit: fly});
   announce(`เลือก${sectionLabel(s)}`);
 }
 
@@ -587,7 +588,10 @@ function fitMap({instant = false} = {}) {
   if (state.view3d && bars && state.scene && !sheetOpen()) padding.top += mobilePortrait() ? 40 : 90;
   const corners = [[b.getWest(), b.getSouth()], [b.getEast(), b.getSouth()], [b.getEast(), b.getNorth()], [b.getWest(), b.getNorth()]];
   const minZoom = kind === 'section' ? 8 : kind === 'aha' ? 7 : 4.5;
-  fitPitched(state.map, b, {preset, padding, maxZoom: kind === 'section' ? 15.5 : 14, minZoom, animate: animate() && !instant, points: pitched ? corners : null, shift: mobilePortrait() && !wide ? -0.12 : null});
+  // Under the phone's open sheet the map is a strip between the toolbar and the sheet: the camera centres the box in
+  // that strip (recenter) instead of the whole map, or a route ends at the lowest zoom under the sheet (live 0.1.0).
+  const recenter = sheetOpen();
+  fitPitched(state.map, b, {preset, padding, maxZoom: kind === 'section' ? 15.5 : 14, minZoom, animate: animate() && !instant, points: pitched ? corners : null, shift: mobilePortrait() && !wide && !recenter ? -0.12 : null, recenter});
   state.lastPreset = preset;
 }
 
