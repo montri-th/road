@@ -9,7 +9,9 @@
  *
  * A route (สายทาง) is a presentation group: the DOH sections of one highway code, the DRR lines of one route code, or
  * one EXAT system. Province = the province holding the point halfway along the drawn line (a display join made at
- * build time, labelled as such), never an agency fact.
+ * build time, labelled as such), never an agency fact. A record the DOH traffic table ranks also belongs to the province
+ * of its survey station (`surveyProvince`, the table's own): a province view keeps the record the country view names
+ * for it (0.1.3; for 5 of the 96 matched DOH rows the two provinces differ, the busiest among them).
  *
  * Traffic (26_TRAFFIC_PRIORITY): two series that are never compared or added — DOH FY2568 (per control section, the
  * survey point with the highest count) and DRR FY2569 (per route). One series is read at a time.
@@ -114,7 +116,7 @@ export function filterSections(sections, f = {}, {routeById = new Map()} = {}) {
   return sections.filter(s => {
     if (f.type && s.typeId !== f.type) return false;
     if (f.agency && s.agencyId !== f.agency) return false;
-    if (province && s.provinceCode !== province) return false;
+    if (province && s.provinceCode !== province && s.surveyProvince !== province) return false;
     if (f.route && s.routeId !== f.route) return false;
     if (!q) return true;
     const route = routeById.get(s.routeId);

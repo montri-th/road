@@ -99,6 +99,19 @@ test('search finds a highway by its number with or without the ทล. prefix, a
   assert.ok(filterSections(sections, {search: 'นบ.3021'}, {routeById: routes}).some(s => s.routeCode === 'นบ.3021'));
 });
 
+test('a province view keeps the ranked records its survey station names: the country’s busiest is in Bangkok’s view too', () => {
+  const byId = new Map(sections.map(s => [s.id, s]));
+  for (const r of data.traffic.doh) if (r.id && r.provinceTable && byId.has(r.id)) byId.get(r.id).surveyProvince = r.provinceTable;
+  const first = data.traffic.doh.find(r => r.rank === 1);
+  const s = byId.get(first.id);
+  assert.equal(first.provinceTable, 'BKK');
+  assert.notEqual(s.provinceCode, 'BKK', 'the drawn line’s halfway point is in another province (snapshot 2026-12-04: SPK)');
+  assert.ok(filterSections(sections, {province: 'BKK'}).some(x => x.id === first.id), 'Bangkok’s view has the record the country view names for Bangkok');
+  assert.ok(filterSections(sections, {province: s.provinceCode}).some(x => x.id === first.id), 'and the halfway province keeps it');
+  const differ = data.traffic.doh.filter(r => r.id && byId.get(r.id) && r.provinceTable !== byId.get(r.id).provinceCode);
+  assert.equal(differ.length, 5, 'ranks 1, 4, 5, 10 and 39 (snapshot 2026-12-04)');
+});
+
 test('agency marks: every published file matches its recorded SHA-256 and is referenced by path only', () => {
   const logos = read('agency-logos.json').logos;
   for (const [id, logo] of Object.entries(logos)) {

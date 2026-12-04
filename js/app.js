@@ -263,11 +263,12 @@ function changeRows({limit = 5} = {}) {
 function provinceRows() {
   const by = new Map();
   for (const s of state.scope) {
-    if (!s.provinceCode) continue;
-    const e = by.get(s.provinceCode) || {code: s.provinceCode, name: provinceByCode(s.provinceCode)?.th || s.provinceCode, stations: 0, routes: new Set()};
-    e.stations++;
-    e.routes.add(s.routeId);
-    by.set(s.provinceCode, e);
+    for (const code of new Set([s.provinceCode, s.surveyProvince].filter(Boolean))) {
+      const e = by.get(code) || {code, name: provinceByCode(code)?.th || code, stations: 0, routes: new Set()};
+      e.stations++;
+      e.routes.add(s.routeId);
+      by.set(code, e);
+    }
   }
   return [...by.values()].map(e => ({...e, lines: e.routes.size})).sort((a, b) => b.stations - a.stations || a.name.localeCompare(b.name, 'th'));
 }
@@ -912,7 +913,7 @@ function fillOptions() {
   const drawnTypes = new Set(state.sections.map(s => s.typeId));
   add('type', state.data.types.filter(t => drawnTypes.has(t.id)).map(t => [t.id, t.th]));
   add('agency', [['doh', 'กรมทางหลวง'], ['drr', 'กรมทางหลวงชนบท'], ['exat', 'การทางพิเศษแห่งประเทศไทย']]);
-  const codes = new Set(state.sections.map(s => s.provinceCode).filter(Boolean));
+  const codes = new Set(state.sections.flatMap(s => [s.provinceCode, s.surveyProvince]).filter(Boolean));
   add('province', PROVINCE_LIST.filter(p => codes.has(p.code)).sort((a, b) => a.th.localeCompare(b.th, 'th')).map(p => [p.code, p.th]));
 }
 
@@ -1036,6 +1037,9 @@ function indexData() {
   state.statusByRoute = new Map();
   for (const st of d.status) if (st.route) { if (!state.statusByRoute.has(st.route)) state.statusByRoute.set(st.route, []); state.statusByRoute.get(st.route).push(st); }
   state.seriesMeta = Object.fromEntries(SERIES_IDS.map(k => [k, {...d.meta.series[k], rowsById: new Map(d.traffic[k].filter(r => r.id).map(r => [r.id, r]))}]));
+  // The survey station's province as the agency's table gives it (DOH only; DRR tables name none): a province view
+  // also holds the ranked records counted there (filterSections).
+  for (const r of d.traffic.doh || []) { const s = r.id && r.provinceTable ? state.sectionById.get(r.id) : null; if (s) s.surveyProvince = r.provinceTable; }
 }
 
 /** data/agency-logos.json → {agencyId: {file, …}}; each file is decorative (alt="") on a fixed light plate. */
