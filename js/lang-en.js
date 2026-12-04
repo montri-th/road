@@ -414,6 +414,7 @@ export default {
     [/^สีตามค่าในชุดนี้ \(LDS activity 41 ระดับ สเกลลอการิทึม ค่าต่ำสุด–สูงสุดของ ([\d,]+) อันดับ\)$/, 'Colour by value in this series (LDS activity, 41 steps, log scale, min–max of the $1 ranked)'],
     [/^สีตามค่าในชุดนี้ \(LDS activity 41 ระดับ สเกลลอการิทึม\) จาก ([\d,]+) ถึง ([\d,]+) คัน\/(วัน|ปี)$/, (m) => `Colour by value in this series (LDS activity, 41 steps, log scale) from ${m[1]} to ${m[2]} ${unitEn(m[3])}`],
     // BMA map and Pattaya (0.3.0)
+    [/^([\d.,]+) ล้าน$/, '$1 M'],
     [/^([\d,]+) แนวในแผนที่$/, '$1 lines on the map'],
     [/^ทะเบียน ([\d,]+)$/, 'register $1'],
     [/^แผนที่ กทม\. ([\d,]+) แนว$/, 'BMA map $1 lines'],

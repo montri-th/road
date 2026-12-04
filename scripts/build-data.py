@@ -935,7 +935,7 @@ def main():
         series_meta[key] = {
             'id': key, 'agency': 'AGENCY:TH:DOH' if key == 'doh' else 'AGENCY:TH:DRR',
             'label': 'กรมทางหลวง' if key == 'doh' else 'กรมทางหลวงชนบท', 'labelEn': AGENCY_EN['AGENCY:TH:DOH' if key == 'doh' else 'AGENCY:TH:DRR'],
-            'year': years[key], 'unit': 'คัน/วัน', 'unitEn': 'vehicles/day',
+            'year': years[key], 'fiscal': key == 'drr', 'unit': 'คัน/วัน', 'unitEn': 'vehicles/day',
             'metric': 'ปริมาณจราจรเฉลี่ยต่อวันตามรายงาน', 'grain': grains[key],
             'basis': notes.get('เกณฑ์กรมทางหลวง' if key == 'doh' else 'เกณฑ์ทางหลวงชนบท', ''),
             'scope': first_pick.get('_scope', ''), 'rowNote': first_pick.get('_note', ''), 'sourceId': src_id,

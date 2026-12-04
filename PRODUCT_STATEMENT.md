@@ -10,7 +10,7 @@ Winning strategy ตามโครง Who → What → Which → How ของ 
 |---|---|
 | Parent product | CityMETER (City Intelligence Base Layer ของ Landometer) · กลุ่ม Living (เจ้าของยืนยัน 4 ธ.ค. 2569) |
 | Feature / dataset | Road — ทางสาธารณะทุกประเภท (registry: research.TH.road · product dataset id: road) |
-| รุ่น | 0.3.0 · 5 ธันวาคม 2569 · public research demo (GitHub Pages และ citymeter.pages.dev) |
+| รุ่น | 0.3.1 · 5 ธันวาคม 2569 · public research demo (GitHub Pages และ citymeter.pages.dev) |
 | ผู้รับผิดชอบ | Landometer · CityMETER (owner: Montri) |
 | ผู้ใช้หลัก (Hypothesis) | ทีมเลือกทำเลของแบรนด์ค้าปลีกและร้านอาหาร · ทีมพัฒนาโครงการและ asset · นักวิเคราะห์และที่ปรึกษาด้านทำเล · หน่วยงานเมืองและท้องถิ่นที่วางแผนโครงข่ายถนน |
 | ขอบเขตรุ่นนี้ | แนวเส้นของกรมทางหลวง (ปีงบ 2568) กรมทางหลวงชนบท (ปีงบ 2569) ทางพิเศษ 8 ระบบ แผนที่ถนนทางการของ กทม. (10,680 แนว) และถนนในหลักฐานเมืองพัทยา (13 สายมีแนวจาก OpenStreetMap); ปริมาณจราจรสามชุดจากตารางเต็มของหน่วยงาน (ทล. 2568 คัน/วัน 2,181 อันดับ, ทช. ปีงบ 2569 คัน/วัน 3,236 สาย, กทพ. ปีงบ 2568 คัน/ปี 7 สายทาง); ผู้ดูแลตามแหล่งของทั้ง 28,676 ระเบียน; หลักฐานสถานะ 44 รายการ; รายงานเหตุบนถนนจาก CityMETER production เป็นชั้นเสริม |
