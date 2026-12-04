@@ -44,15 +44,28 @@ export function registerDataNames(state) {
   registerNames(pairs);
   const thai = new Set();
   const add = v => { if (v && /[ก-๙]/.test(v)) thai.add(v); };
-  // Section and line names, DOH offices and DRR route codes (นบ.3021: the agency's own code) stay as the sources write them.
-  for (const s of state.sections) { add(s.name); add(s.depot); add(s.district); add(s.division); if (s.kind === 'drr') add(s.routeCode); }
-  for (const r of state.routeById.values()) { add(r.full); if (r.kind === 'exat') add(r.name); }
-  for (const a of d.agencies || []) if (!a.en) add(a.th);
-  for (const s of d.status || []) add(s.road);
   // A period the dictionary reads (ปีงบประมาณ 2569 = FY2026, a Thai date) is not a name: kept Thai it left the series
   // period of the first finding in Thai inside an English sentence (live 0.1.1: “… Rural Roads · ปีงบประมาณ 2569”).
   const period = v => { if (v && translate(v) == null) add(v); };
+  // Section and line names, DOH offices and DRR route codes (นบ.3021: the agency's own code) stay as the sources write them.
+  for (const s of state.sections) { add(s.name); add(s.depot); add(s.district); add(s.division); if (s.kind === 'drr') add(s.routeCode); }
+  // 0.3.0: the BMA map's districts, from/to names and surface words, and the Pattaya City evidence (road names,
+  // document titles, the place in each document) stay as the sources write them.
+  for (const s of state.sections) {
+    if (s.kind !== 'bma' && s.kind !== 'pty') continue;
+    if (s.bmaDistrict) { add(s.bmaDistrict); add(`เขต${s.bmaDistrict}`); }
+    add(s.fromRef); add(s.toRef); add(s.surface);
+  }
+  const pattaya = d.meta?.pattaya || {};
+  for (const r of pattaya.roads || []) add(r.name);
+  for (const e of [...(pattaya.evidence || []), ...(pattaya.summary || [])]) {
+    add(e.name); add(e.title); add(e.at); for (const part of String(e.at || '').split(' · ')) add(part);
+    for (const part of String(e.period || '').split(' · ')) period(part);
+  }
+  for (const r of state.routeById.values()) { add(r.full); if (r.kind === 'exat') add(r.name); }
+  for (const a of d.agencies || []) if (!a.en) add(a.th);
+  for (const s of d.status || []) add(s.road);
   for (const s of d.meta?.sources || []) { add(s.title); add(String(s.title || '').split(' — ')[0]); add(s.provider); period(s.period); }
-  for (const k of ['doh', 'drr']) for (const r of d.traffic?.[k] || []) add(r.n);
+  for (const k of Object.keys(d.traffic || {})) for (const r of d.traffic[k] || []) add(r.n);
   keepThai([...thai]);
 }

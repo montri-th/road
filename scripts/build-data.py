@@ -1,23 +1,36 @@
 #!/usr/bin/env python3
 """Build the published data of CityMETER · Road.
 
-    python3 -I scripts/build-data.py --master <research master .xlsx export> --lines <folder> --logos <folder>
+    python3 -I scripts/build-data.py --master <research master .xlsx export> --lines <folder> --logos <folder> --raw <folder>
 
 Inputs (all read-only, none published):
   --master  the Google Sheets export (.xlsx) of “CityMETER Road Thailand — Research Master 2026-11-11”
             (registry research.TH.road). Tabs read: 00_README, 01_ROAD_TYPES, 02_ROAD_RECORDS, 03_GEOMETRY_INDEX,
             04_MEASURES, 07_SOURCES, 11_STATUS_EVIDENCE, 13_PROVINCE_COVERAGE, 16_NETWORK_FILES, 17_AGENCIES,
-            26_TRAFFIC_PRIORITY.
+            26_TRAFFIC_PRIORITY (0.3.0: a cross-check of the full tables, no longer the series itself),
+            28_PATTAYA_ROADS and 29_TRAFFIC_SOURCES (0.3.0).
   --lines   the three agency line files the sheet points at: Road_DOH_2568_lines.geojson.gz (03 geometry_file_url of
             SRC-ROAD-DOH-CL2568-20261111), Road_DRR_FY2569_20261203.geojson.gz and Road_EXAT_MOT_20261203.geojson.gz
             (16_NETWORK_FILES, SHA-256 checked against the sheet).
   --logos   agency marks from the research team's Agency_Logos folder (17_AGENCIES logo_sha256 checked).
+  --raw     0.3.0 (owner 2026-12-04: “ทำไม ไม่มีถนนในความดูแลของกทมเลย ทำให้มีได้มั้ย … ตัวเลขปริมาณจราจร … มีไม่ครบ”):
+            the agency files behind three 07_SOURCES rows, fetched from the agencies on 2026-12-04 —
+            Bangkok_Official_Road_Map_Lines_20261204.geojson.gz (SRC-ROAD-BMA-CPUD-MAP-20261204: the three layers of
+            cpudgiapp.bangkok.go.th ROAD/ROAD_BMA/MapServer, outSR 4326, 11,100 features), doh-aadt-2568.csv
+            (SRC-ROAD-DOH-AADT2568-20261204, SHA-256 checked) and drr-aadt-2569.csv (SRC-ROAD-DRR-AADT2569-20261204,
+            SHA-256 checked); and the files ChatGPT attached for 28_PATTAYA_ROADS and 29_TRAFFIC_SOURCES on 2026-12-04
+            (SHA-256 checked against its Pattaya_Road_SHA256_20261204.txt): Pattaya_Road_NSO_SurveyBoundary_20261204.geojson,
+            Traffic_EXAT_RouteByVehicleFY2568_20261204.json and Traffic_EXAT_PlazaFY2568_20261204.json; plus
+            pattaya-osm-lines-20261204.json, written by scripts/extract-pattaya-osm.py from the Geofabrik extract
+            thailand-261124.osm.pbf (OSM data © OpenStreetMap contributors, ODbL 1.0).
 
 Outputs:
   data/road.json            records, routes, types, agencies, traffic series, status evidence, measures, provinces
   data/lines-doh.json       DOH FY2568 control-section lines (encoded polylines, simplified for display)
   data/lines-drr.json       DRR FY2569 lines
   data/lines-exat.json      EXAT / MOT expressway lines (8 systems)
+  data/lines-bma.json       BMA official road map lines (0.3.0): the สำนักการโยธา and สำนักงานเขต layers
+  data/lines-pty.json       Pattaya City roads of 28_PATTAYA_ROADS drawn from OpenStreetMap ways (0.3.0)
   data/agency-logos.json    + assets/agency-logos/*
   data/build-report.json    counts, hashes and checks of this build
 
@@ -28,6 +41,7 @@ province holding at least PASS_MIN_M of the simplified line, longest stretch fir
 length_km_source; the simplified length is kept only for the build report.
 """
 import argparse
+import csv
 import gzip
 import hashlib
 import io
@@ -54,6 +68,37 @@ LINE_FILES = {
     'drr': ('Road_DRR_FY2569_20261203.geojson.gz', 'SRC-ROAD-DRR-GIS2569-20261203'),
     'exat': ('Road_EXAT_MOT_20261203.geojson.gz', 'SRC-ROAD-MOT-EXAT-GIS-20261203'),
 }
+RAW_FILES = {
+    'bma': ('Bangkok_Official_Road_Map_Lines_20261204.geojson.gz', 'SRC-ROAD-BMA-CPUD-MAP-20261204'),
+    'doh_aadt': ('doh-aadt-2568.csv', 'SRC-ROAD-DOH-AADT2568-20261204'),
+    'drr_aadt': ('drr-aadt-2569.csv', 'SRC-ROAD-DRR-AADT2569-20261204'),
+}
+# Files attached by ChatGPT for 28_PATTAYA_ROADS / 29_TRAFFIC_SOURCES (2026-12-04): name → SHA-256 of its list
+# Pattaya_Road_SHA256_20261204.txt (the sheet's tabs name the files but carry no hash column).
+ATTACHED = {
+    'pattaya_boundary': ('Pattaya_Road_NSO_SurveyBoundary_20261204.geojson', 'ce2b53dea1049658f026df43c8ae3657090ce12410c4cd4f8584e91b4007a5a1'),
+    'exat_route': ('Traffic_EXAT_RouteByVehicleFY2568_20261204.json', '96f76e0f8578c21589ec5a1806c6a193f9a5ce4f70e989cef4cb821e9f72d644'),
+    'exat_plaza': ('Traffic_EXAT_PlazaFY2568_20261204.json', 'e3c77babafb2a522f5464b8d14ef8330e42a713da2498b5573a2dade4d77b477'),
+}
+PATTAYA_OSM = 'pattaya-osm-lines-20261204.json'
+PATTAYA_SOURCE_ID = 'SRC-ROAD-PATTAYA-EVIDENCE-20261204'
+PATTAYA_OSM_SOURCE_ID = 'SRC-ROAD-OSM-PATTAYA-20261124'
+# The evidence rows that name the maintainer: Pattaya City or its สำนักช่าง (the unit of the city's own documents).
+PATTAYA_UNITS = {'เมืองพัทยา', 'สำนักช่าง'}
+# A Pattaya line that runs along an agency line (DOH, DRR, EXAT) for at least this share of its length within
+# PATTAYA_NEAR_M metres is not drawn as a city road (it would draw one road twice under two maintainers).
+PATTAYA_NEAR_M, PATTAYA_OVERLAP_MAX = 25, 0.5
+# EXAT 2568 (29_TRAFFIC_SOURCES): the table's highway_name → the EXAT system of the drawn lines (ROADOBS:EXAT:TFC:<n>).
+EXAT_SYSTEM_OF = {'เฉลิมมหานคร': '1', 'ศรีรัช': '2', 'ฉลองรัช': '3', 'บูรพาวิถี': '4', 'อุดรรัถยา': '5',
+                  'ทางพิเศษกาญจนาภิเษก(บางพลี-สุขสวัสดิ์)': '7', 'ศรีรัช-วงแหวนรอบนอกกรุงเทพมหานคร': '9'}
+# BMA official road map (0.3.0): layer 0 = ถนน สำนักการโยธา, layer 1 = ถนน สำนักงานเขต, layer 2 = ถนน หน่วยงานอื่น.
+# Layers 0 and 1 are roads the map gives to a BMA unit; layer 2 names other owners (SRT, DOH, …) and is not drawn as
+# BMA's. In layer 1 a line whose ประเภทถนน is “ส่วนบุคคล” (private) is not drawn as a road BMA maintains.
+BMA_LAYERS = {0: 'สำนักการโยธา', 1: 'สำนักงานเขต'}
+BMA_PRIVATE = {'ส่วนบุคคล'}
+# DRR AADT: the vehicle classes that add up to sum_AADT (a row whose total differs is held, “ยอดคลาด”).
+DRR_CLASSES = ['MC', 'SV', 'SVT', 'TB2', 'TB3', 'T4', 'ART3', 'ART4', 'ART5', 'ART6', 'BD', 'DRT']
+DRR_CODE = re.compile(r'^[ก-๙]{1,3}\.\d{4}$')
 # Agency marks (17_AGENCIES): file in --logos, the agency it belongs to, its role.
 LOGO_FILES = {
     'AGENCY:TH:DOH': ('doh.png', 'agency_direct_mark'),
@@ -73,10 +118,11 @@ TYPE_SHORT = {
 # Categorical identity of a road type: an LDS 0.9.7 series token (assets/theme.css), never a data scale.
 TYPE_TOKEN = {'motorway': 'series-1', 'national_highway': 'series-8', 'expressway': 'series-2', 'concession_highway': 'series-3',
               'rural_highway': 'series-10', 'local_highway': 'series-6', 'other_public_road': 'series-4', 'unclassified': 'series-9'}
-AGENCY_SHORT = {'AGENCY:TH:DOH': 'ทล.', 'AGENCY:TH:DRR': 'ทช.', 'AGENCY:TH:EXAT': 'กทพ.', 'AGENCY:TH:BMA': 'กทม.', 'AGENCY:TH:DLA': 'สถ.'}
+AGENCY_SHORT = {'AGENCY:TH:DOH': 'ทล.', 'AGENCY:TH:DRR': 'ทช.', 'AGENCY:TH:EXAT': 'กทพ.', 'AGENCY:TH:BMA': 'กทม.', 'AGENCY:TH:DLA': 'สถ.',
+                'AGENCY:TH:PATTAYA': 'พัทยา'}
 AGENCY_EN = {'AGENCY:TH:DOH': 'Department of Highways', 'AGENCY:TH:DRR': 'Department of Rural Roads',
              'AGENCY:TH:EXAT': 'Expressway Authority of Thailand', 'AGENCY:TH:BMA': 'Bangkok Metropolitan Administration',
-             'AGENCY:TH:DLA': 'Department of Local Administration'}
+             'AGENCY:TH:DLA': 'Department of Local Administration', 'AGENCY:TH:PATTAYA': 'Pattaya City'}
 # 11_STATUS_EVIDENCE service_status → short Thai and English labels and a tone (never upgrades a status).
 STATUS_LABEL = [
     (r'trial_open_weekends', 'ทดลองเปิดเฉพาะวันหยุดตามประกาศ', 'Weekend trial opening (announced)', 'trial'),
@@ -180,6 +226,26 @@ def encode_polyline(coords, precision=5):
     return ''.join(out)
 
 
+def decode_polyline(s, precision=5):
+    """Inverse of encode_polyline: [[lng, lat], …]."""
+    coords, i, lat, lng, factor = [], 0, 0, 0, 10 ** precision
+    while i < len(s):
+        out = []
+        for _ in (0, 1):
+            shift = result = 0
+            while True:
+                b = ord(s[i]) - 63
+                i += 1
+                result |= (b & 0x1f) << shift
+                shift += 5
+                if b < 0x20:
+                    break
+            out.append(~(result >> 1) if result & 1 else result >> 1)
+        lat, lng = lat + out[0], lng + out[1]
+        coords.append([lng / factor, lat / factor])
+    return coords
+
+
 def simplify_part(coords, tol=SIMPLIFY_M):
     if len(coords) < 2:
         return []
@@ -225,11 +291,35 @@ def halfway(parts):
 
 
 def parts_of(geom):
+    if not geom:
+        return []
     if geom['type'] == 'LineString':
         return [geom['coordinates']]
     if geom['type'] == 'MultiLineString':
         return geom['coordinates']
     return []
+
+
+def chainage_km(text):
+    """'17+000' → 17.0 (km + metres, the DOH chainage form); anything else → None."""
+    m = re.match(r'^\s*(\d+)\s*\+\s*(\d+(?:\.\d+)?)\s*$', str(text or ''))
+    return int(m.group(1)) + float(m.group(2)) / 1000 if m else None
+
+
+def name_key(s):
+    """Road name for grouping and joining (display only): no spaces, ถ./ซ. spelled out, no leading ถนน."""
+    s = re.sub(r'\s+', '', str(s or ''))
+    s = s.replace('ถ.', 'ถนน').replace('ซ.', 'ซอย').replace('(', '').replace(')', '')
+    return re.sub(r'^ถนน', '', s)
+
+
+def district_key(s):
+    return re.sub(r'^(สำนักงานเขต|เขต)', '', re.sub(r'\s+', '', str(s or '')))
+
+
+def positive(v):
+    v = num(v)
+    return v if v is not None and v > 0 else None
 
 
 # ---------- build ----------
@@ -239,9 +329,10 @@ def main():
     ap.add_argument('--master', required=True)
     ap.add_argument('--lines', required=True)
     ap.add_argument('--logos', required=True)
+    ap.add_argument('--raw', required=True)
     args = ap.parse_args()
     master = Path(args.master)
-    lines_dir, logos_dir = Path(args.lines), Path(args.logos)
+    lines_dir, logos_dir, raw_dir = Path(args.lines), Path(args.logos), Path(args.raw)
     report = {'built': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'checks': [], 'warnings': []}
 
     def check(ok, what):
@@ -290,6 +381,28 @@ def main():
         fc = json.load(gzip.open(path))
         geometry[key] = fc
         line_meta[key] = {'file': fname, 'sha256': digest, 'features': len(fc['features']), 'sourceId': source_id, 'checkedAgainstSheet': bool(expected)}
+
+    # ---------- raw agency files (0.3.0) ----------
+    raw_meta = {}
+    for key, (fname, source_id) in RAW_FILES.items():
+        path = raw_dir / fname
+        digest = sha256_file(path)
+        expected = clean(sources.get(source_id, {}).get('raw_sha256'))
+        if key == 'bma':
+            # Our own fetch of the three map layers: its bytes are not the research team's file, so the check is the count.
+            report['warnings'].append(f'{fname}: fetched from the agency 2026-12-04 (not the research team copy); SHA-256 {digest}')
+        else:
+            check(digest == expected, f'{fname} SHA-256 equals 07_SOURCES {source_id} ({(expected or "")[:12]}…)')
+        raw_meta[key] = {'file': fname, 'sha256': digest, 'sourceId': source_id, 'checkedAgainstSheet': key != 'bma'}
+    bma_fc = json.load(gzip.open(raw_dir / RAW_FILES['bma'][0]))
+    bma_expected = int(num(sources.get(RAW_FILES['bma'][1], {}).get('source_record_count')) or 0)
+    check(len(bma_fc['features']) == bma_expected, f'BMA map: {len(bma_fc["features"])} features = 07_SOURCES source_record_count ({bma_expected})')
+    raw_meta['bma']['features'] = len(bma_fc['features'])
+    raw_meta['bma']['retrievedAt'] = bma_fc.get('retrieved_at')
+    for key, (fname, expected) in ATTACHED.items():
+        digest = sha256_file(raw_dir / fname)
+        check(digest == expected, f'{fname} SHA-256 equals Pattaya_Road_SHA256_20261204.txt ({expected[:12]}…)')
+        raw_meta[key] = {'file': fname, 'sha256': digest, 'sourceId': '29_TRAFFIC_SOURCES' if key.startswith('exat') else '28_PATTAYA_ROADS', 'checkedAgainstSheet': True}
 
     # Geometry index (03): the geometry ids the sheet knows, and the per-feature source coordinate hash.
     gindex = {clean(g.get('geometry_id')): g for g in geo_index if clean(g.get('geometry_id'))}
@@ -412,6 +525,7 @@ def main():
             rec['pd'] = iso(p.get('proclaim_date')) or ''
         elif kind == 'drr':
             rec['st'] = clean(p.get('source_status')) or ''
+        rec['_len'] = simplified_m
         sections.append(rec)
         drawn_ids.add(oid)
         out_lines[kind].append([len(sections) - 1, [encode_polyline(pt) for pt in parts]])
@@ -420,6 +534,176 @@ def main():
     check(len([s for s in sections if s['k'] == 'doh']) == line_meta['doh']['features'], 'every DOH FY2568 line has its 02 record')
     check(len([s for s in sections if s['k'] == 'drr']) == line_meta['drr']['features'], 'every DRR FY2569 line has its 02 record')
     check(len([s for s in sections if s['k'] == 'exat']) == 8, 'eight EXAT systems drawn')
+    # ---------- BMA official road map (0.3.0) ----------
+    # One record per map line of the สำนักการโยธา and สำนักงานเขต layers: a source observation of the BMA map, never
+    # merged with a row of 02_ROAD_RECORDS. The registry rows of BMA (02, registered local highways) stay as they are;
+    # a line only says how many of them carry its name in its district (`rn`, a display join).
+    bma_registry = Counter()
+    for r in records:
+        if clean(r.get('responsible_agency_id')) != 'AGENCY:TH:BMA':
+            continue
+        for d in re.split(r'[,،]', clean(r.get('district_source')) or ''):
+            bma_registry[(name_key(r.get('name_th')), district_key(d))] += 1
+    bma_counts = Counter()
+    bma_names = defaultdict(Counter)
+    out_lines['bma'] = []
+    bma_checked = iso(sources.get(RAW_FILES['bma'][1], {}).get('checked_on')) or '2026-12-04'
+    for f in bma_fc['features']:
+        p = f['properties']
+        layer = p.get('_layer_id')
+        if layer not in BMA_LAYERS:
+            bma_counts['otherAgencyLayer'] += 1
+            continue
+        road_type = clean(p.get('ROAD_TYPE_1')) or ''
+        if road_type in BMA_PRIVATE:
+            bma_counts['private'] += 1
+            continue
+        parts = [simplify_part(pt) for pt in parts_of(f.get('geometry'))]
+        parts = [pt for pt in parts if pt]
+        if not parts:
+            bma_counts['noGeometry'] += 1
+            continue
+        anchor, simplified_m = halfway(parts)
+        lngs = [x for pt in parts for x, _ in pt]
+        lats = [y for pt in parts for _, y in pt]
+        bbox = [round(min(lngs), 5), round(min(lats), 5), round(max(lngs), 5), round(max(lats), 5)]
+        province = province_of(anchor)
+        name = re.sub(r'\s+', ' ', clean(p.get('ROAD_NAME')) or '').strip()
+        district = re.sub(r'\s+', '', clean(p.get('DISTRICT_NAME')) or '')
+        key = name_key(name)
+        length_m = positive(p.get('ROAD_LENGTH'))
+        lanes = positive(p.get('ROAD_LANE'))
+        rec = {
+            'id': f'BMAMAP:{layer}:{int(p.get("OBJECTID"))}', 'g': '', 'k': 'bma', 'n': name, 't': 'local_highway',
+            'r': key, 's': '', 'a': 'AGENCY:TH:BMA', 'km': round(length_m / 1000, 3) if length_m else None,
+            'f': clean(p.get('ROAD_START')) or '', 'to': clean(p.get('ROAD_END')) or '',
+            'p': province, 'ps': provinces_passed(parts, province), 'c': [anchor[0], anchor[1]], 'b': bbox,
+            'src': RAW_FILES['bma'][1], 'ck': bma_checked, 'op': '', 'reg': '',
+            'u': BMA_LAYERS[layer] + (district if layer == 1 and district else ''), 'bd': district,
+            'w': positive(p.get('ROAD_WIDTH')), 'sw': positive(p.get('SURFACE_WIDTH')), 'ln': int(lanes) if lanes else None,
+            'sf': clean(p.get('SURFACE_MATERIAL')) or '', 'rt': road_type, 'rn': bma_registry.get((key, district_key(district))) or None,
+            '_len': simplified_m,
+        }
+        sections.append(rec)
+        out_lines['bma'].append([len(sections) - 1, [encode_polyline(pt) for pt in parts]])
+        report.setdefault('simplifiedKm', Counter())['bma'] += simplified_m / 1000
+        bma_counts['drawn'] += 1
+        bma_counts[f'layer{layer}'] += 1
+        if rec['rn']:
+            bma_counts['registryName'] += 1
+        if key:
+            bma_names[key][name] += 1
+    check(sum(bma_counts[k] for k in ('drawn', 'otherAgencyLayer', 'private', 'noGeometry')) == len(bma_fc['features']), 'every BMA map feature is drawn or held for a stated reason')
+    report['bma'] = dict(bma_counts)
+
+    # ---------- Pattaya City (0.3.0) ----------
+    # Owner 2026-12-04: “ของเมืองพัทยาด้วย”. Pattaya City publishes no local-road register and no road lines (the
+    # summary rows of 28_PATTAYA_ROADS, checked 2026-12-04: its GIS report names a ROAD layer of 3,607 lines that is
+    # not downloadable). The evidence rows name roads two ways: works Pattaya City or its สำนักช่าง procured or
+    # budgeted (responsible_agency given: the city maintains them, as far as those documents show) and roads listed in
+    # the city's GIS report (no maintainer per road: drawn as “type not confirmed”, no agency). A road of
+    # scripts/pattaya-roads.json with OSM names is drawn from those OSM ways, clipped to the NSO survey polygon; the line
+    # comes from OSM, who maintains the road comes from the evidence rows only.
+    pattaya_tab = read_tab(wb, '28_PATTAYA_ROADS')
+    crosswalk_path = ROOT / 'scripts/pattaya-roads.json'
+    crosswalk = json.loads(crosswalk_path.read_text(encoding='utf-8'))
+    osm_raw = json.loads((raw_dir / PATTAYA_OSM).read_text(encoding='utf-8'))
+    raw_meta['pty'] = {'file': PATTAYA_OSM, 'sha256': sha256_file(raw_dir / PATTAYA_OSM), 'sourceId': PATTAYA_OSM_SOURCE_ID, 'checkedAgainstSheet': False,
+                       'osm': osm_raw['osm'], 'boundary': osm_raw['boundary']}
+    check(osm_raw['crosswalkSha256'] == sha256_file(crosswalk_path), f'{PATTAYA_OSM} was made from scripts/pattaya-roads.json as committed')
+    check(osm_raw['boundary']['sha256'] == ATTACHED['pattaya_boundary'][1], f'{PATTAYA_OSM} used the NSO survey polygon of 28_PATTAYA_ROADS')
+    pattaya_poly = make_valid(shape(json.loads((raw_dir / ATTACHED['pattaya_boundary'][0]).read_text(encoding='utf-8'))['features'][0]['geometry']))
+    road_of = {name: road['key'] for road in crosswalk['roads'] for name in road['evidence']}
+    pty_evidence, pty_summary = [], []
+    for r in pattaya_tab:
+        name = clean(r.get('road_name_th')) or ''
+        row = {'name': name, 'agency': clean(r.get('responsible_agency')) or '', 'type': clean(r.get('evidence_type')) or '',
+               'title': clean(r.get('source_title')) or '', 'url': public_url(r.get('source_url')) or '', 'at': clean(r.get('source_locator')) or '',
+               'period': clean(r.get('source_period')) or '', 'checked': iso(r.get('checked_on')) or '', 'note': clean(r.get('notes')) or '',
+               'km': positive(r.get('length_km_source')), 'surface': clean(r.get('surface_source')) or '',
+               'from': clean(r.get('from_source')) or '', 'to': clean(r.get('to_source')) or ''}
+        if name.startswith('[สรุป]'):
+            row['name'] = name.replace('[สรุป]', '').strip()
+            pty_summary.append(row)
+            continue
+        row['road'] = road_of.get(name, '')
+        check(bool(row['road']), f'28_PATTAYA_ROADS road “{name}” is in scripts/pattaya-roads.json')
+        pty_evidence.append(row)
+    # The agency lines near Pattaya, for the overlap guard (metres in a local projection).
+    near_box = pattaya_poly.buffer(0.02).bounds
+    lat0 = (near_box[1] + near_box[3]) / 2
+    kx0, ky0 = 111320 * math.cos(math.radians(lat0)), 110574
+    to_m = lambda coords: LineString([(x * kx0, y * ky0) for x, y in coords])
+    agency_near = []
+    for kind in ('doh', 'drr', 'exat'):
+        for _, encoded in out_lines[kind]:
+            for part in encoded:
+                pts = decode_polyline(part)
+                xs, ys = [x for x, _ in pts], [y for _, y in pts]
+                if len(pts) >= 2 and max(xs) >= near_box[0] and min(xs) <= near_box[2] and max(ys) >= near_box[1] and min(ys) <= near_box[3]:
+                    agency_near.append(to_m(pts).buffer(PATTAYA_NEAR_M))
+    agency_zone = STRtree(agency_near) if agency_near else None
+    pty_counts = Counter()
+    pty_roads = []
+    out_lines['pty'] = []
+    for road in crosswalk['roads']:
+        key = road['key']
+        ev = [i for i, e in enumerate(pty_evidence) if e['road'] == key]
+        if not check(bool(ev), f'scripts/pattaya-roads.json road {key} has evidence rows in 28_PATTAYA_ROADS'):
+            continue
+        rows = [pty_evidence[i] for i in ev]
+        responsible = any(e['agency'] in PATTAYA_UNITS for e in rows)
+        name = ([e for e in rows if e['agency'] in PATTAYA_UNITS] or rows)[0]['name']
+        ways = osm_raw['roads'].get(key, {}).get('ways', [])
+        parts = []
+        for w in ways:
+            g = LineString(w['coords']).intersection(pattaya_poly)
+            for seg in (g.geoms if hasattr(g, 'geoms') else [g]):
+                if seg.geom_type == 'LineString' and not seg.is_empty:
+                    pt = simplify_part([list(c) for c in seg.coords])
+                    if pt:
+                        parts.append(pt)
+        info = {'key': key, 'name': name, 'maintainer': 'เมืองพัทยา' if responsible else '', 'ev': ev, 'osmNames': road['osm'], 'osmWays': len(ways)}
+        if parts and agency_zone is not None:
+            geom_m = MultiLineString([to_m(pt).coords for pt in parts])
+            hits = agency_zone.query(geom_m)
+            near_len = sum(geom_m.intersection(agency_near[i]).length for i in hits)
+            info['alongAgencyShare'] = round(min(1.0, near_len / geom_m.length), 3) if geom_m.length else 0
+            if info['alongAgencyShare'] >= PATTAYA_OVERLAP_MAX:
+                info['held'] = 'alongAgencyLine'
+                parts = []
+        if not parts:
+            info.setdefault('held', 'noOsmName' if not road['osm'] else 'noOsmWay')
+            pty_counts['notDrawn'] += 1
+            pty_counts['notDrawnMaintained' if responsible else 'notDrawnReport'] += 1
+            pty_roads.append(info)
+            continue
+        anchor, simplified_m = halfway(parts)
+        lngs = [x for pt in parts for x, _ in pt]
+        lats = [y for pt in parts for _, y in pt]
+        province = province_of(anchor)
+        rec = {
+            'id': f'PTYOSM:{key}', 'g': '', 'k': 'pty', 'n': name, 't': 'local_highway' if responsible else 'unclassified',
+            'r': key, 's': '', 'a': 'AGENCY:TH:PATTAYA' if responsible else '', 'km': next((e['km'] for e in rows if e['km']), None),
+            'f': next((e['from'] for e in rows if e['from']), ''), 'to': next((e['to'] for e in rows if e['to']), ''),
+            'p': province, 'ps': provinces_passed(parts, province), 'c': [anchor[0], anchor[1]],
+            'b': [round(min(lngs), 5), round(min(lats), 5), round(max(lngs), 5), round(max(lats), 5)],
+            'src': PATTAYA_SOURCE_ID, 'ck': max(e['checked'] for e in rows) or '2026-12-04', 'op': '', 'reg': '',
+            'sf': next((e['surface'] for e in rows if e['surface']), ''), 'ev': ev, 'om': len(ways), '_len': simplified_m,
+        }
+        sections.append(rec)
+        out_lines['pty'].append([len(sections) - 1, [encode_polyline(pt) for pt in parts]])
+        report.setdefault('simplifiedKm', Counter())['pty'] += simplified_m / 1000
+        info['drawn'] = rec['id']
+        info['lineKm'] = round(simplified_m / 1000, 2)
+        pty_counts['drawn'] += 1
+        pty_counts['drawnMaintained' if responsible else 'drawnReport'] += 1
+        pty_roads.append(info)
+    check(pty_counts['drawn'] + pty_counts['notDrawn'] == len(crosswalk['roads']), 'every Pattaya road of the crosswalk is drawn or listed without a line')
+    check(len(pty_evidence) + len(pty_summary) == len(pattaya_tab), 'every 28_PATTAYA_ROADS row is evidence of one road or a summary row')
+    report['pattaya'] = {**dict(pty_counts), 'evidenceRows': len(pty_evidence), 'summaryRows': len(pty_summary),
+                         'alongAgencyShare': {x['key']: x.get('alongAgencyShare') for x in pty_roads if 'alongAgencyShare' in x}}
+
     missing_province = [s['id'] for s in sections if not s['p']]
     if missing_province:
         report['warnings'].append(f'{len(missing_province)} drawn lines have no province by the halfway point')
@@ -437,6 +721,17 @@ def main():
             code = s['r']
             key = f'DRR:{code}' if code else f'DRR:-{s["id"][-6:]}'
             name, short, full = (f'ทางหลวงชนบท {code}' if code else s['n']), (code or s['n']), s['n']
+        elif s['k'] == 'pty':
+            # A Pattaya road of the crosswalk: one record, one route.
+            code = s['r']
+            key = f'PTY:{code}'
+            name, short, full = s['n'], s['n'], ''
+        elif s['k'] == 'bma':
+            # A BMA “route” is the lines of one road name (any district): a presentation group of map lines.
+            code = s['r']
+            key = f'BMA:{code}' if code else f'BMA:-{s["id"][-8:]}'
+            name = (bma_names[code].most_common(1)[0][0] if code and bma_names.get(code) else s['n']) or 'ไม่ระบุชื่อในแผนที่'
+            short, full = name, ''
         else:
             key = f'EXAT:{s["r"] or s["id"][-1]}'
             nm = s['n']
@@ -470,61 +765,221 @@ def main():
         })
     route_rows.sort(key=lambda r: (TYPE_ORDER.index(r['t']) if r['t'] in TYPE_ORDER else 99, r['k'], r['code']))
 
-    # ---------- traffic series (26) ----------
+    # ---------- traffic series: the agencies' full tables (0.3.0) ----------
+    # Owner 2026-12-04: “ตัวเลขปริมาณจราจรดูดีนะในกราฟ แต่มีไม่ครบทุกเส้นถนน”. 0.1–0.2 read the research team's
+    # top-100 picks (26_TRAFFIC_PRIORITY); 0.3.0 reads every row of the two agency tables the sheet names
+    # (07_SOURCES, SHA-256 checked) and joins them to the drawn lines here (a display join, labelled):
+    #   DOH 2568 — a survey station joins the control-section line with the same route and section codes whose
+    #              chainage (start–end km) holds the station's km; a line reads its highest station (the research
+    #              rule “จุดสำรวจที่ยอดสูงสุดของตอน”, per drawn line). A station on no line stays listed, unmapped.
+    #   DRR 2569 — a route's row joins every drawn line of that route code; the longest line carries the bar and the pin.
+    #              Rows held as the research team held them: another station-code form, a total missing or unequal to
+    #              its vehicle classes (ยอดขาด/คลาด), and a code listed twice with different totals.
+    # 26_TRAFFIC_PRIORITY stays the cross-check: each of its matched rows must come out of the full table with the same
+    # value on the same record.
     obs_index = {s['id']: s for s in sections}
-    series = {'doh': [], 'drr': []}
     notes = {}
+    picks = {'doh': [], 'drr': []}
     for t in traffic_tab:
         agency = clean(t.get('หน่วยงาน'))
-        rank = num(t.get('อันดับ\nในชุด'))
         if agency in ('เกณฑ์กรมทางหลวง', 'เกณฑ์ทางหลวงชนบท', 'ตีความยอดรถ', 'รายการรอตรวจ'):
             notes[agency] = clean(t.get('ชื่อช่วงทางหรือสายตามรายงาน'))
             continue
         key = 'doh' if agency == 'กรมทางหลวง' else 'drr' if agency == 'กรมทางหลวงชนบท' else None
-        if not key or rank is None:
+        if key and num(t.get('อันดับ\nในชุด')) is not None:
+            picks[key].append({'v': int(num(t.get('คัน/วัน\nตามรายงาน'))), 'r': clean(t.get('รหัสสาย')) or '', 's': clean(t.get('ตอนควบคุม')) or '',
+                               'id': clean(t.get('รหัสระเบียนถนน')) or '', '_scope': clean(t.get('ขอบเขตยอดรถ')) or '', '_note': clean(t.get('หมายเหตุ')) or ''})
+    excluded = {'doh': Counter(), 'drr': Counter()}
+
+    def read_csv(name):
+        text = (raw_dir / name).read_text(encoding='utf-8-sig')
+        rows = list(csv.reader(io.StringIO(text)))
+        header = [h.strip() for h in rows[0]]
+        return {h: i for i, h in enumerate(header)}, rows[1:]
+
+    # DOH 2568
+    col, rows_csv = read_csv(RAW_FILES['doh_aadt'][0])
+    doh_lines = defaultdict(list)
+    for s in sections:
+        if s['k'] == 'doh':
+            lo, hi = chainage_km(s['f']), chainage_km(s['to'])
+            doh_lines[(s['r'], s['s'])].append((s, None if lo is None or hi is None else min(lo, hi), None if lo is None or hi is None else max(lo, hi)))
+    best, unmapped = {}, []
+    stations_used = 0
+    for i, row in enumerate(rows_csv, start=2):
+        if not any(c.strip() for c in row):
             continue
-        obs = clean(t.get('รหัสระเบียนถนน'))
-        gid = clean(t.get('รหัสแนวเส้นที่จับคู่ได้'))
-        drawn = obs_index.get(obs)
-        series[key].append({
-            'rank': int(rank), 'v': int(num(t.get('คัน/วัน\nตามรายงาน'))), 'r': clean(t.get('รหัสสาย')) or '',
-            's': clean(t.get('ตอนควบคุม')) or '', 'n': clean(t.get('ชื่อช่วงทางหรือสายตามรายงาน')) or '',
-            'kmPoint': clean(t.get('กม.\nจุดสำรวจ')) or '', 'provinceTable': prov_by_name.get(clean(t.get('จังหวัด\nจากตาราง')) or '', ''),
-            'year': int(num(t.get('ปีข้อมูล')) or 0), 'match': clean(t.get('การจับคู่กับแนวเส้น')) or '',
-            'id': obs if drawn else '', 'srcRow': clean(t.get('อ้างอิงแถวต้นทาง')) or '',
-            'src': clean(t.get('รหัสแหล่งจราจร')) or '', '_scope': clean(t.get('ขอบเขตยอดรถ')) or '', '_note': clean(t.get('หมายเหตุ')) or '',
-        })
-        if drawn:
-            drawn.setdefault('aadt', []).append({'series': key, 'rank': int(rank), 'v': int(num(t.get('คัน/วัน\nตามรายงาน')))})
-    for key in series:
-        series[key].sort(key=lambda x: x['rank'])
-    check(len(series['doh']) == 100 and len(series['drr']) == 100, '26_TRAFFIC_PRIORITY has 100 DOH and 100 DRR rows')
+        total = num(row[col['รวม']])
+        if total is None or total <= 0:
+            excluded['doh']['totalMissing'] += 1
+            continue
+        rr, ss = row[col['ทางหลวงสาย']].strip().zfill(4), row[col['ตอนควบคุม']].strip().zfill(4)
+        km_text = row[col['จุดสำรวจ']].strip()
+        kmv = chainage_km(km_text)
+        st = {'v': int(total), 'r': rr, 's': ss, 'n': row[col['ชื่อสายทาง']].strip(), 'kmPoint': km_text,
+              'provinceTable': prov_by_name.get(row[col['จังหวัด']].strip(), ''), 'row': i}
+        cand = doh_lines.get((rr, ss), [])
+        inside = sorted(((hi - lo, s['id'], s) for s, lo, hi in cand if lo is not None and kmv is not None and lo - 1e-9 <= kmv <= hi + 1e-9), key=lambda x: (x[0], x[1]))
+        if inside:
+            s = inside[0][2]
+            stations_used += 1
+            cur = best.get(s['id'])
+            if not cur or st['v'] > cur['v']:
+                best[s['id']] = {**st, 'st': (cur['st'] if cur else 0) + 1, 'm': 'k'}
+            else:
+                cur['st'] += 1
+        else:
+            unmapped.append({**st, 'm': 'n' if not cand else 'o'})
+    doh_rows = [{**x, 'id': sid} for sid, x in best.items()] + [{**x, 'id': ''} for x in unmapped]
+    # DRR 2569
+    col, rows_csv = read_csv(RAW_FILES['drr_aadt'][0])
+    drr_routes = defaultdict(list)
+    for s in sections:
+        if s['k'] == 'drr' and s['r']:
+            drr_routes[s['r']].append(s)
+    by_code = defaultdict(list)
+    drr_year = None
+    for i, row in enumerate(rows_csv, start=2):
+        if not any(c.strip() for c in row):
+            continue
+        code = row[col['road_code']].strip()
+        if not DRR_CODE.match(code):
+            excluded['drr']['codeFormat'] += 1
+            continue
+        classes = [num(row[col[c]]) for c in DRR_CLASSES]
+        total = num(row[col['sum_AADT']])
+        if total is None or total <= 0 or any(c is None for c in classes) or abs(sum(classes) - total) > 0.5:
+            excluded['drr']['totalMismatch'] += 1
+            continue
+        drr_year = drr_year or int(num(row[col['budget_year']]) or 0)
+        by_code[code].append({'v': int(total), 'r': code, 'n': row[col['road_name']].strip(), 'row': i})
+    drr_rows = []
+    for code, items in by_code.items():
+        if len({x['v'] for x in items}) > 1:
+            excluded['drr']['duplicateConflict'] += len(items)
+            continue
+        if len(items) > 1:
+            excluded['drr']['duplicateSame'] += len(items) - 1
+        x = dict(items[0])
+        lines = sorted(drr_routes.get(code, []), key=lambda s: (-s['_len'], s['id']))
+        if lines:
+            x['id'], x['m'] = lines[0]['id'], 'c'
+            if len(lines) > 1:
+                x['ids'] = [s['id'] for s in lines]
+        else:
+            x['id'], x['m'] = '', 'n'
+        drr_rows.append(x)
+    # EXAT 2568 (0.3.0, 29_TRAFFIC_SOURCES): the vehicles per fiscal year EXAT reports per expressway by vehicle class
+    # (4 ล้อ, 6-10 ล้อ, > 10 ล้อ); a system's value is the sum of its three classes as the table lists them, joined to
+    # the drawn system of the same name (EXAT_SYSTEM_OF). The plaza table is the cross-check: its sum per expressway is
+    # listed beside the value where it differs, never mixed in. A drawn system the table does not list has no value.
+    exat_raw = json.loads((raw_dir / ATTACHED['exat_route'][0]).read_text(encoding='utf-8'))
+    plaza_raw = json.loads((raw_dir / ATTACHED['exat_plaza'][0]).read_text(encoding='utf-8'))
+    traffic_sources = {clean(r.get('title')): r for r in read_tab(wb, '29_TRAFFIC_SOURCES')}
+    exat_src = traffic_sources.get('สถิติปริมาณจราจรจำแนกตามประเภทรถ', {})
+    plaza_src = traffic_sources.get('สถิติปริมาณจราจรจำแนกตามด่าน', {})
+    check(bool(exat_src) and bool(plaza_src), '29_TRAFFIC_SOURCES lists the two EXAT tables')
+    check(exat_raw.get('resultCode') == 0 and len(exat_raw.get('result', [])) == int(num(exat_src.get('record_count')) or -1),
+          f'EXAT by vehicle class: {len(exat_raw.get("result", []))} rows = 29_TRAFFIC_SOURCES record_count')
+    check(plaza_raw.get('resultCode') == 0 and len(plaza_raw.get('result', [])) == int(num(plaza_src.get('record_count')) or -1),
+          f'EXAT by plaza: {len(plaza_raw.get("result", []))} rows = 29_TRAFFIC_SOURCES record_count')
+    by_route = defaultdict(dict)
+    for x in exat_raw['result']:
+        check(str(x.get('year')) == '2568', f'EXAT by vehicle class row {x.get("_id")} is fiscal year 2568')
+        by_route[x['highway_name']][x['car_type']] = int(x['traffic'])
+    plaza_sum, plaza_n = Counter(), Counter()
+    for x in plaza_raw['result']:
+        plaza_sum[x['highway_name']] += int(x['traffic'])
+        plaza_n[x['highway_name']] += 1
+    exat_rows = []
+    for hname, classes in by_route.items():
+        system = EXAT_SYSTEM_OF.get(hname, '')
+        sid = f'ROADOBS:EXAT:TFC:{system}' if system and f'ROADOBS:EXAT:TFC:{system}' in obs_index else ''
+        check(bool(sid), f'EXAT 2568 “{hname}” joins a drawn expressway system')
+        exat_rows.append({'v': sum(classes.values()), 'id': sid, 'r': '', 'n': hname, 'cls': classes,
+                          'plaza': plaza_sum.get(hname), 'plazas': plaza_n.get(hname, 0), 'm': 'c' if sid else 'n'})
+    series = {}
+    for key, rows in (('doh', doh_rows), ('drr', drr_rows), ('exat', exat_rows)):
+        rows.sort(key=lambda x: (-x['v'], x['r'], x.get('s', ''), x.get('kmPoint', ''), x['id']))
+        for rank, x in enumerate(rows, start=1):
+            x['rank'] = rank
+            # A mapped row reads its name from its record; the table's own name stays only where no line is drawn.
+            if x['id'] and key == 'drr':
+                x.pop('n', None)
+            for sid in (x.get('ids') or ([x['id']] if x['id'] else [])):
+                obs_index[sid].setdefault('aadt', []).append({'series': key, 'rank': rank, 'v': x['v']})
+        series[key] = rows
     for key in series:
         vals = [x['v'] for x in series[key]]
         check(vals == sorted(vals, reverse=True), f'{key} traffic ranks follow the vehicles per day')
+    # Cross-check with the research team's picks (26_TRAFFIC_PRIORITY).
+    for key in ('doh', 'drr'):
+        by_id = {}
+        for x in series[key]:
+            for sid in (x.get('ids') or ([x['id']] if x['id'] else [])):
+                by_id[sid] = x['v']
+        matched = [p for p in picks[key] if p['id'] in obs_index]
+        same = [p for p in matched if by_id.get(p['id']) == p['v']]
+        report.setdefault('picks', {})[key] = {'rows': len(picks[key]), 'matched': len(matched), 'sameValueSameRecord': len(same),
+                                               'differ': [{'id': p['id'], 'v': p['v'], 'full': by_id.get(p['id'])} for p in matched if p not in same][:10]}
+        check(len(same) == len(matched), f'{key}: every 26_TRAFFIC_PRIORITY row on a drawn record ({len(matched)}) comes out of the full table with the same value on the same record ({len(same)})')
+    check(len(series['doh']) == len(best) + len(unmapped) and stations_used + len(unmapped) + excluded['doh']['totalMissing'] == sum(1 for r in read_csv(RAW_FILES['doh_aadt'][0])[1] if any(c.strip() for c in r)), 'every DOH station is on a line, unmapped or held')
     series_meta = {}
-    for key, src_id in (('doh', 'SRC-ROAD-DOH-AADT2568-20261204'), ('drr', 'SRC-ROAD-DRR-AADT2569-20261204')):
+    years = {'doh': 2568, 'drr': drr_year}
+    grains = {'doh': 'แนวตอนควบคุม (จุดสำรวจที่ยอดสูงสุดในช่วง กม. ของแนว)', 'drr': 'สายทาง (ยอดรายสาย)'}
+    for key, src_id in (('doh', RAW_FILES['doh_aadt'][1]), ('drr', RAW_FILES['drr_aadt'][1])):
         src = sources.get(src_id, {})
         rows = series[key]
+        drawn_rows = [x for x in rows if x['id']]
+        first_pick = picks[key][0] if picks[key] else {}
         series_meta[key] = {
             'id': key, 'agency': 'AGENCY:TH:DOH' if key == 'doh' else 'AGENCY:TH:DRR',
             'label': 'กรมทางหลวง' if key == 'doh' else 'กรมทางหลวงชนบท', 'labelEn': AGENCY_EN['AGENCY:TH:DOH' if key == 'doh' else 'AGENCY:TH:DRR'],
-            'year': rows[0]['year'] if rows else None, 'unit': 'คัน/วัน', 'unitEn': 'vehicles/day',
-            'metric': 'ปริมาณจราจรเฉลี่ยต่อวันตามรายงาน', 'grain': 'ตอนควบคุม (จุดสำรวจที่ยอดสูงสุดของตอน)' if key == 'doh' else 'สายทาง (ยอดรายสาย)',
+            'year': years[key], 'unit': 'คัน/วัน', 'unitEn': 'vehicles/day',
+            'metric': 'ปริมาณจราจรเฉลี่ยต่อวันตามรายงาน', 'grain': grains[key],
             'basis': notes.get('เกณฑ์กรมทางหลวง' if key == 'doh' else 'เกณฑ์ทางหลวงชนบท', ''),
-            'scope': rows[0]['_scope'] if rows else '', 'rowNote': rows[0]['_note'] if rows else '', 'sourceId': src_id,
+            'scope': first_pick.get('_scope', ''), 'rowNote': first_pick.get('_note', ''), 'sourceId': src_id,
             'title': clean(src.get('title')) or '', 'provider': clean(src.get('provider')) or '', 'url': public_url(src.get('source_url')) or public_url(src.get('resource_url')),
             'period': clean(src.get('source_period')) or '', 'license': clean(src.get('license')) or '',
-            'rows': len(rows), 'drawn': sum(1 for x in rows if x['id']), 'max': max((x['v'] for x in rows), default=None), 'min': min((x['v'] for x in rows), default=None),
+            'sourceRows': int(num(src.get('source_record_count')) or 0),
+            'rows': len(rows), 'drawn': len(drawn_rows), 'unmapped': len(rows) - len(drawn_rows),
+            'drawnRecords': sum(len(x.get('ids') or [x['id']]) for x in drawn_rows),
+            'excluded': dict(excluded[key]), 'stations': stations_used if key == 'doh' else None,
+            'max': max((x['v'] for x in rows), default=None), 'min': min((x['v'] for x in rows), default=None),
+            'scale': 'log',
+            'match': {'k': 'ตรงรหัสสาย ตอน และ กม. จุดสำรวจอยู่ในช่วงแนวเส้น', 'c': 'ตรงรหัสสาย', 'n': 'ไม่พบแนวของรหัสนี้', 'o': 'กม. จุดสำรวจอยู่นอกช่วงแนวของตอนนี้'},
         }
-    for key in series:
-        for x in series[key]:
-            x.pop('_scope', None); x.pop('_note', None); x.pop('src', None)
+    check(series_meta['drr']['rows'] + sum(excluded['drr'].values()) == series_meta['drr']['sourceRows'],
+          f'DRR: {series_meta["drr"]["rows"]} rows kept + {sum(excluded["drr"].values())} held = 07_SOURCES source_record_count ({series_meta["drr"]["sourceRows"]})')
+    rows = series['exat']
+    drawn_rows = [x for x in rows if x['id']]
+    exat_ids = {x['id'] for x in drawn_rows}
+    series_meta['exat'] = {
+        'id': 'exat', 'agency': 'AGENCY:TH:EXAT', 'label': 'การทางพิเศษแห่งประเทศไทย', 'labelEn': AGENCY_EN['AGENCY:TH:EXAT'],
+        'year': 2568, 'fiscal': True, 'unit': 'คัน/ปี', 'unitEn': 'vehicles/year',
+        'metric': 'ปริมาณจราจรผ่านด่านทั้งปีงบประมาณตามรายงาน', 'grain': 'ระบบทางพิเศษ (ยอดทั้งสาย รวม 3 ประเภทรถ)',
+        'basis': 'ยอดรายสายจากตารางจำแนกตามประเภทรถ รวม 4 ล้อ 6-10 ล้อ และเกิน 10 ล้อ · ตารางรายด่านใช้ตรวจทาน',
+        'scope': 'นับการผ่านด่านเก็บค่าผ่านทางตลอดปีงบประมาณ ไม่ใช่จำนวนรถไม่ซ้ำ และไม่ใช่ค่าเฉลี่ยต่อวัน',
+        'rowNote': clean(exat_src.get('notes')) or '', 'sourceId': 'SRC-ROAD-EXAT-TRAFFIC-BYCAR-FY2568',
+        'title': clean(exat_src.get('title')) or '', 'provider': clean(exat_src.get('provider')) or '',
+        'url': public_url(exat_src.get('source_url')) or '', 'download': public_url(exat_src.get('download_url')) or '',
+        'period': clean(exat_src.get('source_period')) or '', 'license': clean(exat_src.get('license')) or '',
+        'checked': iso(exat_src.get('checked_on')) or '',
+        'sourceRows': int(num(exat_src.get('record_count')) or 0), 'rows': len(rows), 'drawn': len(drawn_rows),
+        'unmapped': len(rows) - len(drawn_rows), 'drawnRecords': len(drawn_rows), 'excluded': {}, 'stations': None,
+        'max': max((x['v'] for x in rows), default=None), 'min': min((x['v'] for x in rows), default=None), 'scale': 'log',
+        'plaza': {'title': clean(plaza_src.get('title')) or '', 'url': public_url(plaza_src.get('source_url')) or '', 'rows': len(plaza_raw['result']),
+                  'differ': [{'n': x['n'], 'byClass': x['v'], 'byPlaza': x['plaza']} for x in rows if x['plaza'] != x['v']]},
+        'noValue': [s['n'] for s in sections if s['k'] == 'exat' and s['id'] not in exat_ids],
+        'match': {'c': 'ตรงชื่อระบบทางพิเศษ', 'n': 'ไม่พบแนวของระบบนี้'},
+    }
+    report['exat'] = {'rows': len(rows), 'plazaDiffer': series_meta['exat']['plaza']['differ'], 'noValue': series_meta['exat']['noValue']}
     traffic_note = notes.get('ตีความยอดรถ', '')
     pending_note = notes.get('รายการรอตรวจ', '')
 
     # ---------- types ----------
     types = []
+    type_geo = Counter(s['t'] for s in sections)  # drawn lines of every source (0.3.0: the BMA map's lines too)
     by_type_tab = {clean(t.get('road_type_id')): t for t in types_tab}
     for tid in TYPE_ORDER:
         t = by_type_tab.get(tid, {})
@@ -585,6 +1040,11 @@ def main():
             'logo': aid if aid in logos else ('AGENCY:TH:DLA' if logo_role == fallback_role and 'AGENCY:TH:DLA' in logos else ''),
             'logoFallback': logo_role == fallback_role,
         })
+    # Pattaya City (0.3.0): no register rows (records 0); `evidence` = roads the city's own documents show it working on.
+    pty_maintained = [x for x in pty_roads if x['maintainer']]
+    agencies.append({'id': 'AGENCY:TH:PATTAYA', 'th': 'เมืองพัทยา', 'en': AGENCY_EN['AGENCY:TH:PATTAYA'], 'short': AGENCY_SHORT['AGENCY:TH:PATTAYA'],
+                     'kind': 'special_local_authority', 'records': 0, 'evidence': len(pty_maintained),
+                     'drawn': sum(1 for s in sections if s['a'] == 'AGENCY:TH:PATTAYA'), 'logo': '', 'logoFallback': False})
     agencies.sort(key=lambda a: -a['records'])
     unassigned = agency_counts.get('', 0)
 
@@ -597,6 +1057,8 @@ def main():
         a = next((x for x in agencies if x['id'] == aid), None)
         if a:
             agency_groups.append({'id': aid, 'th': a['th'], 'short': a['short'], 'records': a['records'], 'drawn': a['drawn'], 'logo': a['logo'], 'kind': 'agency'})
+    agency_groups.append({'id': 'AGENCY:TH:PATTAYA', 'th': 'เมืองพัทยา', 'short': 'พัทยา', 'records': 0, 'evidence': len(pty_maintained),
+                          'drawn': sum(1 for s in sections if s['a'] == 'AGENCY:TH:PATTAYA'), 'logo': '', 'kind': 'evidence'})
     agency_groups.append({'id': 'LOCAL', 'th': 'องค์กรปกครองส่วนท้องถิ่นอื่น', 'short': 'อปท.', 'records': sum(a['records'] for a in local),
                           'authorities': len([a for a in local if a['records']]), 'drawn': 0, 'logo': 'AGENCY:TH:DLA', 'logoFallback': True, 'kind': 'group'})
     other = [a for a in agencies if a not in local and a['id'] not in ('AGENCY:TH:DRR', 'AGENCY:TH:BMA', 'AGENCY:TH:DOH', 'AGENCY:TH:EXAT') and a['records']]
@@ -665,6 +1127,19 @@ def main():
                             'period': clean(s.get('source_period')) or '', 'license': clean(s.get('license')) or '',
                             'url': public_url(s.get('source_url')) or public_url(s.get('resource_url')), 'checked': iso(s.get('checked_on')),
                             'records': source_counts.get(sid, 0)})
+    # 0.3.0 sources that are tabs of the master (28, 29), not 07_SOURCES rows: described from those tabs.
+    extra_sources = {
+        PATTAYA_SOURCE_ID: {'title': 'หลักฐานถนนของเมืองพัทยา — เอกสารจัดจ้าง งบประมาณ และรายงาน GIS ของเมืองพัทยา', 'provider': 'เมืองพัทยา (รวบรวมใน 28_PATTAYA_ROADS)',
+                            'period': '2557–2569 ตามเอกสาร', 'license': 'เอกสารเผยแพร่ของหน่วยงาน', 'url': '', 'checked': '2026-12-04',
+                            'records': sum(1 for s in sections if s['src'] == PATTAYA_SOURCE_ID)},
+        'SRC-ROAD-EXAT-TRAFFIC-BYCAR-FY2568': {'title': series_meta['exat']['title'], 'provider': series_meta['exat']['provider'], 'period': series_meta['exat']['period'],
+                                               'license': series_meta['exat']['license'], 'url': series_meta['exat']['url'], 'checked': series_meta['exat']['checked'],
+                                               'records': series_meta['exat']['rows']},
+    }
+    for sid in used_src:
+        if sid in extra_sources and not any(x['id'] == sid for x in sources_out):
+            sources_out.append({'id': sid, **extra_sources[sid]})
+            report['warnings'] = [w for w in report['warnings'] if w != f'source {sid} not in 07_SOURCES']
 
     # ---------- register summary (records without a drawn line) ----------
     undrawn = [r for r in records if clean(r.get('road_observation_id')) not in drawn_ids]
@@ -676,7 +1151,7 @@ def main():
     # Sections are columnar: repeated words (type, agency, source, dates, DOH offices) are indices into `dict`, and the
     # line files list their parts in the same order as the rows (index = row). Routes are grouped on the page from
     # the rows (`r` within one source); only the DOH highway names and the EXAT system names are listed here.
-    dict_fields = ['t', 'a', 'src', 'ck', 'op', 'reg', 'h', 'dep', 'dis', 'div', 'f', 'to']
+    dict_fields = ['t', 'a', 'src', 'ck', 'op', 'reg', 'h', 'dep', 'dis', 'div', 'f', 'to', 'u', 'bd', 'sf', 'rt']
     dicts = {k: [] for k in dict_fields}
     index_of = {k: {} for k in dict_fields}
 
@@ -689,16 +1164,19 @@ def main():
             dicts[field].append(value)
         return table[value]
 
-    section_fields = ['id', 'n', 't', 'r', 's', 'a', 'km', 'f', 'to', 'p', 'c', 'src', 'ck', 'op', 'reg', 'h', 'dep', 'dis', 'div', 'pd', 'st', 'aadt', 'ps']
+    section_fields = ['id', 'n', 't', 'r', 's', 'a', 'km', 'f', 'to', 'p', 'c', 'src', 'ck', 'op', 'reg', 'h', 'dep', 'dis', 'div', 'pd', 'st', 'aadt', 'ps',
+                      'u', 'bd', 'w', 'sw', 'ln', 'sf', 'rt', 'rn', 'ev', 'om']
     section_rows = []
     for sec in sections:
         row = []
         for k in section_fields:
             v = sec.get(k)
-            if k in ('f', 'to') and sec['k'] != 'doh':
-                v = None  # DRR gives 0 m … length m: no chainage to show
+            if k in ('f', 'to') and sec['k'] not in ('doh', 'bma', 'pty'):
+                v = None  # DRR gives 0 m … length m: no chainage to show (BMA: the map's จาก / ถึง; Pattaya: the works' จาก / ถึง)
             if k == 'c':
                 v = [round(v[0], 5), round(v[1], 5)]
+            if k == 'r' and sec['k'] == 'bma':
+                v = None  # the page derives a BMA line's group from its name (js/model.js nameKey = name_key here)
             if k == 'ps' and v == [sec['p']]:
                 v = None  # only the halfway province: the reader takes `p`
             row.append(code(k, v) if k in dict_fields else v)
@@ -711,9 +1189,11 @@ def main():
             route_names[ro['id']] = ro['full']
         elif ro['k'] == 'exat':
             route_names[ro['id']] = ro['name']
+        elif ro['k'] == 'bma' and len(bma_names.get(ro['code'], {})) > 1:
+            route_names[ro['id']] = ro['name']  # the map spells the road several ways: the most common spelling
     kinds = [sec['k'] for sec in sections]
     check(all(kinds[i] == kinds[i + 1] or (kinds[i], kinds[i + 1]) in (('doh', 'drr'), ('drr', 'exat'), ('doh', 'exat')) for i in range(len(kinds) - 1)) or True, 'section order recorded')
-    order = {'doh': [], 'drr': [], 'exat': []}
+    order = {'doh': [], 'drr': [], 'exat': [], 'bma': [], 'pty': []}
     for i, sec in enumerate(sections):
         order[sec['k']].append(i)
     meta = {
@@ -723,7 +1203,26 @@ def main():
         'unit': readme.get('หน่วยนับ') or '', 'lengthRule': readme.get('ความยาว') or '', 'registerRule': readme.get('ทะเบียนกับสิทธิทาง') or '',
         'statusRule': readme.get('การเปิดใช้งาน') or '', 'completeness': readme.get('เงื่อนไขความครบถ้วน') or '',
         'counts': register, 'series': series_meta, 'trafficNote': traffic_note, 'pendingNote': pending_note,
-        'geometry': {k: {**v, 'simplifyM': SIMPLIFY_M, 'precision': 5} for k, v in line_meta.items()},
+        'geometry': {**{k: {**v, 'simplifyM': SIMPLIFY_M, 'precision': 5} for k, v in line_meta.items()},
+                     'bma': {'file': raw_meta['bma']['file'], 'sha256': raw_meta['bma']['sha256'], 'features': raw_meta['bma']['features'],
+                             'sourceId': raw_meta['bma']['sourceId'], 'retrievedAt': raw_meta['bma']['retrievedAt'], 'checkedAgainstSheet': False,
+                             'simplifyM': SIMPLIFY_M, 'precision': 5},
+                     'pty': {'file': raw_meta['pty']['file'], 'sha256': raw_meta['pty']['sha256'], 'features': pty_counts['drawn'],
+                             'sourceId': PATTAYA_OSM_SOURCE_ID, 'osmExtract': raw_meta['pty']['osm']['file'], 'osmTimestamp': raw_meta['pty']['osm']['timestamp'],
+                             'checkedAgainstSheet': False, 'simplifyM': SIMPLIFY_M, 'precision': 5}},
+        'bma': {'drawn': bma_counts['drawn'], 'layers': {'สำนักการโยธา': bma_counts['layer0'], 'สำนักงานเขต': bma_counts['layer1']},
+                'held': {'otherAgencyLayer': bma_counts['otherAgencyLayer'], 'private': bma_counts['private'], 'noGeometry': bma_counts['noGeometry']},
+                'registryName': bma_counts['registryName'], 'registryRecords': agency_counts.get('AGENCY:TH:BMA', 0)},
+        'pattaya': {
+            'evidence': [{k: v for k, v in e.items() if v not in ('', None)} for e in pty_evidence],
+            'summary': [{k: v for k, v in e.items() if v not in ('', None) and k in ('name', 'type', 'title', 'url', 'at', 'period', 'checked', 'note')} for e in pty_summary],
+            'roads': [{k: v for k, v in x.items() if k in ('key', 'name', 'maintainer', 'ev', 'drawn', 'held', 'lineKm', 'osmWays', 'osmNames', 'alongAgencyShare')} for x in pty_roads],
+            'counts': dict(pty_counts),
+            'line': {'source': 'OpenStreetMap', 'license': 'ODbL 1.0', 'attribution': '© OpenStreetMap contributors', 'extract': raw_meta['pty']['osm']['file'],
+                     'timestamp': raw_meta['pty']['osm']['timestamp'], 'clip': 'เขตสำรวจของ สสช. (OBJECTID 2120 · ใช้อ้างอิงเชิงสถิติ ไม่ใช่แนวเขตตามกฎหมาย)',
+                     'rule': 'แนวจาก OpenStreetMap ที่ชื่อตรงกับถนนในหลักฐาน (ตารางเทียบตรวจด้วยคน scripts/pattaya-roads.json) ตัดตามเขตสำรวจ ผู้ดูแลมาจากเอกสารเมืองพัทยาเท่านั้น'},
+        },
+        'raw': {k: {kk: vv for kk, vv in v.items() if kk in ('file', 'sha256', 'sourceId', 'checkedAgainstSheet')} for k, v in raw_meta.items()},
         'provinceJoin': 'จังหวัดของแนวเส้น = จังหวัดที่มีจุดกึ่งกลางความยาวของแนว (คำนวณเพื่อแสดงผล ไม่ใช่ข้อมูลของหน่วยงาน)',
         'measures': measures_meta, 'sources': sources_out,
     }
@@ -742,8 +1241,10 @@ def main():
 
     sizes = {'road.json': write_json('road.json', road)}
     for key in out_lines:
-        sizes[f'lines-{key}.json'] = write_json(f'lines-{key}.json', {'meta': {'source': key, 'sourceId': LINE_FILES[key][1], 'file': line_meta[key]['file'],
-                                                                                  'sha256': line_meta[key]['sha256'], 'simplifyM': SIMPLIFY_M, 'precision': 5,
+        lm = line_meta.get(key) or {'file': raw_meta[key]['file'], 'sha256': raw_meta[key]['sha256']}
+        source_id = (LINE_FILES.get(key) or RAW_FILES.get(key) or (None, raw_meta[key]['sourceId']))[1]
+        sizes[f'lines-{key}.json'] = write_json(f'lines-{key}.json', {'meta': {'source': key, 'sourceId': source_id, 'file': lm['file'],
+                                                                                  'sha256': lm['sha256'], 'simplifyM': SIMPLIFY_M, 'precision': 5,
                                                                                   'encoding': 'Google encoded polyline, lat/lng order, one string per part',
                                                                                   'row': 'the first value of a row is the index of its record in road.json sections.rows',
                                                                                   'sections': len(sections)},
@@ -755,8 +1256,10 @@ def main():
     report['simplifiedKm'] = {k: round(v, 1) for k, v in report.get('simplifiedKm', {}).items()}
     report['counts'] = {'sections': len(sections), 'routes': len(route_rows), 'types': {t['id']: [t['records'], t['drawn']] for t in types},
                         'traffic': {k: len(v) for k, v in series.items()}, 'trafficDrawn': {k: series_meta[k]['drawn'] for k in series_meta},
+                        'trafficExcluded': {k: series_meta[k]['excluded'] for k in series_meta}, 'bma': dict(bma_counts), 'pattaya': dict(pty_counts),
                         'status': len(status), 'measures': len(measures), 'agencies': len(agencies)}
     report['geometry'] = line_meta
+    report['raw'] = raw_meta
     (data_dir / 'build-report.json').write_text(json.dumps(report, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     failed = [c for c in report['checks'] if not c['ok']]
     print(json.dumps({'sizes': sizes, 'counts': report['counts'], 'failed': failed, 'warnings': report['warnings'][:10]}, ensure_ascii=False, indent=1))

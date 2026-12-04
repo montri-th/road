@@ -1,9 +1,9 @@
 {
   "name": "citymeter-road",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "CityMETER · Road — 3D map of Thailand's public roads: national highways, rural highways and expressways by type, reported traffic volumes per agency series, who maintains them and the announced changes, with evidence per record",
+  "description": "CityMETER · Road — 3D map of Thailand's public roads: national highways, rural highways, expressways, the BMA's official road map and Pattaya City roads by type, reported traffic volumes from the agencies' full tables (one series at a time), who maintains them and the announced changes, with evidence per record",
   "engines": {
     "node": ">=20.0.0"
   },

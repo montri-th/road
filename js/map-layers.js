@@ -1,9 +1,9 @@
 /**
  * 2D MapLibre layers of the road map.
  *
- *  - Road lines: every drawn record (DOH FY2568 control sections, DRR FY2569 lines, the 8 EXAT systems) in ONE
- *    GeoJSON source set once; filters and focus change layer filters and paint, never the data, so a filter change
- *    does not re-tile 6,781 lines. Colour = the road type's LDS categorical series (identity, not a scale); width =
+ *  - Road lines: every drawn record (DOH FY2568 control sections, DRR FY2569 lines, the 8 EXAT systems and, from 0.3.0,
+ *    the lines of the BMA official road map) in ONE GeoJSON source set once; filters and focus change layer filters and
+ *    paint, never the data, so a filter change does not re-tile the lines. Colour = the road type's LDS categorical series (identity, not a scale); width =
  *    the type's rank on the network (motorway > national > expressway > rural), never a metric. Records outside the
  *    focus go quiet grey.
  *  - Traffic: the records of the current traffic series drawn over their line, thicker, in the value's sample of the
@@ -44,7 +44,7 @@ export function featureBounds(feature, LngLatBounds) {
  */
 export function installRoadLines(map, features, {beforeId, onSelect, onHover} = {}) {
   map.addSource(ROAD_SOURCE, {type: 'geojson', data: {type: 'FeatureCollection', features}, promoteId: 'sid', tolerance: 0.45,
-    attribution: 'แนวถนน: กรมทางหลวง · กรมทางหลวงชนบท · กทพ./กระทรวงคมนาคม'});
+    attribution: 'แนวถนน: กรมทางหลวง · กรมทางหลวงชนบท · กทพ./กระทรวงคมนาคม · แผนที่ถนน กทม. (สำนักการวางผังและพัฒนาเมือง) · ถนนพัทยา © OpenStreetMap contributors'});
   const quiet = () => cssVar('--scene-line-quiet', '#B4BDB7');
   const halo = () => cssVar('--map-marker-halo', '#FFFFFF');
   const ink = () => cssVar('--map-marker-stroke', '#182327');
@@ -61,7 +61,10 @@ export function installRoadLines(map, features, {beforeId, onSelect, onHover} = 
     layout: {'line-cap': 'round', 'line-join': 'round'},
     paint: {'line-color': colour(), 'line-width': widthAt(), 'line-opacity': 0.95}}, beforeId);
   // Outside the focused route the traffic line goes quiet with its road (the comparison stays inside the focus).
-  const trafficFill = series => ['case', ['boolean', ['feature-state', 'quiet'], false], quiet(), ['get', series === 'drr' ? 'fr' : 'fd']];
+  // Feature keys of the series: DOH vd/fd, DRR vr/fr, EXAT ve/fe (value / LUT fill).
+  const KEYS = {doh: ['vd', 'fd'], drr: ['vr', 'fr'], exat: ['ve', 'fe']};
+  const keysOf = series => KEYS[series] || KEYS.doh;
+  const trafficFill = series => ['case', ['boolean', ['feature-state', 'quiet'], false], quiet(), ['get', keysOf(series)[1]]];
   // The traffic line keeps its LUT HEX; a casing in the marker ink keeps its pale end readable on both themes (LDS:
   // outline, never a changed data colour).
   const trafficWidth = (add = 0) => ['interpolate', ['linear'], ['zoom'], 5, 2.6 + add, 9, 5 + add, 13, 9 + add, 16, 14 + add];
@@ -107,7 +110,7 @@ export function installRoadLines(map, features, {beforeId, onSelect, onHover} = 
   function update({scope = null, focusRoute = '', selectedRoute = '', selectedSid = -1, series = 'doh', showTraffic = true} = {}) {
     const filter = scope ? ['in', ['get', 'sid'], ['literal', [...scope]]] : null;
     for (const id of [ROAD_LAYERS.casing, ROAD_LAYERS.line, ROAD_LAYERS.hit]) if (map.getLayer(id)) map.setFilter(id, filter);
-    const key = series === 'drr' ? 'vr' : 'vd';
+    const key = keysOf(series)[0];
     const trafficFilter = filter ? ['all', ['has', key], filter] : ['has', key];
     for (const id of [ROAD_LAYERS.trafficCasing, ROAD_LAYERS.traffic]) {
       if (!map.getLayer(id)) continue;

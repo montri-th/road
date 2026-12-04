@@ -1,15 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lutIndex, countNearLine, highwayNumber, routeKeyOf, kindOf, thaiDate } from '../js/model.js';
+import { lutIndex, lutValue, countNearLine, highwayNumber, routeKeyOf, kindOf, nameKey, thaiDate, SERIES } from '../js/model.js';
 import { computeInsight, provinceOfRow } from '../js/profile-model.js';
 import { barScale, barHeight, barRing, cycleHits, metresPerPixel } from '../js/scene.js';
 import { FAMILIES } from '../js/scales.js';
 
-test('a value maps to its sample of the 41-value LUT inside its own series', () => {
-  assert.equal(lutIndex(10, 10, 110), 0);
-  assert.equal(lutIndex(110, 10, 110), 40);
-  assert.equal(lutIndex(60, 10, 110), 20);
+test('a value maps to its sample of the 41-value LUT inside its own series, on a log scale (0.3.0)', () => {
+  assert.equal(lutIndex(10, 10, 1000), 0);
+  assert.equal(lutIndex(1000, 10, 1000), 40);
+  assert.equal(lutIndex(100, 10, 1000), 20, 'the geometric middle takes the middle sample');
+  assert.equal(lutIndex(60, 10, 110), 30, 'a linear middle sits above the middle on a log scale');
   assert.equal(lutIndex(null, 0, 1), null);
+  assert.equal(lutIndex(0, 10, 110), null, 'zero or less has no sample: missing is never a colour');
+  assert.equal(Math.round(lutValue(0.5, 10, 1000)), 100, 'the legend middle tick reads the same scale');
   assert.equal(FAMILIES.activity.lut.length, 41);
 });
 
@@ -25,6 +28,10 @@ test('codes and dates read the way the panels write them', () => {
   assert.equal(highwayNumber('0007'), '7');
   assert.equal(highwayNumber('นบ.3021'), 'นบ.3021');
   assert.equal(kindOf('ROADOBS:DRR:GIS2569:1'), 'drr');
+  assert.equal(kindOf('BMAMAP:1:42'), 'bma');
+  assert.equal(kindOf('PTYOSM:pattaya-tai'), 'pty');
+  assert.equal(nameKey('ถ. พหลโยธิน (ช่วง 1)'), 'พหลโยธินช่วง1', 'the page groups BMA lines by the build\'s name key');
+  assert.deepEqual([...SERIES], ['doh', 'drr', 'exat']);
   assert.equal(routeKeyOf({kind: 'doh', routeCode: '0007', id: 'x'}), 'DOH:0007');
   assert.equal(routeKeyOf({kind: 'exat', routeCode: '1', id: 'ROADOBS:EXAT:TFC:1'}), 'EXAT:1');
   assert.equal(thaiDate('2026-12-04'), '4 ธ.ค. 2569');

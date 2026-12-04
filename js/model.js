@@ -16,8 +16,13 @@
  * A province view shows every record that belongs to it, so a record can be in several provinces: never add province
  * counts into a country total.
  *
- * Traffic (26_TRAFFIC_PRIORITY): two series that are never compared or added — DOH FY2568 (per control section, the
- * survey point with the highest count) and DRR FY2569 (per route). One series is read at a time.
+ * Traffic (0.3.0: the agencies' full tables, owner 2026-12-04): two series that are never compared or added — DOH 2568
+ * (per drawn control-section line, the survey station with the highest count inside its chainage) and DRR FY2569 (per
+ * route; every drawn line of the route reads the route's value). One series is read at a time.
+ *
+ * BMA (0.3.0, owner 2026-12-04 “ทำไม ไม่มีถนนในความดูแลของกทมเลย”): one record = one line of the BMA official road map
+ * (สำนักการโยธา and สำนักงานเขต layers), a source observation of the map — never merged with the registry rows of
+ * 02_ROAD_RECORDS. A BMA “route” is the lines of one road name (`nameKey`), a presentation group.
  */
 import {resolveProvince, provinceByCode, PROVINCE_LIST} from './provinces-list.js';
 
@@ -27,12 +32,18 @@ export const KIND = Object.freeze({
   doh: {th: 'กรมทางหลวง', short: 'ทล.', en: 'Department of Highways', period: 'ปีงบ 2568', unitTh: 'ตอนควบคุม', unitEn: 'control sections'},
   drr: {th: 'กรมทางหลวงชนบท', short: 'ทช.', en: 'Department of Rural Roads', period: 'ปีงบ 2569', unitTh: 'สาย', unitEn: 'lines'},
   exat: {th: 'การทางพิเศษแห่งประเทศไทย', short: 'กทพ.', en: 'Expressway Authority of Thailand', period: 'บัญชีระบบทางพิเศษ', unitTh: 'ระบบ', unitEn: 'systems'},
+  bma: {th: 'กรุงเทพมหานคร', short: 'กทม.', en: 'Bangkok Metropolitan Administration', period: 'แผนที่ถนน กทม. ตรวจ 4 ธ.ค. 2569', unitTh: 'แนว', unitEn: 'lines'},
+  pty: {th: 'ถนนในหลักฐานเมืองพัทยา', short: 'พัทยา', en: 'Pattaya City evidence', period: 'เอกสารเมืองพัทยา ตรวจ 4 ธ.ค. 2569 · แนวจาก OpenStreetMap', unitTh: 'สาย', unitEn: 'roads'},
 });
 
-export const SERIES = Object.freeze(['doh', 'drr']);
+/** Traffic series, never mixed: DOH 2568 and DRR FY2569 (vehicles/day), EXAT FY2568 (vehicles/year at toll plazas, 0.3.0). */
+export const SERIES = Object.freeze(['doh', 'drr', 'exat']);
 
 /** Kind of a record from its observation id. */
-export const kindOf = id => (/^ROADOBS:DOH:/.test(id) ? 'doh' : /^ROADOBS:DRR:/.test(id) ? 'drr' : /^ROADOBS:EXAT:/.test(id) ? 'exat' : '');
+export const kindOf = id => (/^ROADOBS:DOH:/.test(id) ? 'doh' : /^ROADOBS:DRR:/.test(id) ? 'drr' : /^ROADOBS:EXAT:/.test(id) ? 'exat' : /^BMAMAP:/.test(id) ? 'bma' : /^PTYOSM:/.test(id) ? 'pty' : '');
+
+/** A road name for grouping (scripts/build-data.py name_key, the same steps): no spaces, ถ./ซ. spelled out, no leading ถนน. */
+export const nameKey = name => String(name || '').replace(/\s+/g, '').replace(/ถ\./g, 'ถนน').replace(/ซ\./g, 'ซอย').replace(/[()]/g, '').replace(/^ถนน/, '');
 
 /** Route key of a section: one source, one code. */
 export function routeKeyOf(s) {
@@ -65,7 +76,14 @@ export function decodeSections(raw) {
       hierarchy: look('h', row), depot: look('dep', row), district: look('dis', row), division: look('div', row),
       proclaimed: row[idx.pd] || '', drrStatus: row[idx.st] || '',
       aadt: Array.isArray(row[idx.aadt]) ? row[idx.aadt] : [],
+      // BMA official road map (0.3.0): the unit the map gives the road to, its district, widths, lanes and surface.
+      unit: look('u', row), bmaDistrict: look('bd', row), widthM: Number.isFinite(row[idx.w]) ? row[idx.w] : null,
+      surfaceWidthM: Number.isFinite(row[idx.sw]) ? row[idx.sw] : null, lanes: Number.isFinite(row[idx.ln]) ? row[idx.ln] : null,
+      surface: look('sf', row), mapType: look('rt', row), registryNames: Number.isFinite(row[idx.rn]) ? row[idx.rn] : 0,
+      // Pattaya City (0.3.0): the evidence rows of the road (indices into meta.pattaya.evidence) and its OSM ways.
+      evidence: Array.isArray(row[idx.ev]) ? row[idx.ev] : [], osmWays: Number.isFinite(row[idx.om]) ? row[idx.om] : 0,
     };
+    if (kind === 'bma' && !s.routeCode) s.routeCode = nameKey(s.name);
     s.routeId = routeKeyOf(s);
     return s;
   });
@@ -80,7 +98,9 @@ export function buildRoutes(sections, names = {}) {
       const n = highwayNumber(s.routeCode);
       const name = s.kind === 'doh' ? (s.routeCode ? `ทางหลวงหมายเลข ${n}` : s.name)
         : s.kind === 'drr' ? (s.routeCode ? `ทางหลวงชนบท ${s.routeCode}` : s.name)
-          : (names[s.routeId] || s.name);
+          : s.kind === 'bma' ? (names[s.routeId] || s.name || 'ถนนไม่ระบุชื่อในแผนที่')
+            : s.kind === 'pty' ? s.name
+            : (names[s.routeId] || s.name);
       const short = s.kind === 'doh' ? (s.routeCode ? `ทล.${n}` : s.name) : s.kind === 'drr' ? (s.routeCode || s.name) : name.replace(/^ทางพิเศษ/, 'ทางพิเศษ');
       r = {id: s.routeId, kind: s.kind, code: s.routeCode, number: n, name, short, full: s.kind === 'doh' ? (names[s.routeId] || '') : s.kind === 'drr' ? s.name : '',
         agencyId: s.agencyId, sections: [], types: new Map(), provinces: new Map(), lengthKm: 0, lengthComplete: true, aadt: []};
@@ -124,7 +144,7 @@ export function filterSections(sections, f = {}, {routeById = new Map()} = {}) {
     if (f.route && s.routeId !== f.route) return false;
     if (!q) return true;
     const route = routeById.get(s.routeId);
-    const hay = [s.name, s.routeCode, highwayNumber(s.routeCode), route?.short, route?.full, s.sectionCode, ...s.provinceCodes.map(code => provinceByCode(code)?.th), s.district, s.depot].map(norm);
+    const hay = [s.name, s.routeCode, highwayNumber(s.routeCode), route?.short, route?.full, s.sectionCode, ...s.provinceCodes.map(code => provinceByCode(code)?.th), s.district, s.depot, s.bmaDistrict, s.unit].map(norm);
     if (s.kind === 'doh' && /^(ทล|ทางหลวง|hwy|highway)?\d+$/.test(q)) return norm(highwayNumber(s.routeCode)) === q.replace(/^(ทล|ทางหลวง|hwy|highway)/, '');
     return hay.some(h => h && h.includes(q));
   });
@@ -132,7 +152,7 @@ export function filterSections(sections, f = {}, {routeById = new Map()} = {}) {
 
 /** Counts for the tiles and the legend. */
 export function summarize(sections) {
-  const routes = new Set(), provinces = new Set(), byKind = {doh: 0, drr: 0, exat: 0}, byType = new Map();
+  const routes = new Set(), provinces = new Set(), byKind = {doh: 0, drr: 0, exat: 0, bma: 0, pty: 0}, byType = new Map();
   for (const s of sections) {
     routes.add(s.routeId);
     if (s.provinceCode) provinces.add(s.provinceCode);
@@ -147,12 +167,19 @@ export function seriesRows(series, scopeIds = null) {
   return (series || []).map(r => ({...r, inScope: !scopeIds || !r.id || scopeIds.has(r.id)}));
 }
 
-/** Map an AADT value to the index of the LDS 41-sample LUT within [min, max] of its own series. */
+/**
+ * Map an AADT value to the index of the LDS 41-sample LUT within [min, max] of its own series, on a logarithmic scale
+ * (0.3.0): the full tables run from tens to a quarter of a million vehicles per day, so equal steps of the ramp are equal
+ * ratios (×2 reads the same anywhere). Values ≤ 0 have no sample (missing is never zero).
+ */
 export function lutIndex(value, min, max) {
-  if (!Number.isFinite(value) || !Number.isFinite(min) || !Number.isFinite(max)) return null;
+  if (!Number.isFinite(value) || !Number.isFinite(min) || !Number.isFinite(max) || value <= 0 || min <= 0) return null;
   if (max <= min) return 40;
-  return Math.max(0, Math.min(40, Math.round(((value - min) / (max - min)) * 40)));
+  return Math.max(0, Math.min(40, Math.round(((Math.log(value) - Math.log(min)) / (Math.log(max) - Math.log(min))) * 40)));
 }
+
+/** The value at a LUT position of a series' log scale (legend ticks): t in [0, 1]. */
+export const lutValue = (t, min, max) => (min > 0 && max > 0 ? Math.exp(Math.log(min) + t * (Math.log(max) - Math.log(min))) : null);
 
 /**
  * How many points lie within `radiusM` metres (straight line) of a drawn line. parts: [[[lng, lat], …], …]; points:

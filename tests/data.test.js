@@ -15,19 +15,23 @@ const sections = decodeSections(data.sections);
 const FORBIDDEN = /docs\.google\.com|drive\.google\.com|googleusercontent|script\.google\.com|\/home\/|\/Users\/|\/mnt\/|chatgpt-projects|file:\/\//i;
 
 test('published files carry no private links or local paths', () => {
-  for (const name of ['road.json', 'lines-doh.json', 'lines-drr.json', 'lines-exat.json', 'agency-logos.json', 'build-report.json', 'provinces.geojson']) {
+  for (const name of ['road.json', 'lines-doh.json', 'lines-drr.json', 'lines-exat.json', 'lines-bma.json', 'lines-pty.json', 'agency-logos.json', 'build-report.json', 'provinces.geojson']) {
     assert.ok(!FORBIDDEN.test(readFileSync(new URL(`../data/${name}`, import.meta.url), 'utf8')), name);
   }
   for (const file of ['../index.html', '../js/app.js', '../js/panel.js']) assert.ok(!FORBIDDEN.test(readFileSync(new URL(file, import.meta.url), 'utf8')), file);
 });
 
-test('grain: one drawn record per source observation, unique ids, three sources', () => {
+test('grain: one drawn record per source observation, unique ids, five sources never merged (0.3.0)', () => {
   assert.equal(new Set(sections.map(s => s.id)).size, sections.length);
   const by = k => sections.filter(s => s.kind === k).length;
   assert.equal(by('doh'), data.meta.geometry.doh.features, 'DOH FY2568 control sections drawn');
   assert.equal(by('drr'), data.meta.geometry.drr.features, 'DRR FY2569 lines drawn');
   assert.equal(by('exat'), 8, 'eight EXAT systems');
-  assert.equal(sections.length, data.meta.counts.drawn);
+  assert.equal(by('bma'), data.meta.bma.drawn, 'one record per line of the BMA map layers สำนักการโยธา and สำนักงานเขต');
+  assert.equal(data.meta.bma.drawn + Object.values(data.meta.bma.held).reduce((a, b) => a + b, 0), data.meta.geometry.bma.features, 'every BMA map feature drawn or held for a stated reason');
+  assert.equal(by('pty'), data.meta.pattaya.counts.drawn, 'one record per Pattaya road with a line');
+  assert.equal(by('doh') + by('drr') + by('exat'), data.meta.counts.drawn, 'register records with a line: the BMA map and the Pattaya lines are not register records');
+  assert.equal(by('doh') + by('drr') + by('exat') + by('bma') + by('pty'), sections.length);
   assert.equal(data.meta.counts.records, data.meta.counts.drawn + data.meta.counts.undrawn);
   assert.equal(data.agencyGroups.reduce((n, g) => n + g.records, 0), data.meta.counts.records, 'agency groups add up to every record once');
 });
@@ -36,14 +40,15 @@ test('every drawn record has a type, an agency, a halfway point inside Thailand 
   const types = new Set(data.types.map(t => t.id));
   for (const s of sections) {
     assert.ok(types.has(s.typeId), s.id);
-    assert.match(s.agencyId, /^AGENCY:TH:(DOH|DRR|EXAT)$/, s.id);
+    if (s.kind === 'pty' && !s.agencyId) assert.equal(s.typeId, 'unclassified', `${s.id}: a Pattaya report road with no maintainer per road stays type not confirmed`);
+    else assert.match(s.agencyId, /^AGENCY:TH:(DOH|DRR|EXAT|BMA|PATTAYA)$/, s.id);
     assert.ok(s.lng > 97 && s.lng < 106 && s.lat > 5 && s.lat < 21, s.id);
     assert.ok(provinceByCode(s.provinceCode), `${s.id} ${s.provinceCode}`);
   }
 });
 
 test('line files: every row points at a record of its own source and decodes inside Thailand', () => {
-  const kinds = {'lines-doh.json': 'doh', 'lines-drr.json': 'drr', 'lines-exat.json': 'exat'};
+  const kinds = {'lines-doh.json': 'doh', 'lines-drr.json': 'drr', 'lines-exat.json': 'exat', 'lines-bma.json': 'bma', 'lines-pty.json': 'pty'};
   let total = 0;
   for (const [file, kind] of Object.entries(kinds)) {
     const lines = read(file);
@@ -56,20 +61,32 @@ test('line files: every row points at a record of its own source and decodes ins
   assert.equal(total, sections.length, 'one line per drawn record');
 });
 
-test('traffic: two series, never mixed; values, ranks and units as the tables give them', () => {
-  assert.deepEqual(Object.keys(data.traffic).sort(), ['doh', 'drr']);
-  for (const k of ['doh', 'drr']) {
+test('traffic: three series, never mixed; values, ranks and units as the tables give them', () => {
+  assert.deepEqual(Object.keys(data.traffic).sort(), ['doh', 'drr', 'exat']);
+  for (const k of ['doh', 'drr', 'exat']) {
     const rows = data.traffic[k], meta = data.meta.series[k];
     assert.equal(rows.length, meta.rows);
-    assert.equal(meta.unit, 'คัน/วัน');
+    assert.equal(meta.unit, k === 'exat' ? 'คัน/ปี' : 'คัน/วัน');
+    assert.equal(meta.scale, 'log');
     assert.ok(rows.every((r, i) => r.rank === i + 1 && Number.isFinite(r.v) && r.v > 0), k);
     assert.ok(rows.every((r, i) => i === 0 || rows[i - 1].v >= r.v), `${k} ranked by value`);
     assert.equal(meta.max, rows[0].v);
     assert.equal(meta.min, rows[rows.length - 1].v);
     assert.equal(rows.filter(r => r.id).length, meta.drawn);
-    for (const r of rows.filter(r => r.id)) assert.equal(sections.find(s => s.id === r.id)?.kind, k, `${k} row ${r.rank} joins a record of its own source`);
+    for (const r of rows.filter(r => r.id)) {
+      assert.equal(sections.find(s => s.id === r.id)?.kind, k, `${k} row ${r.rank} joins a record of its own source`);
+      for (const id of r.ids || []) assert.equal(sections.find(s => s.id === id)?.kind, k, `${k} row ${r.rank}: every line of its route is of its source`);
+    }
     assert.ok(meta.url.startsWith('https://'));
   }
+  // The full tables (0.3.0): every DOH station is on a line, listed unmapped or held; DRR rows held only for a stated reason.
+  assert.ok(data.meta.series.doh.rows >= 2000 && data.meta.series.drr.rows >= 3000, 'the agencies\' full tables, not a top-100');
+  const drr = data.meta.series.drr;
+  assert.equal(drr.rows + Object.values(drr.excluded).reduce((a, b) => a + b, 0), drr.sourceRows, 'DRR: every source row kept or held for a stated reason');
+  assert.deepEqual(Object.keys(drr.excluded).sort(), ['codeFormat', 'duplicateConflict', 'duplicateSame', 'totalMismatch'].filter(k => k in drr.excluded).sort());
+  // EXAT: the sum of the three vehicle classes as the table lists them, on the system of the same name.
+  for (const r of data.traffic.exat) assert.equal(r.v, Object.values(r.cls).reduce((a, b) => a + b, 0), r.n);
+  assert.ok(data.meta.series.exat.noValue.every(n => !data.traffic.exat.some(r => r.id && sections.find(s => s.id === r.id)?.name === n)), 'a system the table does not list has no value');
   // A record carries the value of its own series only.
   for (const s of sections) for (const a of s.aadt) assert.equal(a.series, s.kind, s.id);
 });
@@ -109,7 +126,7 @@ test('a province view keeps the ranked records its survey station names: the cou
   assert.ok(filterSections(sections, {province: 'BKK'}).some(x => x.id === first.id), 'Bangkok’s view has the record the country view names for Bangkok');
   assert.ok(filterSections(sections, {province: s.provinceCode}).some(x => x.id === first.id), 'and the halfway province keeps it');
   const differ = data.traffic.doh.filter(r => r.id && byId.get(r.id) && r.provinceTable !== byId.get(r.id).provinceCode);
-  assert.equal(differ.length, 5, 'ranks 1, 4, 5, 10 and 39 (snapshot 2026-12-04)');
+  assert.equal(differ.length, 40, 'full table snapshot 2026-12-04: 40 of 2,172 drawn rows name another province than their line\'s halfway point');
 });
 
 test('a record belongs to every province its drawn line passes, its halfway province first among equals (0.2.0)', () => {
@@ -118,7 +135,7 @@ test('a record belongs to every province its drawn line passes, its halfway prov
     assert.equal(new Set(x.provinceCodes).size, x.provinceCodes.length, `${x.id}: no province twice`);
   }
   const multi = sections.filter(x => x.provinceCodes.length > 1);
-  assert.equal(multi.length, 522, 'snapshot 2026-12-04: 522 of 6,781 drawn records pass more than one province');
+  assert.equal(multi.length, 533, 'snapshot 2026-12-04 (0.3.0): 533 of 17,474 drawn records pass more than one province');
   const hwy7 = sections.find(x => x.id === 'ROADOBS:DOH:CL2568:36efda8a40cc001e62ef');
   assert.deepEqual(hwy7.provinceCodes, ['SPK', 'BKK'], 'ทล.7 ตอน 0103 runs longest in Samut Prakan and passes Bangkok');
   assert.ok(filterSections(sections, {province: 'BKK'}).some(x => x.id === hwy7.id), 'Bangkok’s view has it by its line');
