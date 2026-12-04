@@ -231,7 +231,9 @@ function renderCrumbs() {
   const sec = currentSection();
   const route = state.panel.mode === 'route' ? currentRoute() : sec ? state.routeById.get(sec.routeId) : null;
   const routeCrumb = route && (state.panel.mode === 'route' || route.sections.length > 1) ? {id: route.id, name: route.short} : null;
-  const provinceCode = sec?.provinceCode || $('province').value || '';
+  // A record's crumb keeps the province in view when its line passes it, else the province of its halfway point.
+  const inView = $('province').value;
+  const provinceCode = sec ? (inView && sec.provinceCodes.includes(inView) ? inView : sec.provinceCode) : inView || '';
   const crumbs = buildBreadcrumb({provinceCode, route: routeCrumb, section: sec ? {id: sec.id, name: sec.kind === 'exat' ? route?.name || sec.name : sec.name} : null});
   $('crumbs').innerHTML = renderBreadcrumb(crumbs);
   // Tab title: what the view shows, then the product, ≤ 60 characters (LDS FAVICON-01, js/shell/title.js).
@@ -263,7 +265,7 @@ function changeRows({limit = 5} = {}) {
 function provinceRows() {
   const by = new Map();
   for (const s of state.scope) {
-    for (const code of new Set([s.provinceCode, s.surveyProvince].filter(Boolean))) {
+    for (const code of new Set([...s.provinceCodes, s.surveyProvince].filter(Boolean))) {
       const e = by.get(code) || {code, name: provinceByCode(code)?.th || code, stations: 0, routes: new Set()};
       e.stations++;
       e.routes.add(s.routeId);
@@ -505,7 +507,7 @@ function renderTable() {
     return `<tr><td><button type="button" class="row-name" data-id="${esc(s.id)}">${esc(s.kind === 'exat' ? route?.name || s.name : s.name)}</button><small>${esc([routeShort(route), s.kind === 'doh' && s.sectionCode ? `ตอน ${s.sectionCode}` : ''].filter(Boolean).join(' · '))}</small></td>
       <td>${typeSwatch(type)} ${esc(type?.th || '')}</td>
       <td>${esc(agency?.short || agency?.th || '')}</td>
-      <td>${esc(provinceByCode(s.provinceCode)?.th || '—')}</td>
+      <td>${esc(s.provinceCodes.map(code => provinceByCode(code)?.th || code).join(' · ') || '—')}</td>
       <td class="data-number">${Number.isFinite(s.lengthKm) ? dec(s.lengthKm) : '—'}</td>
       <td class="data-number">${row ? num(row.v) : '—'}</td>
       <td class="links">${source?.url ? link(source.url, source.provider || 'แหล่ง') : esc(s.sourceId)}</td></tr>`;
@@ -913,7 +915,7 @@ function fillOptions() {
   const drawnTypes = new Set(state.sections.map(s => s.typeId));
   add('type', state.data.types.filter(t => drawnTypes.has(t.id)).map(t => [t.id, t.th]));
   add('agency', [['doh', 'กรมทางหลวง'], ['drr', 'กรมทางหลวงชนบท'], ['exat', 'การทางพิเศษแห่งประเทศไทย']]);
-  const codes = new Set(state.sections.flatMap(s => [s.provinceCode, s.surveyProvince]).filter(Boolean));
+  const codes = new Set(state.sections.flatMap(s => [...s.provinceCodes, s.surveyProvince]).filter(Boolean));
   add('province', PROVINCE_LIST.filter(p => codes.has(p.code)).sort((a, b) => a.th.localeCompare(b.th, 'th')).map(p => [p.code, p.th]));
 }
 

@@ -1,5 +1,5 @@
 {
- "built": "2026-12-04T12:59:38Z",
+ "built": "2026-12-04T15:01:38Z",
  "checks": [
   {
    "check": "02_ROAD_RECORDS rows (28676) equal the README count (28676)",
@@ -105,7 +105,7 @@
   "drr": 51199.4
  },
  "sizes": {
-  "road.json": 1938090,
+  "road.json": 1949397,
   "lines-doh.json": 501299,
   "lines-drr.json": 673372,
   "lines-exat.json": 27833,

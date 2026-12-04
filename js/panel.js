@@ -156,7 +156,7 @@ export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Ma
       <dl class="facts">
         ${Number.isFinite(p.lengthKm) ? `<dt>ความยาว</dt><dd><span class="data-number">${dec(p.lengthKm)}</span> กม.<br><span class="hint">ผลรวมความยาวตามแหล่งของทุกรายการในสายทางนี้ · ${esc(p.kind?.period || '')}</span></dd>` : ''}
         <dt>ผู้ดูแลตามแหล่ง</dt><dd>${esc(agency?.th || p.kind?.th || 'ไม่ระบุ')}</dd>
-        <dt>จังหวัด</dt><dd>${p.provinces.map(x => `<button type="button" class="link-button" data-action="select-province" data-id="${esc(x.code)}">${esc(x.th)}</button>`).join(' · ') || 'ไม่ระบุ'}<br><span class="hint">ตามจุดกึ่งกลางของแต่ละแนว (คำนวณเพื่อแสดงผล)</span></dd>
+        <dt>จังหวัด</dt><dd>${p.provinces.map(x => `<button type="button" class="link-button" data-action="select-province" data-id="${esc(x.code)}">${esc(x.th)}</button>`).join(' · ') || 'ไม่ระบุ'}<br><span class="hint">ทุกจังหวัดที่แนวในสายทางนี้ผ่าน (คำนวณเพื่อแสดงผล)</span></dd>
       </dl>
       <div class="detail-actions"><button type="button" class="btn" data-action="open-table">ดูรายการ</button><button type="button" class="btn quiet" data-action="open-charts">เปรียบเทียบ</button></div>
     </section>
@@ -203,7 +203,7 @@ export function renderSection(d, {types = new Map(), logos = {}, agencies = new 
         ${route && route.sections.length > 1 ? `<dt>สายทาง</dt><dd><button type="button" class="link-button" data-action="select-route" data-id="${esc(route.id)}">${esc(route.name)}</button> <span class="hint">${num(route.sections.length)} ${esc(kind.unitTh || 'ตอน')}</span></dd>` : ''}
         ${s.fromRef && s.toRef ? `<dt>ช่วง กม.</dt><dd><span class="data-number">${esc(s.fromRef)} – ${esc(s.toRef)}</span></dd>` : ''}
         ${Number.isFinite(s.lengthKm) ? `<dt>ความยาว</dt><dd><span class="data-number">${dec(s.lengthKm)}</span> กม. <span class="hint">ตามแหล่ง</span></dd>` : ''}
-        <dt>จังหวัด</dt><dd>${d.province ? `<button type="button" class="link-button" data-action="select-province" data-id="${esc(d.province.code)}">${esc(d.province.th)}</button><br><span class="hint">ตามจุดกึ่งกลางของแนว (คำนวณเพื่อแสดงผล)</span>` : 'ไม่ระบุ'}</dd>
+        <dt>จังหวัด</dt><dd>${d.provinces.length ? `${d.provinces.map(x => `<button type="button" class="link-button" data-action="select-province" data-id="${esc(x.code)}">${esc(x.th)}</button>`).join(' · ')}<br><span class="hint">${d.provinces.length > 1 ? 'ทุกจังหวัดที่แนวผ่าน ช่วงยาวสุดก่อน' : 'จังหวัดที่แนวอยู่'} (คำนวณเพื่อแสดงผล)</span>` : 'ไม่ระบุ'}</dd>
         <dt>สถานะ</dt><dd>${esc(OPERATION[s.operation] || s.operation || 'ไม่ระบุ')}</dd>
         ${s.proclaimed ? `<dt>ประกาศสายทาง</dt><dd>${esc(thaiDate(s.proclaimed))}</dd>` : ''}
         <dt>แหล่ง</dt><dd>${d.source ? `${esc(String(d.source.title || '').split(' — ')[0])}<br><span class="hint">${esc(d.source.provider || '')}</span>` : esc(s.sourceId)}</dd>

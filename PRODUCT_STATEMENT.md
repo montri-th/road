@@ -1,6 +1,6 @@
 # Product Statement — CityMETER Dataset: Road
 
-> **สถานะเอกสาร: ร่างเพื่อเจ้าของทบทวน (draft_for_owner_review)** — ทะเบียนชุดข้อมูล (`R01_DATASETS` → research.TH.road) ยังไม่มีข้อความ Statement ที่อนุมัติ และ `dataset_group` Living ยังเป็น proposed เอกสารนี้เป็นร่างจากหลักฐานของ research master และหน้าเว็บรุ่น 0.1.0 ไม่ใช่ข้อความที่อนุมัติแล้ว
+> **สถานะเอกสาร: ร่างเพื่อเจ้าของทบทวน (draft_for_owner_review)** — ทะเบียนชุดข้อมูล (`R01_DATASETS` → research.TH.road) ยังไม่มีข้อความ Statement ที่อนุมัติ เอกสารนี้เป็นร่างจากหลักฐานของ research master และหน้าเว็บ ไม่ใช่ข้อความที่อนุมัติแล้ว · เจ้าของยืนยันแล้ว 4 ธ.ค. 2569 (Owner-stated): คำถามแรก “ถนนเส้นไหนรถมากที่สุด และใครดูแล” (“ยืนยัน”) · กลุ่ม Living (“ยืนยันเลย”) · รหัส product dataset `road` (“ใช้ =road เลยครับ”) · จังหวัดแบบทุกจังหวัดที่แนวผ่าน (“ทำตามที่เสนอได้เลย”)
 
 Winning strategy ตามโครง Who → What → Which → How ของ Landometer Master Brand Brief v0.5.3 §7.2 และ Product Brief ของ CityMETER ป้ายหลักฐานตาม MBB §3.7: **Observed fact** · **Owner-stated** · **Inference** · **Hypothesis** · **Project evidence**
 
@@ -8,9 +8,9 @@ Winning strategy ตามโครง Who → What → Which → How ของ 
 
 | รายการ | รายละเอียด |
 |---|---|
-| Parent product | CityMETER (City Intelligence Base Layer ของ Landometer) · กลุ่ม Living ตามทะเบียน (proposed) |
+| Parent product | CityMETER (City Intelligence Base Layer ของ Landometer) · กลุ่ม Living (เจ้าของยืนยัน 4 ธ.ค. 2569) |
 | Feature / dataset | Road — ทางสาธารณะทุกประเภท (registry: research.TH.road · product dataset id: road) |
-| รุ่น | 0.1.3 · 4 ธันวาคม 2569 · public research demo (GitHub Pages และ citymeter.pages.dev) |
+| รุ่น | 0.2.0 · 4 ธันวาคม 2569 · public research demo (GitHub Pages และ citymeter.pages.dev) |
 | ผู้รับผิดชอบ | Landometer · CityMETER (owner: Montri) |
 | ผู้ใช้หลัก (Hypothesis) | ทีมเลือกทำเลของแบรนด์ค้าปลีกและร้านอาหาร · ทีมพัฒนาโครงการและ asset · นักวิเคราะห์และที่ปรึกษาด้านทำเล · หน่วยงานเมืองและท้องถิ่นที่วางแผนโครงข่ายถนน |
 | ขอบเขตรุ่นนี้ | แนวเส้นของกรมทางหลวง (ปีงบ 2568) กรมทางหลวงชนบท (ปีงบ 2569) และทางพิเศษ 8 ระบบ; ปริมาณจราจรสองชุด (ทล. 2568, ทช. 2569); ผู้ดูแลตามแหล่งของทั้ง 28,676 ระเบียน; หลักฐานสถานะ 44 รายการ; รายงานเหตุบนถนนจาก CityMETER production เป็นชั้นเสริม |
@@ -60,4 +60,4 @@ Winning strategy ตามโครง Who → What → Which → How ของ 
 
 - ถนนท้องถิ่นและของ กทม. ยังไม่มีแนวบนแผนที่ในรุ่นนี้ (research master มีแนวแผนที่ กทม. ในไฟล์อ้างอิงและแนวของ อบต.แม่ศึก ที่ยังไม่ได้นำเข้า) — ก้าวถัดไป: นำเข้าแนวที่ตรวจสิทธิ์เผยแพร่แล้ว
 - ทะเบียนยังไม่มีตัวหารถนนสาธารณะปัจจุบันทั่วประเทศ จึงไม่แสดงเปอร์เซ็นต์ความครบ
-- `dataset_group` ของทะเบียนเป็น proposed — รอเจ้าของยืนยันกลุ่ม Living
+- production ของ CityMETER ยังไม่มีชั้นรหัส `road` (`?d=road` เปิด Road DNA จากคำนำหน้ารหัส) เจ้าของให้คงรหัส `road` ไว้ — ก้าวถัดไป: ทีม production เพิ่มชั้นนี้ หรือกันรหัสสั้นไม่ให้เปิดชั้นอื่น

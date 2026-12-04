@@ -1,6 +1,6 @@
 {
   "artifact": "CityMETER Road — 3D map of Thailand's public roads: types, reported traffic volumes per agency series, who maintains them and what is changing",
-  "productVersion": "0.1.3",
+  "productVersion": "0.2.0",
   "updatedOn": "2026-12-04",
   "ldsVersion": "0.9.7",
   "release": "v0.9.7-owner.1",
@@ -26,7 +26,7 @@
     "lines": "js/map-layers.js — one GeoJSON source of every drawn record; colour by road type, width by type rank; filters and focus change filters and feature states only; traffic lines (LUT HEX, marker-ink casing) for the current series; selected route or record outlined; a wide invisible hit line",
     "scene": "js/scene.js — one MapLibre custom layer (three.js 0.186.1): octagonal bars at the halfway point of each record of the current series, unlit exact LUT colour with marker-ink rims (hover and selection change the rims only), quiet grey bars outside a focused route; focus massing (OpenFreeMap buildings) around the first finding or the open record; depth cleared before the scene",
     "pins": "js/pins.js — HTML buttons for keyboard and screen readers on the bar tops: the series' records in the scope (rank labels, ten below zoom 10), or a route's records with the rest as quiet context",
-    "provinces": "frames only (no count fill: the traffic scale is the map's one data scale); chips with record counts at the country scale in the overview",
+    "provinces": "frames only (no count fill: the traffic scale is the map's one data scale); chips with record counts at the country scale in the overview; a province view holds every record whose line passes the province (at least 500 m inside, 0.2.0) and the records the DOH table counts there",
     "reports": "optional production layer (CityMETER Traffic Incidents, iTIC via Longdo): accident ●, road closed ■, works ◆ in the marker ink, last 30 days, fetched when switched on",
     "camera": "plan / city (56/28) / model (60, FOV 14) with pitch ≤ 90 − fov/2 − 3; a record keeps zoom ≥ 8, the first finding ≥ 7; room above the ground box for the bars"
   },

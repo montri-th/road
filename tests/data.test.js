@@ -112,6 +112,22 @@ test('a province view keeps the ranked records its survey station names: the cou
   assert.equal(differ.length, 5, 'ranks 1, 4, 5, 10 and 39 (snapshot 2026-12-04)');
 });
 
+test('a record belongs to every province its drawn line passes, its halfway province first among equals (0.2.0)', () => {
+  for (const x of sections) {
+    if (x.provinceCode) assert.ok(x.provinceCodes.includes(x.provinceCode), `${x.id}: the halfway province is one it passes`);
+    assert.equal(new Set(x.provinceCodes).size, x.provinceCodes.length, `${x.id}: no province twice`);
+  }
+  const multi = sections.filter(x => x.provinceCodes.length > 1);
+  assert.equal(multi.length, 522, 'snapshot 2026-12-04: 522 of 6,781 drawn records pass more than one province');
+  const hwy7 = sections.find(x => x.id === 'ROADOBS:DOH:CL2568:36efda8a40cc001e62ef');
+  assert.deepEqual(hwy7.provinceCodes, ['SPK', 'BKK'], 'ทล.7 ตอน 0103 runs longest in Samut Prakan and passes Bangkok');
+  assert.ok(filterSections(sections, {province: 'BKK'}).some(x => x.id === hwy7.id), 'Bangkok’s view has it by its line');
+  const bkk = filterSections(sections, {province: 'BKK'});
+  assert.ok(bkk.length > sections.filter(x => x.provinceCode === 'BKK').length, 'a province view holds more than its halfway records');
+  const routes = buildRoutes(sections, data.routeNames);
+  assert.ok(routes.get('DOH:0007').provinceCodes.includes('BKK') && routes.get('DOH:0007').provinceCodes.includes('SPK'));
+});
+
 test('agency marks: every published file matches its recorded SHA-256 and is referenced by path only', () => {
   const logos = read('agency-logos.json').logos;
   for (const [id, logo] of Object.entries(logos)) {

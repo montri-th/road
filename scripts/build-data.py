@@ -23,7 +23,8 @@ Outputs:
 
 Display rules (never data facts): lines are simplified with Douglas–Peucker at SIMPLIFY_M metres in a local metric
 projection and rounded to 5 decimals; the province of a line is the province containing the point halfway along the
-simplified line (a presentation join, labelled as such on the page). Lengths shown are the source's own
+simplified line (a presentation join, labelled as such on the page), and the provinces it passes (`ps`, 0.2.0) are every
+province holding at least PASS_MIN_M of the simplified line, longest stretch first (a presentation join too). Lengths shown are the source's own
 length_km_source; the simplified length is kept only for the build report.
 """
 import argparse
@@ -39,11 +40,13 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 import openpyxl
-from shapely.geometry import LineString, Point, shape
+from shapely.geometry import LineString, MultiLineString, Point, shape
+from shapely import make_valid
 from shapely.strtree import STRtree
 
 ROOT = Path(__file__).resolve().parent.parent
 SIMPLIFY_M = 15
+PASS_MIN_M = 500  # metres of a drawn line inside a province outline before the province counts as one it passes (0.2.0)
 SHEET_TITLE = 'CityMETER Road Thailand — Research Master 2026-11-11'
 SHEET_URL_PUBLIC = ''  # the research master is an internal working reference: no link is published
 LINE_FILES = {
@@ -318,6 +321,36 @@ def main():
     prov_by_name = {f['properties']['name']: f['properties']['code'] for f in prov_fc['features']}
     tree = STRtree(prov_geoms)
 
+    # Every province a drawn line passes through (owner 2026-12-04, “ทำตามที่เสนอได้เลย”: a province view shows every road
+    # that passes through it, not only the roads whose halfway point lies in it). A province counts when at least
+    # PASS_MIN_M of the simplified line lies inside its outline, so a line that only touches a border of the simplified
+    # outlines is not counted there; the halfway province always counts. Longest stretch first.
+    def line_coords(geom):
+        if geom.is_empty:
+            return
+        if geom.geom_type in ('LineString', 'LinearRing'):
+            yield list(geom.coords)
+        elif hasattr(geom, 'geoms'):
+            for g in geom.geoms:
+                yield from line_coords(g)
+
+    # The simplified outlines are not all valid polygons (a few self-touch); the intersection takes repaired copies,
+    # the halfway join keeps the outlines as they are, so `p` reads as before.
+    prov_valid = [make_valid(g) for g in prov_geoms]
+
+    def provinces_passed(parts, primary):
+        line = MultiLineString(parts) if len(parts) > 1 else LineString(parts[0])
+        inside = Counter()
+        for i in tree.query(line):
+            g = prov_valid[i]
+            if not g.intersects(line):
+                continue
+            inside[prov_codes[i]] += sum(part_length_m(c) for c in line_coords(g.intersection(line)))
+        keep = [code for code, metres in inside.most_common() if metres >= PASS_MIN_M or code == primary]
+        if primary and primary not in keep:
+            keep.insert(0, primary)
+        return keep
+
     def province_of(pt):
         p = Point(pt)
         for i in tree.query(p):
@@ -358,6 +391,7 @@ def main():
         lats = [y for p in parts for _, y in p]
         bbox = [round(min(lngs), 5), round(min(lats), 5), round(max(lngs), 5), round(max(lats), 5)]
         province = province_of(anchor)
+        passed = provinces_passed(parts, province)
         p = f['properties']
         t = clean(r.get('road_type_id')) or 'unclassified'
         rec = {
@@ -365,7 +399,7 @@ def main():
             'r': clean(r.get('route_code')) or '', 's': clean(r.get('section_code')) or '',
             'a': clean(r.get('responsible_agency_id')) or '', 'km': num(r.get('length_km_source')),
             'f': clean(r.get('start_reference_source')) or '', 'to': clean(r.get('end_reference_source')) or '',
-            'p': province, 'c': [anchor[0], anchor[1]], 'b': bbox,
+            'p': province, 'ps': passed, 'c': [anchor[0], anchor[1]], 'b': bbox,
             'src': clean(r.get('source_id')) or '', 'ck': iso(r.get('checked_on')) or '',
             'op': clean(r.get('operation_status')) or '', 'reg': clean(r.get('registration_status_source')) or '',
         }
@@ -419,8 +453,8 @@ def main():
             ro['kmComplete'] = False
         else:
             ro['km'] += s['km']
-        if s['p']:
-            ro['provinces'][s['p']] += 1
+        for code in s['ps']:
+            ro['provinces'][code] += 1
         b = s['b']
         ro['b'] = b if ro['b'] is None else [min(ro['b'][0], b[0]), min(ro['b'][1], b[1]), max(ro['b'][2], b[2]), max(ro['b'][3], b[3])]
     route_rows = []
@@ -612,8 +646,8 @@ def main():
                       'coverage': clean(c.get('coverage_status')) or '', 'checked': iso(c.get('checked_on'))}
     by_prov_type = defaultdict(Counter)
     for s in sections:
-        if s['p']:
-            by_prov_type[s['p']][s['k']] += 1
+        for code in s['ps']:
+            by_prov_type[code][s['k']] += 1
     provinces = []
     for code in prov_codes:
         c = prov.get(code, {'code': code})
@@ -655,7 +689,7 @@ def main():
             dicts[field].append(value)
         return table[value]
 
-    section_fields = ['id', 'n', 't', 'r', 's', 'a', 'km', 'f', 'to', 'p', 'c', 'src', 'ck', 'op', 'reg', 'h', 'dep', 'dis', 'div', 'pd', 'st', 'aadt']
+    section_fields = ['id', 'n', 't', 'r', 's', 'a', 'km', 'f', 'to', 'p', 'c', 'src', 'ck', 'op', 'reg', 'h', 'dep', 'dis', 'div', 'pd', 'st', 'aadt', 'ps']
     section_rows = []
     for sec in sections:
         row = []
@@ -665,6 +699,8 @@ def main():
                 v = None  # DRR gives 0 m … length m: no chainage to show
             if k == 'c':
                 v = [round(v[0], 5), round(v[1], 5)]
+            if k == 'ps' and v == [sec['p']]:
+                v = None  # only the halfway province: the reader takes `p`
             row.append(code(k, v) if k in dict_fields else v)
         while row and row[-1] is None:
             row.pop()
@@ -681,7 +717,7 @@ def main():
     for i, sec in enumerate(sections):
         order[sec['k']].append(i)
     meta = {
-        'dataset': 'research.TH.road', 'productId': 'road', 'group': 'Living', 'groupReview': 'proposed',
+        'dataset': 'research.TH.road', 'productId': 'road', 'group': 'Living', 'groupReview': 'owner_confirmed_2026-12-04',
         'title': 'CityMETER · Road', 'asOf': as_of, 'built': report['built'][:10],
         'master': {'title': SHEET_TITLE, 'asOf': as_of, 'role': 'internal working reference (not linked)'},
         'unit': readme.get('หน่วยนับ') or '', 'lengthRule': readme.get('ความยาว') or '', 'registerRule': readme.get('ทะเบียนกับสิทธิทาง') or '',

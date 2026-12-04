@@ -9,9 +9,12 @@
  *
  * A route (สายทาง) is a presentation group: the DOH sections of one highway code, the DRR lines of one route code, or
  * one EXAT system. Province = the province holding the point halfway along the drawn line (a display join made at
- * build time, labelled as such), never an agency fact. A record the DOH traffic table ranks also belongs to the province
- * of its survey station (`surveyProvince`, the table's own): a province view keeps the record the country view names
- * for it (0.1.3; for 5 of the 96 matched DOH rows the two provinces differ, the busiest among them).
+ * build time, labelled as such), never an agency fact; it anchors the bar and the record's crumb. The provinces a record
+ * belongs to (`provinceCodes`, 0.2.0, owner 2026-12-04) are every province its drawn line passes — at least 500 m of the
+ * simplified line inside the outline, longest stretch first (`ps` in data/road.json, a display join too) — and, for a
+ * record the DOH traffic table ranks, the province of its survey station (`surveyProvince`, the table's own, 0.1.3).
+ * A province view shows every record that belongs to it, so a record can be in several provinces: never add province
+ * counts into a country total.
  *
  * Traffic (26_TRAFFIC_PRIORITY): two series that are never compared or added — DOH FY2568 (per control section, the
  * survey point with the highest count) and DRR FY2569 (per route). One series is read at a time.
@@ -56,6 +59,7 @@ export function decodeSections(raw) {
       routeCode: row[idx.r] || '', sectionCode: row[idx.s] || '', agencyId: look('a', row),
       lengthKm: Number.isFinite(row[idx.km]) ? row[idx.km] : null,
       fromRef: look('f', row), toRef: look('to', row), provinceCode: row[idx.p] || '',
+      provinceCodes: idx.ps >= 0 && Array.isArray(row[idx.ps]) ? row[idx.ps] : row[idx.p] ? [row[idx.p]] : [],
       lng: Array.isArray(c) ? c[0] : null, lat: Array.isArray(c) ? c[1] : null,
       sourceId: look('src', row), checkedOn: look('ck', row), operation: look('op', row), registration: look('reg', row),
       hierarchy: look('h', row), depot: look('dep', row), district: look('dis', row), division: look('div', row),
@@ -84,7 +88,7 @@ export function buildRoutes(sections, names = {}) {
     }
     r.sections.push(s);
     r.types.set(s.typeId, (r.types.get(s.typeId) || 0) + 1);
-    if (s.provinceCode) r.provinces.set(s.provinceCode, (r.provinces.get(s.provinceCode) || 0) + 1);
+    for (const code of s.provinceCodes) r.provinces.set(code, (r.provinces.get(code) || 0) + 1);
     if (s.lengthKm == null) r.lengthComplete = false; else r.lengthKm += s.lengthKm;
     for (const a of s.aadt) r.aadt.push({...a, sectionId: s.id});
   }
@@ -116,11 +120,11 @@ export function filterSections(sections, f = {}, {routeById = new Map()} = {}) {
   return sections.filter(s => {
     if (f.type && s.typeId !== f.type) return false;
     if (f.agency && s.agencyId !== f.agency) return false;
-    if (province && s.provinceCode !== province && s.surveyProvince !== province) return false;
+    if (province && !s.provinceCodes.includes(province) && s.surveyProvince !== province) return false;
     if (f.route && s.routeId !== f.route) return false;
     if (!q) return true;
     const route = routeById.get(s.routeId);
-    const hay = [s.name, s.routeCode, highwayNumber(s.routeCode), route?.short, route?.full, s.sectionCode, provinceByCode(s.provinceCode)?.th, s.district, s.depot].map(norm);
+    const hay = [s.name, s.routeCode, highwayNumber(s.routeCode), route?.short, route?.full, s.sectionCode, ...s.provinceCodes.map(code => provinceByCode(code)?.th), s.district, s.depot].map(norm);
     if (s.kind === 'doh' && /^(ทล|ทางหลวง|hwy|highway)?\d+$/.test(q)) return norm(highwayNumber(s.routeCode)) === q.replace(/^(ทล|ทางหลวง|hwy|highway)/, '');
     return hay.some(h => h && h.includes(q));
   });

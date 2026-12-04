@@ -74,5 +74,6 @@ export function buildSectionDetail(section, {routeById = new Map(), trafficById 
   const traffic = (trafficById.get(section.id) || []).map(t => ({...t, meta: series[t.series] || {}}));
   const source = sourcesById.get(section.sourceId) || null;
   const siblings = route ? route.sections.length : 0;
-  return {section, route, traffic, source, siblings, province: provinceByCode(section.provinceCode), status: route ? statusByRoute.get(route.id) || [] : []};
+  const provinces = (section.provinceCodes?.length ? section.provinceCodes : [section.provinceCode]).map(code => provinceByCode(code)).filter(Boolean);
+  return {section, route, traffic, source, siblings, province: provinceByCode(section.provinceCode), provinces, status: route ? statusByRoute.get(route.id) || [] : []};
 }

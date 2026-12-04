@@ -1,5 +1,5 @@
 // Owner decision 2026-11-08: the demo stays out of search engines, and its group label follows the dataset registry
-// (R01_DATASETS.dataset_group; research.TH.road is Living, review status proposed, read 2026-12-04).
+// (R01_DATASETS.dataset_group; research.TH.road is Living — proposed when read on 2026-12-04, confirmed by the owner that day).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
