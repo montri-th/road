@@ -344,7 +344,7 @@ function renderMapAha(insight) {
   const meta = state.seriesMeta[state.series];
   const c = fillFor(first.v);
   const crumb = `<p class="map-aha-crumb">${esc(breadcrumbText(buildBreadcrumb({provinceCode: $('province').value})))}</p>`;
-  el.innerHTML = `<div>${crumb}<h2><i class="volume-chip" style="background:${esc(c?.fill || '')}" aria-hidden="true"></i><span class="data-number">${num(first.v)}</span> ${esc(unitOf())} · ${esc(routeShort(state.routeById.get(first.section.routeId)))}</h2><p>${esc(first.section.name)} · ${esc(meta.label)} ${esc(String(meta.year))}</p></div>${state.focusMode === 'auto'
+  el.innerHTML = `<div>${crumb}<h2><i class="volume-chip" style="background:${esc(c?.fill || '')}" aria-hidden="true"></i><span class="data-number">${num(first.v)}</span> ${esc(unitOf())} · ${esc(routeShort(state.routeById.get(first.section.routeId)))}</h2><p>${esc(first.section.name)} · ${esc(meta.label)} ${meta.fiscal ? 'ปีงบ ' : ''}${esc(String(meta.year))}</p></div>${state.focusMode === 'auto'
     ? '<button type="button" class="btn" data-action="clear-focus">ดูทั้งหมด</button>'
     : '<button type="button" class="btn primary" data-action="explore-top">โฟกัส</button>'}`;
 }
@@ -450,11 +450,13 @@ function renderLegend() {
   $('legend-title').textContent = `${unitOf()} · ${{doh: 'ทล.', drr: 'ทช.', exat: 'กทพ.'}[state.series] || meta.label} ${meta.year} · สีแบบลอการิทึม`;
   if ($('legend-bar-text')) $('legend-bar-text').textContent = `แท่งสูงตาม${unitOf()}`;
   $('legend-ramp').innerHTML = FAMILIES.activity.lut.map(c => `<i style="background:${c}"></i>`).join('');
-  $('legend-min').textContent = num(meta.min);
-  $('legend-max').textContent = num(meta.max);
+  // Ticks of a series in the millions (EXAT, vehicles/year) read in millions so three fit a phone's legend (0.3.1).
+  const tick = v => (meta.max >= 1e6 ? `${dec(v / 1e6)} ล้าน` : num(v));
+  $('legend-min').textContent = tick(meta.min);
+  $('legend-max').textContent = tick(meta.max);
   // The middle tick of the log scale: the value at the ramp's centre.
   const mid = lutValue(0.5, meta.min, meta.max);
-  if ($('legend-mid')) $('legend-mid').textContent = mid ? num(Math.round(mid)) : '';
+  if ($('legend-mid')) $('legend-mid').textContent = mid ? tick(Math.round(mid)) : '';
   for (const e of document.querySelectorAll(".legend-bar, .legend-traffic-line")) e.style.background = FAMILIES.activity.lut[30];
   $('legend-ramp').parentElement.title = `สีตามค่าในชุดนี้ (LDS activity 41 ระดับ สเกลลอการิทึม) จาก ${num(meta.min)} ถึง ${num(meta.max)} ${unitOf()} · ${num(meta.rows)} อันดับของ${meta.label} · สีเดียวกันทั้งสองธีม`;
   const inScope = new Set(state.scope.map(s => s.typeId));
