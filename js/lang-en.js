@@ -358,7 +358,7 @@ export default {
     'จังหวัดบนแผนที่': 'Provinces on the map',
     'หมุดช่วงทางที่มีปริมาณจราจร ใช้ลูกศรเลือกหมุดถัดไป': 'Pins of records with a traffic count; use the arrows for the next pin',
     'กทพ./กระทรวงคมนาคม': 'EXAT / Ministry of Transport',
-    'แผนที่ถนน กทม. (สำนักการวางผังและพัฒนาเมือง)': 'BMA road map (Department of City Planning and Urban Development)',
+    'แผนที่ถนน กทม.': 'BMA road map',
     'ถนนพัทยาและถนนในทะเบียนเทศบาล © OpenStreetMap contributors': 'Pattaya and municipal register roads © OpenStreetMap contributors',
     'เงื่อนไขการใช้': 'Terms of use',
     'หน้าแหล่งไม่ระบุเงื่อนไขการใช้ซ้ำ': 'The source page states no reuse terms',
