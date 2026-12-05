@@ -16,8 +16,12 @@ corridor). Lines are simplified SIMPLIFY_M in a local projection and stored as G
 Ways the build draws as municipal or Pattaya register roads are removed later by scripts/build-data.py (it knows
 which ways it used). OSM data © OpenStreetMap contributors, ODbL 1.0. Nothing here says who maintains a road.
 
+0.5.0 (owner 2026-12-05 23:32: open data is used without asking, so the BMA map's lines are back on the page): with
+--bma, the lines of the BMA official road map the build draws (layers สำนักการโยธา and สำนักงานเขต, private roads held,
+as scripts/build-data.py BMA_LAYERS and BMA_PRIVATE) count as agency lines too, so a Bangkok road is not drawn twice.
+
   python3 -I scripts/extract-osm-context.py --pbf thailand-261124.osm.pbf --lines <dir of Road_*_lines.geojson.gz> \
-      --out osm-context-c1c5-20261205.json
+      --bma Bangkok_Official_Road_Map_Lines_20261204.geojson.gz --out osm-context-c1c5-20261206.json
 """
 import argparse
 import gzip
@@ -37,6 +41,8 @@ CLASS_OF = {'motorway': 'motorway', 'motorway_link': 'motorway', 'trunk': 'trunk
             'tertiary': 'tertiary', 'tertiary_link': 'tertiary'}
 CODE = {'motorway': 'C1', 'trunk': 'C2', 'primary': 'C3', 'secondary': 'C4', 'tertiary': 'C5'}
 AGENCY_FILES = {'doh': 'Road_DOH_2568_lines.geojson.gz', 'drr': 'Road_DRR_FY2569_20261203.geojson.gz', 'exat': 'Road_EXAT_MOT_20261203.geojson.gz'}
+BMA_LAYERS = {0, 1}          # สำนักการโยธา, สำนักงานเขต (scripts/build-data.py BMA_LAYERS)
+BMA_PRIVATE = {'ส่วนบุคคล'}   # held by the build, so not an agency line here either
 
 
 def sha256_file(path):
@@ -77,14 +83,20 @@ def simplify(coords):
     return [(round(lon0 + x / (111320.0 * k), 6), round(lat0 + y / 110574.0, 6)) for x, y in kept]
 
 
-def agency_tree(lines_dir):
+def agency_tree(lines_dir, bma=None):
     pieces, meta = [], {}
-    for key, name in AGENCY_FILES.items():
-        path = Path(lines_dir) / name
-        meta[key] = {'file': name, 'sha256': sha256_file(path)}
+    files = {k: Path(lines_dir) / name for k, name in AGENCY_FILES.items()}
+    if bma:
+        files['bma'] = Path(bma)
+    for key, path in files.items():
+        meta[key] = {'file': path.name, 'sha256': sha256_file(path)}
         fc = json.loads(gzip.open(path, 'rt', encoding='utf-8').read())
         n = 0
         for f in fc['features']:
+            if key == 'bma':
+                p = f.get('properties') or {}
+                if p.get('_layer_id') not in BMA_LAYERS or (p.get('ROAD_TYPE_1') or '').strip() in BMA_PRIVATE:
+                    continue
             g = f.get('geometry') or {}
             parts = [g.get('coordinates')] if g.get('type') == 'LineString' else g.get('coordinates') if g.get('type') == 'MultiLineString' else []
             for part in parts or []:
@@ -103,9 +115,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--pbf', required=True)
     ap.add_argument('--lines', required=True)
+    ap.add_argument('--bma', help='the BMA official road map lines (geojson.gz) the build draws (0.5.0)')
     ap.add_argument('--out', required=True)
     args = ap.parse_args()
-    tree, agency_meta = agency_tree(args.lines)
+    tree, agency_meta = agency_tree(args.lines, args.bma)
     header = osmium.io.Reader(args.pbf, osmium.osm.osm_entity_bits.NOTHING).header()
     stamp = header.get('osmosis_replication_timestamp') or header.get('timestamp') or ''
     counts = {c: {'osmWays': 0, 'osmKm': 0.0, 'alongWays': 0, 'alongKm': 0.0, 'keptWays': 0, 'keptKm': 0.0} for c in CODE.values()}
@@ -156,7 +169,7 @@ def main():
         flush()
     ways.sort(key=lambda w: w[0])
     out = {
-        'about': 'OpenStreetMap roads C1–C5 not along a DOH/DRR/EXAT line of CityMETER Road (scripts/extract-osm-context.py)',
+        'about': 'OpenStreetMap roads C1–C5 not along an agency line of CityMETER Road (DOH, DRR, EXAT and, with --bma, the BMA map; scripts/extract-osm-context.py)',
         'osm': {'file': Path(args.pbf).name, 'sha256': sha256_file(args.pbf), 'timestamp': stamp, 'license': 'ODbL 1.0',
                 'attribution': '© OpenStreetMap contributors'},
         'agencyLines': agency_meta,

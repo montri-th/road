@@ -3,7 +3,7 @@
  *
  * Every actionable element carries data-action (and data-id) and the app binds one delegated click handler. Actions:
  *   select-route · select-section · select-province · select-type · series · back · explore-top · clear-focus ·
- *   open-charts · open-table · clear-filter · toggle-layer
+ *   open-charts · open-table · clear-filter · toggle-layer · rank (T-11)
  *
  * Copy is Thai, short and visual first (owner, Administrative Area 2026-12-02: icons, symbols and colours before
  * text, the key insight fast). Units: ตอน = one DOH control section record, สาย = one DRR line or one route, ระบบ = one
@@ -13,6 +13,7 @@
  * Missing is never zero; a value comes with its unit, year and source or not at all.
  */
 import {KIND, SERIES, provinceByCode, thaiDate, highwayNumber} from './model.js';
+import {sharesFor, groupsOf, pct, GROUP_TH} from './mix.js';
 
 const NUMBER = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 0});
 const DECIMAL = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 1});
@@ -70,6 +71,13 @@ export function renderOverview({insight, series = 'doh', seriesMeta = {}, summar
   if (!summary.sections) {
     aha = `<section class="aha" aria-label="ข้อค้นพบ"><p class="eyebrow">ข้อค้นพบแรก</p><h2>ไม่พบถนนตามตัวกรองนี้</h2>
       <div class="aha-actions"><button type="button" data-action="clear-filter" data-id="all" class="btn">ล้างตัวกรอง</button></div></section>`;
+  } else if (insight?.lead?.length && insight.rank?.by && insight.rank.by !== 'volume') {
+    aha = shareAha(insight, {series, meta, seriesMeta, routeById, focusMode, provinceName});
+  } else if (insight?.rank?.by && insight.rank.by !== 'volume') {
+    // T-11: ranked by a share with nothing to rank (EXAT has no motorcycle class, or no record of the filter has classes).
+    aha = `<section class="aha" aria-label="ข้อค้นพบ"><div class="aha-top"><p class="eyebrow">ข้อค้นพบแรก${provinceName ? ` · ${esc(provinceName)}` : ''}</p>${seriesSwitch(series, seriesMeta)}</div>
+      <h2 class="aha-empty">${insight.rank.has ? 'ไม่มีระเบียนที่มีประเภทรถในตัวกรองนี้' : 'ตารางของชุดนี้ไม่มีประเภทจักรยานยนต์'}</h2>
+      <div class="aha-actions"><button type="button" data-action="rank" data-id="volume" class="btn">เรียงตามปริมาณรถ</button></div></section>`;
   } else if (insight?.lead?.length) {
     const [first, ...rest] = insight.lead;
     const route = routeById.get(first.section.routeId);
@@ -137,6 +145,32 @@ export function renderOverview({insight, series = 'doh', seriesMeta = {}, summar
     <ul class="province-list">${provinces.slice(0, 20).map(p => `<li><button type="button" class="province-row" data-action="select-province" data-id="${esc(p.code)}" aria-label="${esc(p.name)} ${num(p.stations)} ตอนและสาย กดเพื่อดูจังหวัด"><i class="province-frame" aria-hidden="true"></i><span class="province-name">${esc(p.name)}</span><span class="province-count data-number">${num(p.stations)}<small>${num(p.lines)} สายทาง</small></span></button></li>`).join('')}</ul>
   </section>` : '';
   return `${aha}${metrics}${pattaya ? renderPattayaBlock(pattaya) : ''}${lao ? renderLaoBlock(lao) : ''}${filtered ? '' : agencyList}${typeList}${upcoming}${provinceList}<p class="hint panel-foot">CityMETER Road · ข้อมูล ${esc(thaiDate(asOf))}</p>`;
+}
+
+/**
+ * T-11: the first finding when the reader ranks by a share — the three records with the highest heavy (or motorcycle)
+ * share inside the chosen series, with the province by the same rule as the volume finding, the low-volume cut said.
+ */
+function shareAha(insight, {series, meta, seriesMeta, routeById, focusMode, provinceName}) {
+  const [first, ...rest] = insight.lead;
+  const by = insight.rank.by;
+  const word = by === 'heavy' ? 'รถหนัก' : 'จักรยานยนต์';
+  const swatch = `<i class="mix-swatch ${by === 'heavy' ? 'is-heavy' : 'is-moto'}" aria-hidden="true"></i>`;
+  const others = rest.map((r, i) => `<li><button type="button" class="lead-row" data-action="select-section" data-id="${esc(r.id)}"><span class="lead-rank data-number">${i + 2}</span>${swatch}<span class="lead-name">${esc(routeLabel(r.section, routeById.get(r.section.routeId)))}</span><span class="lead-value data-number">${esc(pct(r.share))}</span></button></li>`).join('');
+  const where = first.provinceTable ? provinceByCode(first.provinceTable)?.th || '' : '';
+  const share = insight.topProvince && insight.rows > 3 ? `<p class="aha-secondary"><strong class="data-number">${num(insight.topProvince.count)}</strong> ใน ${num(insight.topProvince.of)} อันดับแรกอยู่ใน${esc(insight.topProvince.name)}${insight.topProvince.basis === 'line' ? ' <span class="hint">ตามแนวที่วาด</span>' : ''}</p>` : '';
+  const toggle = focusMode === 'auto'
+    ? '<button type="button" data-action="clear-focus" class="btn">ดูทั้งหมด</button>'
+    : '<button type="button" data-action="explore-top" class="btn primary">โฟกัสสามอันดับแรก</button>';
+  const what = series === 'drr' ? 'สาย' : series === 'exat' ? 'ทางพิเศษ' : 'ช่วงทาง';
+  return `<section class="aha${focusMode === 'auto' ? ' is-auto' : ''}" aria-label="ข้อค้นพบ"><div class="aha-top"><p class="eyebrow">ข้อค้นพบแรก${provinceName ? ` · ${esc(provinceName)}` : ''}</p>${seriesSwitch(series, seriesMeta)}</div>
+      <h2><span class="aha-number data-number">${esc(pct(first.share))}</span><span class="aha-unit">${word}</span></h2>
+      <p class="aha-headline">${swatch}<button type="button" class="link-button" data-action="select-section" data-id="${esc(first.id)}">${esc(routeLabel(first.section, routeById.get(first.section.routeId)))}</button>${where ? `<span class="aha-place"> · ${esc(where)}</span>` : ''}</p>
+      <p class="aha-copy">${what}ที่สัดส่วน${word}สูงสุดของ${esc(meta.label || '')} · ${esc(meta.period || '')}</p>
+      <ol class="aha-lead" start="2">${others}</ol>
+      ${share}
+      <p class="hint"><span>ไม่นับระเบียนที่ปริมาณต่ำกว่าเปอร์เซ็นไทล์ที่ 10 ของชุด</span> · <span>เรียงภายในชุดนี้ ไม่เทียบข้ามชุด</span></p>
+      <div class="aha-actions">${toggle}<button type="button" data-action="open-charts" class="btn quiet">${num(insight.rows)} อันดับ</button></div></section>`;
 }
 
 /* ---------- Pattaya City (0.3.0) ---------- */
@@ -238,7 +272,7 @@ function renderLaoBlock(lao) {
 
 /* ---------- Route ---------- */
 
-export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Map(), fillFor = () => null, series = 'doh', seriesMeta = {}} = {}) {
+export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Map(), fillFor = () => null, series = 'doh', seriesMeta = {}, mix = {}} = {}) {
   if (!p) return '';
   const r = p.route;
   const type = types.get(r.typeId);
@@ -253,7 +287,7 @@ export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Ma
       <span class="station-text"><strong>${esc(s.name || 'ถนนไม่ระบุชื่อ')}</strong><span>${(r.kind === 'bma'
         ? [s.bmaDistrict ? `เขต${esc(s.bmaDistrict)}` : '', s.fromRef || s.toRef ? `${esc(s.fromRef || '…')} – ${esc(s.toRef || '…')}` : '', Number.isFinite(s.lengthKm) ? `${dec(s.lengthKm * 1000)} ม.` : '']
         : [s.fromRef && s.toRef ? `กม. ${esc(s.fromRef)}–${esc(s.toRef)}` : '', Number.isFinite(s.lengthKm) ? `${dec(s.lengthKm)} กม.` : '', s.provinceCode ? esc(provinceByCode(s.provinceCode)?.th || '') : '']).filter(Boolean).join(' · ')}</span></span>
-      ${t ? `<span class="row-volume">${volumeChip(c?.fill, c?.ink)}<span class="data-number">${num(t.v)}</span></span>` : ''}</button></li>`;
+      ${t ? `<span class="row-volume">${volumeChip(c?.fill, c?.ink)}<span class="data-number">${num(t.v)}</span>${miniMix(t, mix)}</span>` : ''}</button></li>`;
   }).join('');
   const status = p.status.length ? `<section class="panel-section"><div class="section-heading"><h3>ประกาศล่าสุด</h3><span class="hint">ตามแหล่ง ไม่ใช่การเดินรถสด</span></div>
     <ul class="status-list">${p.status.map(s => `<li class="status-row tone-${esc(s.tone)}"><i class="status-dot" aria-hidden="true"></i><span class="status-text"><strong>${esc(s.road)}</strong><span>${esc(s.th)}${s.from ? ` · มีผล ${esc(thaiDate(s.from))}` : s.published ? ` · ประกาศ ${esc(thaiDate(s.published))}` : ''}</span></span>${link(s.url, 'แหล่ง')}</li>`).join('')}</ul></section>` : '';
@@ -274,6 +308,77 @@ export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Ma
     </section>
     ${status}
     <section class="panel-section"><div class="section-heading"><h3>${esc(unit)}</h3><span class="hint">${num(p.sections.length)}${r.kind === 'doh' ? ' · เรียงตามรหัสตอน' : ''}</span></div><ol class="outlet-list">${rows}</ol></section>`;
+}
+
+/* ---------- Vehicle mix (traffic plan T-10) ---------- */
+
+/**
+ * The mix of one record in one series: a bar of light · heavy · other (shares of the source total without motorcycles),
+ * the same numbers in words beside it (never colour alone), motorcycles apart, and the source's own columns.
+ * `mix` = {state: 'loading' | 'ready' | 'failed', info: meta.series of data/traffic-classes.json, cellsFor(series, rank),
+ * ink: {light, heavy}} from js/app.js. Light vehicles take the neutral mid surface, heavy vehicles --series-5-fill, “other”
+ * a hatch (no new colour); a label sits on a segment only when it fits, in the ink inkFor() gives for that fill.
+ */
+function mixBlock(t, row, mix = {}) {
+  if (mix.state === 'loading') return '<p class="hint mix-wait">กำลังโหลดประเภทรถ</p>';
+  const info = mix.info?.[t.series];
+  if (mix.state !== 'ready' || !info) return '';
+  const cells = mix.cellsFor?.(t.series, t.rank) || null;
+  const m = cells ? sharesFor(info, {v: t.v, cells}) : null;
+  const unit = info.unit || 'คัน/วัน';
+  const source = mixSource(info, row);
+  if (!m || !m.composition) {
+    return `<div class="mix is-empty"><p class="mix-title"><span>ประเภทรถ</span></p><p class="hint">ไม่มีข้อมูลประเภทรถ</p>${m ? mixDetail(m, info, unit, source, t.series) : ''}</div>`;
+  }
+  const groups = groupsOf(info);
+  const ink = mix.ink || {};
+  const segs = groups.map(g => {
+    const share = m.composition[g].share;
+    const w = Math.max(0, Math.min(100, share * 100));
+    return w > 0 ? `<span class="mix-seg is-${g}" style="width:${w.toFixed(2)}%${ink[g] ? `;color:${esc(ink[g])}` : ''}">${w >= 18 ? `<span class="data-number">${esc(pct(share))}</span>` : ''}</span>` : '';
+  }).join('');
+  const legend = groups.map(g => `<li><i class="mix-swatch is-${g}" aria-hidden="true"></i><span class="mix-name">${esc(GROUP_TH[g])}</span><b class="data-number">${esc(pct(m.composition[g].share))}</b><small><span class="data-number">${num(m.composition[g].count)}</span> <span>${esc(unit)}</span></small></li>`).join('');
+  const moto = m.motorcycle.state === 'value'
+    ? `<p class="mix-moto"><span class="mix-name">จักรยานยนต์</span> <b class="data-number">${esc(pct(m.motorcycle.share))}</b> <small><span>ของรถทุกประเภทที่แหล่งนับ</span> · <span class="data-number">${num(m.motorcycle.count)}</span> <span>${esc(unit)}</span></small></p>`
+    : `<p class="mix-moto hint">${m.motorcycle.state === 'none' ? 'ตารางไม่มีประเภทจักรยานยนต์' : 'ไม่มีข้อมูลจักรยานยนต์'}</p>`;
+  const own = Number.isFinite(m.sourceHeavy)
+    ? `<p class="hint mix-own"><span>ตาราง ทล. ระบุยานยนต์หนัก</span> <span class="data-number">${esc(dec(m.sourceHeavy))}%</span> · <span>ทล. คิดจากฐานที่ไม่อยู่ในตาราง จึงแสดงแยกจากค่าที่คำนวณ</span></p>` : '';
+  return `<div class="mix" role="group" aria-label="ประเภทรถ">
+      <p class="mix-title"><span>ประเภทรถ</span> <span class="hint">สัดส่วนไม่รวมจักรยานยนต์</span></p>
+      <div class="mix-bar" aria-hidden="true">${segs}</div>
+      <ul class="mix-legend">${legend}</ul>
+      ${moto}${own}
+      ${m.mismatch ? '<p class="hint">ยอดแยกประเภทของแถวนี้ไม่เท่ายอดรวมของแหล่ง</p>' : ''}
+      ${mixDetail(m, info, unit, source, t.series)}
+    </div>`;
+}
+
+/** Where the numbers come from: dataset · source · year · boundary (DOH: the km point of the survey station). */
+function mixSource(info, row = {}) {
+  const year = `${info.date?.fiscal ? 'ปีงบประมาณ' : 'ปี'} ${info.date?.year ?? ''}`;
+  return [info.dataset, info.source, year, info.boundary, row.kmPoint ? `จุดสำรวจ กม. ${row.kmPoint}` : ''].filter(Boolean);
+}
+
+/** The source's own columns, as the source names them (kept Thai: translate="no"), with the group each one joins. */
+function mixDetail(m, info, unit, source, series) {
+  const rows = m.detail.map(d => `<tr><td translate="no" lang="th">${esc(d.column)}</td><td>${esc(GROUP_TH[d.level1] || d.level1)}</td><td class="data-number">${d.value == null ? '—' : num(d.value)}</td></tr>`).join('');
+  return `<details class="mix-detail"><summary>รายละเอียดตามแหล่ง</summary>
+      <p class="hint mix-source">${source.map(x => `<span>${esc(x)}</span>`).join(' · ')}</p>
+      <table class="mix-table"><thead><tr><th scope="col">คอลัมน์ของแหล่ง</th><th scope="col">กลุ่ม</th><th scope="col">${esc(unit)}</th></tr></thead><tbody>${rows}</tbody></table>
+      ${series === 'drr' ? '<p class="hint">ความหมายของรหัสอ่านจากระบบจำแนกตามเพลา (ARX) เพราะแค็ตตาล็อกของ ทช. ไม่ได้ให้ไว้ จึงเป็นค่าใกล้เคียง</p>' : ''}
+      <p class="hint"><span>ยอดรวมของแหล่ง</span>: <span translate="no" lang="th">${esc(info.total || '')}</span> · <span>กลุ่มตามสัญญาประเภทรถ (DATA_METHOD §5.1)</span> · <span>ไม่เทียบข้ามชุด</span></p>
+    </details>`;
+}
+
+/** A record's heavy share in a route list: a small bar and the number, never a route total (shares stay per record). */
+function miniMix(t, mix = {}) {
+  if (!t || mix.state !== 'ready') return '';
+  const info = mix.info?.[t.series];
+  const cells = info ? mix.cellsFor?.(t.series, t.rank) : null;
+  const m = cells ? sharesFor(info, {v: t.v, cells}) : null;
+  if (!m?.composition) return '';
+  const share = m.composition.heavy.share;
+  return `<span class="mini-mix"><span class="mini-bar" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, share * 100)).toFixed(1)}%"></i></span><small><span>หนัก</span> <span class="data-number">${esc(pct(share))}</span></small></span>`;
 }
 
 /* ---------- Section (one record) ---------- */
@@ -304,6 +409,7 @@ export function renderSection(d, ctx = {}) {
       <p class="volume-number">${volumeChip(c?.fill, c?.ink)}<strong class="data-number">${num(t.v)}</strong><span>${esc(unitOf(m))}</span></p>
       <p class="volume-meta">อันดับ <strong class="data-number">${num(t.rank)}</strong> จาก ${num(m.rows || 100)} ในชุดนี้${row.kmPoint ? ` · จุดสำรวจ กม. ${esc(row.kmPoint)}` : ''}${row.provinceTable ? ` · ${esc(provinceByCode(row.provinceTable)?.th || row.provinceTable)}` : ''}${row.st > 1 ? ` · ยอดสูงสุดจาก ${num(row.st)} จุดสำรวจในแนวนี้` : ''}${row.ids?.length > 1 ? ` · ยอดรายสาย ใช้กับทั้ง ${num(row.ids.length)} แนวของสายนี้` : ''}</p>
       <p class="hint">${esc(m.grain || '')} · ${esc(m.scope || '')}${m.url ? ` · ${link(m.url, 'แหล่ง')}` : ''}</p>
+      ${mixBlock(t, row, ctx.mix)}
     </section>`;
   }).join('');
   const route = d.route;

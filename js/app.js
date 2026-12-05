@@ -32,6 +32,7 @@ import {decodePolyline} from './polyline.js';
 import {computeInsight, agencyRanking, buildRouteProfile, buildSectionDetail} from './profile-model.js';
 import {renderOverview, renderRoute, renderSection, renderFilterChips, typeSwatch, link, esc, num, dec} from './panel.js';
 import {renderInsightChart} from './charts.js';
+import {rankByShare, quantile, hasMotorcycle, sharesFor, pct} from './mix.js';
 import {loadMapLibrary, loadThree} from './vendors.js';
 import {installStationPins} from './pins.js';
 import {installRoadLines, installReportLayer, installAreaLabels, installOsmContext, REPORT_KINDS, ROAD_LAYERS, OSM_HIT, OSM_MAJOR_HIT, OSM_CLASS} from './map-layers.js';
@@ -56,6 +57,8 @@ const MARK_LIMIT = 150;
 const CHART_LIMIT = 30;
 const SERIES_IDS = SERIES;
 const VIEWS = Object.freeze(['traffic', 'agencies', 'length']);
+/** T-11: rank the chosen series by volume, or by the heavy or motorcycle share inside it (never across series). */
+const RANKS = Object.freeze(['volume', 'heavy', 'motorcycle']);
 const BANGKOK = {center: [100.56, 13.76], zoom: 10.4};
 /** Province chips show only at the country scale: around the first finding they would cover its bars. */
 const PROVINCE_CHIPS_MAX_ZOOM = 8;
@@ -74,13 +77,15 @@ const state = {
   data: null, sections: [], sectionById: new Map(), routeById: new Map(), typeById: new Map(), agencyById: new Map(), sourcesById: new Map(),
   statusByRoute: new Map(), trafficById: new Map(), seriesMeta: {}, geometry: new Map(), bbox: new Map(), features: [], logos: {}, provinces: null,
   scope: [], base: [], scopeIds: new Set(),
-  routeId: '', series: 'doh', view: 'traffic', page: 0,
+  routeId: '', series: 'doh', view: 'traffic', page: 0, rankBy: 'volume',
   focusMode: 'auto', panel: {mode: 'overview', id: ''}, history: [],
   map: null, loaded: false, mapTheme: '', initialCameraDone: false, tileTemplate: '', lastPreset: '',
   view3d: true, layers: Object.fromEntries(REPORT_IDS.map(k => [k, false])), reports: {},
   // Roads of OpenStreetMap as quiet context (0.4.0), on unless the address says `noosm`.
   osmRoads: true,
   pins: null, lines: null, reportLayer: null, provinceLayers: null, provinceLabels: null, provinceModel: null, massing: null, scene: null, THREE: null,
+  // Vehicle classes per traffic row (traffic plan T-02): loaded after the first screen, null until then or when it fails.
+  trafficClasses: null, trafficClassesPromise: null, trafficClassesFailed: false,
   ready: false,
 };
 
@@ -134,7 +139,7 @@ function sectionLabel(s) {
 // production links carry no `d`.
 const nav = createNavigator(createCodec({
   dataset: 'road', levels: ['P'], place: {province: 'province'},
-  items: {section: 'section'}, networks: {route: 'route'}, filters: ['q', 'type', 'agency', 'series', 'layers'],
+  items: {section: 'section'}, networks: {route: 'route'}, filters: ['q', 'type', 'agency', 'series', 'layers', 'rank'],
   rename: {focus: 'focus', view: 'view', view3d: 'v3d'},
 }), {onPop: restoreFromHistory});
 
@@ -147,6 +152,7 @@ function saveURL() {
   if (state.routeId) p.set('route', state.routeId);
   if (state.panel.mode === 'section' && state.panel.id) p.set('section', state.panel.id);
   if (state.series !== 'doh') p.set('series', state.series);
+  if (state.rankBy !== 'volume') p.set('rank', state.rankBy);
   if (state.focusMode === 'none') p.set('focus', 'all');
   if (state.view !== 'traffic') p.set('view', state.view);
   if (!state.view3d) p.set('view3d', '0');
@@ -300,9 +306,42 @@ function provinceRows() {
   return [...by.values()].map(e => ({...e, lines: e.routes.size})).sort((a, b) => b.stations - a.stations || a.name.localeCompare(b.name, 'th'));
 }
 
+/**
+ * The vehicle mix the panels draw (traffic plan T-10): the classes of a traffic row by series and rank, the contract's
+ * groups from data/traffic-classes.json meta, and the ink inkFor() gives for the light and heavy fills of this theme.
+ */
+function mixContext() {
+  const tc = state.trafficClasses;
+  return {
+    state: tc ? 'ready' : state.trafficClassesFailed ? 'failed' : 'loading',
+    info: tc?.meta?.series || {},
+    cellsFor: (series, rank) => tc?.series?.[series]?.get(rank) || null,
+    ink: {light: inkFor(cssVar('--border-default', '#C9D0CB')), heavy: inkFor(cssVar('--series-5-fill', '#7BD0A3'))},
+  };
+}
+
+/**
+ * T-11: `rows` of the chosen series ranked by the share `state.rankBy` names, or null when the ranking is by volume or the
+ * classes are not here. The low-volume cut is the series' 10th percentile over the whole series (js/mix.js quantile).
+ */
+function shareRanking(rows, key = state.rankBy, series = state.series) {
+  const tc = state.trafficClasses;
+  if (key === 'volume' || !tc) return null;
+  const info = tc.meta?.series?.[series], byRank = tc.series?.[series];
+  if (!info || !byRank) return null;
+  const cut = quantile(trafficRows(series).map(r => r.v), 0.1);
+  return {...rankByShare(rows, {info, cellsFor: rank => byRank.get(rank) || null, key, cut}), by: key, cut, has: key !== 'motorcycle' || hasMotorcycle(info)};
+}
+
+/** What the chart and the first finding say about the ranking: by what, how many, the cut, the file's state. */
+function rankInfo(ranking) {
+  return {by: ranking ? ranking.by : 'volume', state: state.trafficClasses ? 'ready' : state.trafficClassesFailed ? 'failed' : 'loading',
+    n: ranking?.rows.length ?? 0, cut: ranking?.cut ?? null, missing: ranking?.missing ?? 0, has: ranking?.has ?? true};
+}
+
 function panelContext() {
   return {types: state.typeById, logos: state.logos, agencies: state.agencyById, fillFor, series: state.series, seriesMeta: state.seriesMeta,
-    pattaya: state.data.meta.pattaya || {}, lao: state.data.meta.lao || {}};
+    pattaya: state.data.meta.pattaya || {}, lao: state.data.meta.lao || {}, mix: mixContext()};
 }
 
 function renderPanel() {
@@ -316,7 +355,9 @@ function renderPanel() {
     html = renderSection(buildSectionDetail(currentSection(), {routeById: state.routeById, trafficById: state.trafficById, sourcesById: state.sourcesById, statusByRoute: state.statusByRoute, series: state.seriesMeta}), panelContext());
   }
   if (!html) {
-    const insight = computeInsight(trafficRows(), {sectionById: state.sectionById, scopeIds: state.scopeIds, top: 3, meta: state.seriesMeta[state.series]});
+    const ranking = shareRanking(inScopeTraffic());
+    const insight = computeInsight(ranking ? ranking.rows : trafficRows(), {sectionById: state.sectionById, scopeIds: state.scopeIds, top: 3, meta: state.seriesMeta[state.series]});
+    insight.rank = rankInfo(ranking);
     const summary = summarize(state.scope);
     html = renderOverview({
       insight, series: state.series, seriesMeta: state.seriesMeta, summary: {...summary, unit: 'ตอนและสายบนแผนที่'},
@@ -351,7 +392,12 @@ function renderMapAha(insight) {
   const meta = state.seriesMeta[state.series];
   const c = fillFor(first.v);
   const crumb = `<p class="map-aha-crumb">${esc(breadcrumbText(buildBreadcrumb({provinceCode: $('province').value})))}</p>`;
-  el.innerHTML = `<div>${crumb}<h2><i class="volume-chip" style="background:${esc(c?.fill || '')}" aria-hidden="true"></i><span class="data-number">${num(first.v)}</span> ${esc(unitOf())} · ${esc(routeShort(state.routeById.get(first.section.routeId)))}</h2><p>${esc(first.section.name)} · ${esc(meta.label)} ${meta.fiscal ? 'ปีงบ ' : ''}${esc(String(meta.year))}</p></div>${state.focusMode === 'auto'
+  // T-11: ranked by a share, the map's first finding says the share (the colour chip of a volume would mislead).
+  const by = insight.rank?.by || 'volume';
+  const head = by === 'volume'
+    ? `<i class="volume-chip" style="background:${esc(c?.fill || '')}" aria-hidden="true"></i><span class="data-number">${num(first.v)}</span> ${esc(unitOf())}`
+    : `<i class="mix-swatch ${by === 'heavy' ? 'is-heavy' : 'is-moto'}" aria-hidden="true"></i><span class="data-number">${esc(pct(first.share))}</span> <span>${by === 'heavy' ? 'รถหนัก' : 'จักรยานยนต์'}</span>`;
+  el.innerHTML = `<div>${crumb}<h2>${head} · <span>${esc(routeShort(state.routeById.get(first.section.routeId)))}</span></h2><p>${esc(first.section.name)} · ${esc(meta.label)} ${meta.fiscal ? 'ปีงบ ' : ''}${esc(String(meta.year))}</p></div>${state.focusMode === 'auto'
     ? '<button type="button" class="btn" data-action="clear-focus">ดูทั้งหมด</button>'
     : '<button type="button" class="btn primary" data-action="explore-top">โฟกัส</button>'}`;
 }
@@ -408,6 +454,14 @@ function setSeries(id) {
   announce(`ปริมาณจราจรของ${state.seriesMeta[id].label}`);
 }
 
+function setRank(id) {
+  if (!RANKS.includes(id) || id === state.rankBy) return;
+  if (id !== 'volume' && !state.trafficClasses) return;
+  state.rankBy = id;
+  update({fit: state.panel.mode === 'overview' && state.focusMode === 'auto'});
+  announce(id === 'heavy' ? 'เรียงตามสัดส่วนรถหนัก' : id === 'motorcycle' ? 'เรียงตามสัดส่วนจักรยานยนต์' : 'เรียงตามปริมาณรถ');
+}
+
 function exploreTop() { state.focusMode = 'auto'; update({fit: true}); closeMobilePanel(); }
 function clearFocus() { state.focusMode = 'none'; update({fit: true}); }
 
@@ -434,6 +488,7 @@ function onPanelAction(event) {
     case 'select-province': selectProvince(id); break;
     case 'select-type': $('type').value = id; state.history = []; update({fit: true}); break;
     case 'series': setSeries(id); break;
+    case 'rank': setRank(id); break;
     case 'back': goBack(); break;
     case 'explore-top': exploreTop(); break;
     case 'clear-focus': clearFocus(); break;
@@ -496,7 +551,8 @@ function drawChart() {
   chartDispose?.(); chartDispose = null;
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-selected', String(b.dataset.view === state.view));
   $('chart').setAttribute('aria-labelledby', 'tab-' + state.view);
-  const rows = chartTrafficRows();
+  const ranking = shareRanking(chartTrafficRows());
+  const rows = ranking ? ranking.rows : chartTrafficRows();
   $('chart-scope').textContent = `${num(rows.length)} อันดับของ${state.seriesMeta[state.series].label}ในตัวกรอง`;
   if ($('insight-content').hidden) return;
   const meta = {...state.seriesMeta[state.series], all: state.seriesMeta, note: state.data.meta.trafficNote, total: rows.length, limit: CHART_LIMIT};
@@ -505,11 +561,12 @@ function drawChart() {
   const labelFor = r => (state.series === 'doh' ? `ทล.${highwayNumber(r.r)} ${nameOf(r)}` : state.series === 'exat' ? nameOf(r) : `${r.r} ${nameOf(r)}`);
   chartDispose = renderInsightChart({
     elementId: 'chart', view: state.view, theme: theme(),
-    traffic: {rows: rows.slice(0, CHART_LIMIT), meta, series: state.series, selectedId: currentSection()?.id || '', fillFor, labelFor},
+    traffic: {rows: rows.slice(0, CHART_LIMIT), meta, series: state.series, selectedId: currentSection()?.id || '', fillFor, labelFor, rank: rankInfo(ranking)},
     groups: agencyRanking(state.data.agencyGroups), measures: state.data.measures, measuresMeta: state.data.meta.measures,
   }, selection => {
     if (selection.type === 'section') selectSection(selection.id, {fromMap: true});
     if (selection.type === 'series') setSeries(selection.id);
+    if (selection.type === 'rank') setRank(selection.id);
   });
 }
 function openInsights(open) {
@@ -541,6 +598,16 @@ function syncMapChrome() {
 
 /* ---------- table ---------- */
 let tableRows = [];
+/** T-11: the light, heavy and motorcycle shares of a record's row in the chosen series; blank when there are none. */
+function shareCells(row) {
+  const tc = state.trafficClasses;
+  const info = tc?.meta?.series?.[state.series];
+  const cells = row && info ? tc.series?.[state.series]?.get(row.rank) : null;
+  const m = cells ? sharesFor(info, {v: row.v, cells}) : null;
+  const c = m?.composition;
+  const moto = m?.motorcycle?.state === 'value' ? pct(m.motorcycle.share) : '—';
+  return `<td class="data-number">${c ? esc(pct(c.light.share)) : '—'}</td><td class="data-number">${c ? esc(pct(c.heavy.share)) : '—'}</td><td class="data-number">${esc(moto)}</td>`;
+}
 function renderTable() {
   // The current series' records first (by vehicles per day), then by route and section code.
   const value = s => seriesRow(s)?.v ?? -1;
@@ -557,8 +624,9 @@ function renderTable() {
       <td>${esc(s.provinceCodes.map(code => provinceByCode(code)?.th || code).join(' · ') || '—')}</td>
       <td class="data-number">${Number.isFinite(s.lengthKm) ? dec(s.lengthKm) : '—'}</td>
       <td class="data-number">${row ? num(row.v) : '—'}</td>
+      ${shareCells(row)}
       <td class="links">${source?.url ? link(source.url, source.provider || 'แหล่ง') : esc(s.sourceId)}</td></tr>`;
-  }).join('') || '<tr><td colspan="7">ไม่พบถนนตามตัวกรอง</td></tr>';
+  }).join('') || '<tr><td colspan="10">ไม่พบถนนตามตัวกรอง</td></tr>';
   $('page-label').textContent = tableRows.length ? `${num(start + 1)}–${num(Math.min(start + pageSize, tableRows.length))} / ${num(tableRows.length)}` : '0 รายการ';
   $('prev-page').disabled = state.page === 0;
   $('next-page').disabled = start + pageSize >= tableRows.length;
@@ -610,7 +678,8 @@ function boundsOf(sections) {
 
 /** The records the first finding names (the busiest three of the series in the scope). */
 function leadSections() {
-  return inScopeTraffic().slice(0, 3).map(r => state.sectionById.get(r.id));
+  const ranking = shareRanking(inScopeTraffic());
+  return (ranking ? ranking.rows : inScopeTraffic()).slice(0, 3).map(r => state.sectionById.get(r.id));
 }
 
 /** What the camera frames now: a record, a route, the first finding, or the whole scope. */
@@ -1048,6 +1117,7 @@ function restoreFromURL() {
   set('agency', p.get('agency'));
   set('province', (p.get('province') || '').toUpperCase());
   state.series = SERIES_IDS.includes(p.get('series')) ? p.get('series') : 'doh';
+  state.rankBy = RANKS.includes(p.get('rank')) ? p.get('rank') : 'volume';
   if (VIEWS.includes(p.get('view'))) state.view = p.get('view');
   state.focusMode = p.get('focus') === 'all' ? 'none' : 'auto';
   state.view3d = p.get('view3d') !== '0';
@@ -1191,7 +1261,42 @@ const PARTIAL = {
   'data/lines-pty.json': ['แนวถนนพัทยา', 'แผนที่ไม่แสดงแนวถนนในหลักฐานเมืองพัทยา', 'Pattaya road lines', 'The map shows no Pattaya City road lines'],
   'data/agency-logos.json': ['ตราหน่วยงาน', 'หน่วยงานแสดงด้วยชื่ออย่างเดียว ไม่มีตรา', 'Agency marks', 'Agencies are shown by name only, without marks'],
   'data/lines-osm.json': ['ถนนใน OSM ระดับ C1–C5 ที่ตัดเส้นซ้ำแล้ว', 'เส้นเทาระดับ C1–C5 มาจากแผนที่ฐานแบบเดิม จึงซ้อนกับแนวของหน่วยงานได้', 'OSM roads C1–C5 without duplicates', 'The grey C1–C5 lines come from the basemap as before, so they can overlap the agencies’ lines'],
+  'data/traffic-classes.json': ['ประเภทรถของแต่ละระเบียน', 'ไม่แสดงประเภทรถ ปริมาณจราจรรวมยังครบ', 'Vehicle classes of each record', 'Vehicle classes are not shown; traffic totals are complete'],
 };
+/**
+ * data/traffic-classes.json (traffic plan T-02) → {meta, series: {k: Map(rank → class values)}}. A row is
+ * [rank, v, …class columns]: it is kept only when rank and v equal the same row of road.json traffic[k], so a file
+ * of another build never lends its classes to a row. The columns are meta.series[k].columns; a blank cell is null.
+ */
+function decodeTrafficClasses(raw, traffic) {
+  const series = {};
+  for (const [k, rows] of Object.entries(raw?.rows || {})) {
+    const ref = traffic?.[k] || [];
+    const byRank = new Map();
+    for (const [rank, v, ...cells] of rows || []) if (ref[rank - 1]?.rank === rank && ref[rank - 1]?.v === v) byRank.set(rank, cells);
+    series[k] = byRank;
+  }
+  return {meta: raw?.meta || {}, series};
+}
+/** Not the first screen's data: fetched once the page is ready, said on the page when it fails. */
+function loadTrafficClasses() {
+  return fetchJSON('data/traffic-classes.json')
+    .then(raw => {
+      state.trafficClasses = decodeTrafficClasses(raw, state.data?.traffic);
+      // T-10: an open record or route draws its mix now (the panel showed “loading” until the file came); T-11: a share
+      // ranking from the address takes effect, the table's share columns fill and the chart's switch opens.
+      if (state.rankBy !== 'volume') update({fit: state.panel.mode === 'overview' && state.focusMode === 'auto'});
+      else { if (state.panel.mode !== 'overview') renderPanel(); renderTable(); drawChart(); }
+      return state.trafficClasses;
+    })
+    .catch(e => {
+      state.trafficClassesFailed = true;
+      // A share ranking from the address falls back to volume (said on the page by the partial notice).
+      state.rankBy = 'volume';
+      update();
+      partial('data/traffic-classes.json'); console.warn('Optional dataset unavailable', 'data/traffic-classes.json', e); return null;
+    });
+}
 /** data/lines-osm.json (0.4.1) → a FeatureCollection of the grey C1–C5 context; rows [way id, class index, name, name:en, polyline]. */
 function decodeOsmContext(raw) {
   const classes = raw?.meta?.classes || [];
@@ -1211,9 +1316,10 @@ function partial(key) {
 
 async function init() {
   try {
-    // The BMA map's lines (data/lines-bma.json) are withheld since 0.3.2 (owner 2026-12-05, “เอาลง”: no reuse terms
-    // on the map portal); the build writes the file again only with a recorded permission (BMA_MAP_PUBLISHED).
-    const resources = ['data/road.json', 'data/lines-doh.json', 'data/lines-drr.json', 'data/lines-exat.json', 'data/provinces.geojson', 'data/agency-logos.json', 'data/lines-pty.json', 'data/lines-lao.json'];
+    // The BMA map's lines (data/lines-bma.json) were withheld in 0.3.2–0.4.2 (owner 2026-12-05 09:10, “เอาลง”) and are
+    // back from 0.5.0 (owner 23:32: open data, used without asking); while withheld the build writes a placeholder
+    // with no line (BMA_MAP_PUBLISHED), which adds nothing to the map.
+    const resources = ['data/road.json', 'data/lines-doh.json', 'data/lines-drr.json', 'data/lines-exat.json', 'data/provinces.geojson', 'data/agency-logos.json', 'data/lines-pty.json', 'data/lines-lao.json', 'data/lines-bma.json'];
     // The grey C1–C5 context (0.4.1) is context, not the page's data: it does not hold up the first screen.
     state.osmMajorPromise = fetchJSON('data/lines-osm.json').then(decodeOsmContext)
       .catch(e => { partial('data/lines-osm.json'); console.warn('Optional dataset unavailable', 'data/lines-osm.json', e); return null; });
@@ -1223,7 +1329,7 @@ async function init() {
     // A file that did not load is said on the page (citymeter-shell 0.6.0).
     resources.forEach((r, i) => { if (results[i].status === 'rejected') { partial(r); console.warn('Optional dataset unavailable', r, results[i].reason); } });
     indexData();
-    for (const i of [1, 2, 3, 6, 7]) if (results[i].status === 'fulfilled') addLines(results[i].value);
+    for (const i of [1, 2, 3, 6, 7, 8]) if (results[i].status === 'fulfilled') addLines(results[i].value);
     buildFeatures();
     const provinces = results[4].status === 'fulfilled' ? results[4].value : null;
     state.provinces = provinces?.type === 'FeatureCollection' && Array.isArray(provinces.features) ? provinces : {type: 'FeatureCollection', features: []};
@@ -1240,6 +1346,8 @@ async function init() {
     if (state.panel.mode !== 'overview') openMobilePanel();
     state.ready = true;
     window.dispatchEvent(new CustomEvent('citymeter:ready'));
+    // Vehicle classes per traffic row (traffic plan T-02) wait for the first screen; they are not in `resources`.
+    state.trafficClassesPromise = loadTrafficClasses();
     for (const k of REPORT_IDS) {
       if (!state.layers[k]) continue;
       loadReports(k).then(() => { refreshReportLayer(); renderModeMenu(); renderLegend(); })

@@ -1,0 +1,3164 @@
+{
+  "schema": "agent-ready-implementation-plan/1",
+  "document": {
+    "id": "road-traffic-vehicle-mix-demand-plan",
+    "version": "v1.3",
+    "fileName": "02-CityMETER__road-traffic-vehicle-mix-demand-plan__v1__2026-12-05",
+    "title": {
+      "th": "แผนลงมือ Road: ปริมาณจราจรแยกประเภทรถ กลุ่มรูปแบบอุปสงค์ และจังหวะเวลา",
+      "en": "Road implementation plan: traffic by vehicle class, vehicle-mix demand groups and temporal patterns"
+    },
+    "date": "2026-12-05",
+    "status": "active",
+    "statusNote": {
+      "th": "คำตัดสิน D-01–D-08 ครบแล้ว (เจ้าของมอบให้ผู้เขียนเลือกตามข้อเสนอ 5 ธ.ค. 2569 22.11 น.) · 23.32 น. เจ้าของให้ใช้ข้อมูลเปิดโดยไม่ต้องขออนุญาต และไม่ขอข้อมูลเพิ่ม (D-00d D-06 D-07) · ระยะ 0–2 เริ่มได้ ยกเว้น T-25 ที่รอผลศึกษา · งานเวลาที่ยังรอคือความเร็ว TomTom (D-04) และรายงานเหตุ (D-05)",
+      "en": "D-01–D-08 decided (the owner delegated to the author’s recommendations, 5 Dec 2026 22:11) · at 23:32 the owner approved using open data without asking and asking for no more data (D-00d D-06 D-07) · phases 0–2 can start except T-25, which waits for the study · temporal work still waiting: TomTom speed (D-04) and incident reports (D-05)"
+    },
+    "supersedes": null,
+    "changeLog": [
+      {
+        "version": "v1",
+        "date": "2026-12-05",
+        "change": {
+          "th": "ฉบับแรก",
+          "en": "First issue"
+        }
+      },
+      {
+        "version": "v1.1",
+        "date": "2026-12-05",
+        "change": {
+          "th": "บันทึกคำตัดสิน D-01–D-08 (เจ้าของมอบให้ผู้เขียนเลือกตามข้อเสนอ 22.11 น.) · ตัด T-13 ตาม D-01 · T-12 ไม่ต้องรอคำตัดสินแล้ว · งานที่รอสิทธิ์บอกเงื่อนไขใน condition ของคำตัดสิน · T-02 ใช้ rank และยอดรวมเป็นกุญแจของแถวแทน record id (13 แถวไม่มีแนว)",
+          "en": "Recorded D-01–D-08 (delegated to the author’s recommendations at 22:11) · T-13 dropped per D-01 · T-12 no longer waits · tasks waiting on rights name the condition in the decision’s condition field · T-02 keys a row by rank and total instead of the record id (13 rows have no line)"
+        }
+      },
+      {
+        "version": "v1.2",
+        "date": "2026-12-05",
+        "change": {
+          "th": "แก้ตามตัวตรวจอิสระรอบสอง: นับงานที่รอให้ครบ 8 งาน (7 งานรอเงื่อนไขโดยตรง · T-37 รอผ่าน T-31) · ฉบับสาธารณะไม่บอกจำนวน เขต และช่วงวันที่ของข้อมูลใน production (ตาม doNot ของ T-00) และ builder ตรวจทุกครั้ง · §14 อ้างข้อ 12 ของสรุปส่งต่อ · ภาคผนวก ข แยกผลตรวจรุ่น v1 กับรอบสอง",
+          "en": "Fixes from the second independent check: the waiting count is 8 tasks (7 wait on a condition directly · T-37 waits through T-31) · the public edition names no count, district or date range of production data (T-00 doNot), checked by the builder on every build · §14 points to item 12 of the handoff · appendix B separates the v1 check from the second one"
+        }
+      },
+      {
+        "version": "v1.3",
+        "date": "2026-12-05",
+        "change": {
+          "th": "คำตัดสินของเจ้าของ 23.32 น.: ข้อมูลเปิดใช้ได้โดยไม่ต้องขออนุญาต และไม่ขอข้อมูลเพิ่ม · D-00d แสดงแนวถนน กทม. อีกครั้ง · D-06 = C ใช้ได้โดยไม่ส่งหนังสือ (T-34 T-36 เริ่มได้) · D-07 = B ไม่ถามเมืองพัทยา ค่าศูนย์ถือเป็นไม่ทราบ (T-35 เริ่มได้) · หนังสือที่ร่างไว้ไม่ส่ง",
+          "en": "Owner decision 23:32: open data is used without asking for permission, and no more data is requested · D-00d shows the BMA road lines again · D-06 = C used without letters (T-34 T-36 can start) · D-07 = B no question to Pattaya, a zero is unknown (T-35 can start) · the drafted letters are not sent"
+        }
+      }
+    ],
+    "owner": "Montri (CityMETER)",
+    "preparedBy": "Claude (AI) · 5 ธ.ค. 2569",
+    "scope": {
+      "in": [
+        "ประเภทรถรายระเบียน",
+        "กลุ่มถนนตามประเภทรถ",
+        "สมมติฐานพฤติกรรมและการทดสอบ",
+        "daypart · 7×24 · ฤดูกาล",
+        "บริบทและตัวตรวจ"
+      ],
+      "out": [
+        "RoadDNA (เจ้าของ 5 ธ.ค. 2569)",
+        "การผูกกับ Yolk หรือ Locale Insight",
+        "ข้อมูลเชิงพาณิชย์ที่ต้องมีสัญญา (D-08)"
+      ]
+    },
+    "sources": [
+      {
+        "id": "SRC-REPO-ROAD",
+        "kind": "repo",
+        "ref": "montri-th/road",
+        "commit": "bb911645b25def96b6e116937c1994c1094d3848",
+        "note": "main · release 0.4.2",
+        "observedAt": "2026-12-05",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-REPO-PROD",
+        "kind": "repo",
+        "ref": "theshifters/landometer",
+        "commit": "cb2d89b86f09f724a3ba083d3867d51858525734",
+        "note": "master · 2026-12-03",
+        "observedAt": "2026-12-05",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-DOH-AADT2568",
+        "kind": "file",
+        "ref": "doh-aadt-2568.csv",
+        "sha256": "899fa137f05d5eee887550e68784f845234007fc65af4bf069e3c0db65bc6330",
+        "title": "ปริมาณจราจรบนทางหลวง 2568",
+        "provider": "กรมทางหลวง",
+        "url": "https://gdcatalog.go.th/dataset/gdpublish-traf62",
+        "license": "ยังไม่บันทึกใน 07_SOURCES ของ research master",
+        "observedAt": "2026-12-04",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-DRR-AADT2570",
+        "kind": "file",
+        "ref": "2570_traffic_aadt_drr.csv",
+        "sha256": "f1d826bb0b28d8893565d0a5440dfb81765149a10297af8abe41ebb2fbc97e8b",
+        "title": "ปริมาณจราจรเฉลี่ยรายวันตลอดปีงบประมาณ 2570 บนโครงข่ายทางหลวงชนบท",
+        "provider": "กรมทางหลวงชนบท",
+        "url": "https://dataportal.drr.go.th/dataset/aadt1",
+        "license": "Open Data Common",
+        "observedAt": "2026-12-05",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-EXAT-CAR2568",
+        "kind": "file",
+        "ref": "Traffic_EXAT_RouteByVehicleFY2568_20261204.json",
+        "sha256": "96f76e0f8578c21589ec5a1806c6a193f9a5ce4f70e989cef4cb821e9f72d644",
+        "title": "สถิติปริมาณจราจรจำแนกตามประเภทรถ ปีงบประมาณ 2568",
+        "provider": "การทางพิเศษแห่งประเทศไทย",
+        "url": "https://datagov.mot.go.th/th/dataset/traffic-stat-bycar",
+        "license": "Creative Commons Attributions (ตาม MOT Data Catalog)",
+        "observedAt": "2026-12-04",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-BMA-INT-202609",
+        "kind": "file",
+        "ref": "Traffic_BMA_Intersections202609_20261204.xlsx",
+        "sha256": "76f7ecf381e8e866841e795eb82cbc9b95ca0e1cefc748d3285bc3285ad72e02",
+        "title": "ปริมาณจราจรบริเวณทางแยกในเขตกรุงเทพมหานคร ประจำเดือนกันยายน 2569",
+        "provider": "สำนักการจราจรและขนส่ง กรุงเทพมหานคร",
+        "url": "https://traffic.bangkok.go.th/re_intersection/intersection/intersection.html",
+        "license": "ไม่ระบุ (License not specified)",
+        "observedAt": "2026-12-04",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-BMA-INT-202610",
+        "kind": "file",
+        "ref": "Traffic_BMA_Intersections202610_20261204.xlsx",
+        "sha256": "d65631e8ac3d261c8410faf474f482036cd5de34ea72a31894828209c356a2c8",
+        "title": "ปริมาณจราจรบริเวณทางแยกในเขตกรุงเทพมหานคร ประจำเดือนตุลาคม 2569",
+        "provider": "สำนักการจราจรและขนส่ง กรุงเทพมหานคร",
+        "url": "https://traffic.bangkok.go.th/re_intersection/intersection/intersection.html",
+        "license": "ไม่ระบุ (License not specified)",
+        "observedAt": "2026-12-04",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-PTY-TRAFFIC",
+        "kind": "file",
+        "ref": "Pattaya_Road_TrafficCombined_20261204.csv",
+        "sha256": "ae850f9b224ccde1356d6d94e36e92a8be0d6ec6b81727be42bdc85d83bcc255",
+        "title": "ชุดข้อมูลปริมาณรถ (รายแยก × เดือน ปี 2567–2568)",
+        "provider": "สำนักช่าง เมืองพัทยา · ฝ่ายระบบการจราจร",
+        "url": "https://data.pattaya.go.th/dataset/112",
+        "license": "Open Data Common (ตาม Pattaya Data Platform)",
+        "observedAt": "2026-12-04",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-WEB-DRR-DICT",
+        "kind": "web",
+        "ref": "https://datagov.mot.go.th/en/dataset/aadt1",
+        "title": "Data dictionary ของตาราง AADT ทช.",
+        "observedAt": "2026-12-05",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-WEB-ARX",
+        "kind": "web",
+        "ref": "https://www.mayotte.developpement-durable.gouv.fr/IMG/pdf/classes_de_vehicules_vrx.pdf",
+        "title": "ตารางรหัส MC SV SVT TB2 … DRT ของระบบจำแนกตามเพลา (ARX)",
+        "observedAt": "2026-12-05",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-WEB-MOTORWAY",
+        "kind": "web",
+        "ref": "https://datagov.mot.go.th/en/dataset/fee-traffic-motorway",
+        "title": "ปริมาณการจราจรบนทางหลวงพิเศษระหว่างเมือง (รายด่าน รายเดือน)",
+        "license": "License not specified",
+        "observedAt": "2026-12-05",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-WEB-DLT",
+        "kind": "web",
+        "ref": "https://datagov.mot.go.th/en/dataset/dataset_1_1_04",
+        "title": "สถิติจำนวนรถจดทะเบียนสะสม (กรมการขนส่งทางบก)",
+        "license": "Open Data Common",
+        "observedAt": "2026-12-05",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-WEB-VK",
+        "kind": "web",
+        "ref": "https://datagov.mot.go.th/en/dataset/vk",
+        "title": "รายงานปริมาณการเดินทางบนทางหลวง (คัน-กิโลเมตร แยกประเภทรถ จังหวัด ประเภททางหลวง)",
+        "observedAt": "2026-12-05",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-WEB-CONGESTION-INDEX",
+        "kind": "web",
+        "ref": "https://datagov.mot.go.th/en/dataset/index-traffic-route",
+        "title": "ดัชนีการจราจรติดขัดและความหนาแน่นจราจร",
+        "observedAt": "2026-12-05",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-WEB-LONGDO-TERMS",
+        "kind": "web",
+        "ref": "https://map.longdo.com/api/terms",
+        "title": "Longdo Map API Terms of Use",
+        "observedAt": "2026-12-05",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-WEB-GOOGLE-TERMS",
+        "kind": "web",
+        "ref": "https://cloud.google.com/maps-platform/terms/maps-service-terms",
+        "title": "Google Maps Platform Service Specific Terms",
+        "observedAt": "2026-12-05",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-WEB-WAZE",
+        "kind": "web",
+        "ref": "https://support.google.com/waze/partners/answer/10618035",
+        "title": "Waze for Cities: Get traffic data with the Waze Data Feed",
+        "observedAt": "2026-12-05",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-WEB-TOMTOM-SRTI",
+        "kind": "web",
+        "ref": "https://developer.tomtom.com/documentation-assets/TomTom_SRTI_API_Terms_and_Conditions_Final_September_2022.pdf",
+        "title": "TomTom Safety Related Traffic Information API terms (2022)",
+        "observedAt": "2026-12-05",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-WEB-TOMTOM-TERMS",
+        "kind": "web",
+        "ref": "https://developer.tomtom.com/terms-and-conditions",
+        "title": "TomTom License Agreement (Maps APIs)",
+        "observedAt": "2026-12-05",
+        "note": "หน้าเงื่อนไขฉบับเต็มแสดงด้วยสคริปต์ อ่านข้อเรื่องการเก็บข้อมูลไม่ครบในรอบนี้",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-LDS",
+        "kind": "normative",
+        "ref": "Landometer-Design-System-v0.9.7.md",
+        "documentId": "lds-0.9.7-landometer-standalone-r1",
+        "release": "v0.9.7-owner.1",
+        "revision": "standalone-0.9.7-r1",
+        "colorSetId": "color-srgb-10",
+        "sha256": "d3085cbc0a50195f1cbf0c77b1d77c0d19b84364daf2948eb367348d65432d96",
+        "publication": "public"
+      },
+      {
+        "id": "SRC-LIP",
+        "kind": "normative",
+        "ref": "Location-Intelligence-Profile-for-LDS-v0.9.7.md",
+        "documentId": "location-intelligence-profile-lds-0.9.7-r1",
+        "sha256": "5d4856041709735d3a04d4a510a88b551df86c211fdcab8a0707e8fe7c9efc3b",
+        "publication": "public"
+      }
+    ],
+    "edition": "public"
+  },
+  "decision": {
+    "ownerDecisions": [
+      {
+        "id": "D-00a",
+        "question": "แผนนี้ทำเรื่องอะไร และส่งในรูปแบบไหน",
+        "options": [],
+        "recommendation": null,
+        "blocks": [],
+        "status": "decided",
+        "decision": "แผนลงมือเรื่องจำนวนรถแยกประเภทกับการบริโภคของร้านค้า เป็น .md ที่คนอ่านและเครื่องอ่านได้",
+        "ownerWords": "ทำข้อ 2 และ ปรับปรุงเรื่องข้อมูลปริมาณจราจร อยากให้นับจำนวนรถ แยกประเภท เพราะน่าจะมีผลต่อ การบริโภคของร้านค้าในทำเลต่างๆ ต่างกัน เช่น รถยนนั่งส่วนบุคคล กับ รถบรรทุก กับรถมอเตอร์ไซค์ ก็น่าจะต้องการซื้อของต่างกัน พี่ช่วยทำแผนไปในแนวทางนี้ให้หน่อย เป็น implementation plan .md ทั้ง human + machine readable",
+        "decidedBy": "Montri",
+        "decidedAt": "2026-12-05T11:23+07:00",
+        "delegatedToAuthor": false,
+        "rejectedAlternatives": [],
+        "meaning": "“ทำข้อ 2” คือการตัดเส้นซ้ำของถนน OSM ซึ่งออกแล้วในรุ่น 0.4.1 ไม่อยู่ในแผนนี้",
+        "openRisk": null,
+        "condition": null
+      },
+      {
+        "id": "D-00b",
+        "question": "RoadDNA อยู่ในแผนนี้หรือไม่",
+        "options": [],
+        "recommendation": null,
+        "blocks": [],
+        "status": "decided",
+        "decision": "ไม่อยู่ในแผนนี้ ทำทีหลัง",
+        "ownerWords": "roaddna ค่อยไปทำทีหลังตามที่พี่แนะนำไม่ต้องอยู่ในแผนนี้",
+        "decidedBy": "Montri",
+        "decidedAt": "2026-12-05T11:23+07:00",
+        "delegatedToAuthor": false,
+        "rejectedAlternatives": [],
+        "meaning": "ไม่มีงานด้านการเข้าถึงถนนแบบ RoadDNA ในทุกระยะของแผน",
+        "openRisk": null,
+        "condition": null
+      },
+      {
+        "id": "D-00c",
+        "question": "ลำดับความสำคัญของงาน",
+        "options": [],
+        "recommendation": null,
+        "blocks": [],
+        "status": "decided",
+        "decision": "ประเภทรถและกลุ่มรูปแบบอุปสงค์ก่อน แล้วจึงจังหวะเวลา (daypart · 7×24 · ฤดูกาล)",
+        "ownerWords": "ใน road เราเน้นวิเคราะห์ traffic แยกประเภท แยกกลุ่ม demand pattern on behavior ก่อนดีกว่า รวมทั้งถ้าสามารถลงลึกถึง temporal, daypart, 7x24, seasonality ได้ด้วยก็จะดีมากๆ",
+        "decidedBy": "Montri",
+        "decidedAt": "2026-12-05T11:23+07:00",
+        "delegatedToAuthor": false,
+        "rejectedAlternatives": [],
+        "meaning": "ระยะ 0–2 คือประเภทรถและกลุ่ม · ระยะ 3 คือเวลา",
+        "openRisk": null,
+        "condition": null
+      },
+      {
+        "id": "D-00d",
+        "question": "แผนที่ถนนของ กทม. บนหน้า Road",
+        "options": [],
+        "recommendation": null,
+        "blocks": [],
+        "status": "decided",
+        "decision": "แสดงแนวถนน กทม. ชั้น 0 และ 1 อีกครั้งตั้งแต่รุ่น 0.5.0 · เดิมเอาลงตั้งแต่รุ่น 0.3.2 ตามคำเจ้าของ “เอาลง” (5 ธ.ค. 2569 09.10 น.)",
+        "ownerWords": "ทำเลย ว่าแต่ทำไมต้องทำหนังสือถึง กทม ถึงพัทยา ผมไม่เข้าใจ ถ้าขออนุมัติใช้ข้อมูลเฉยๆคือไม่ต้องขอ ใช้ได้เลย ผมอนุมัติ เพราะเค้าเป็นข้อมูลเปิดอยู่แล้ว และ ถ้าขอข้อมูลเพิ่มยังไม่ต้องขอเพราะเค้าไม่ให้หรอก",
+        "decidedBy": "Montri",
+        "decidedAt": "2026-12-05T23:32+07:00",
+        "delegatedToAuthor": false,
+        "rejectedAlternatives": [],
+        "meaning": "เจ้าของถือว่าเป็นข้อมูลเปิด ใช้ได้โดยไม่ต้องขอ · ระบุหน่วยงานเจ้าของข้อมูลและวันที่ทุกจุด และเอาออกเมื่อหน่วยงานขอ · ยอดนับทางแยก (T-34) ไม่ผูกกับแนวถนน เพราะเป็นยอดรายขาทางเข้า ไม่ใช่ปริมาณของเส้น",
+        "openRisk": "หน้าเผยแพร่ไม่ระบุเงื่อนไขการใช้ซ้ำ ถ้าหน่วยงานขอให้เอาออกต้องเอาออก",
+        "condition": null
+      },
+      {
+        "id": "D-01",
+        "question": "เทียบสัดส่วนรถข้ามชุด (ทล. · ทช. · กทพ.) บนหน้าเดียวหรือไม่",
+        "options": [
+          "A: ไม่เทียบ แสดงทีละชุดเหมือนปริมาณจราจร",
+          "B: เทียบเฉพาะสัดส่วนรถหนักแบบไม่รวมจักรยานยนต์ พร้อมป้าย “ค่าใกล้เคียง วิธีนับต่างกัน”"
+        ],
+        "recommendation": "A ในรุ่นแรก",
+        "blocks": [],
+        "status": "decided",
+        "decision": "A: ไม่เทียบข้ามชุด แสดงสัดส่วนประเภทรถทีละชุดเหมือนปริมาณจราจร",
+        "ownerWords": "ทำตามที่พี่แนะนำไปเลย ผมตัดสินใจไม่ถูก",
+        "decidedBy": "Montri (มอบให้ผู้เขียนเลือกตามข้อเสนอ)",
+        "decidedAt": "2026-12-05T22:11+07:00",
+        "delegatedToAuthor": true,
+        "rejectedAlternatives": [
+          {
+            "option": "B",
+            "why": "แต่ละหน่วยงานแบ่งประเภทรถและนับจักรยานยนต์ต่างกัน (F-07) ตัวเลขที่วางเคียงกันชวนให้เทียบตรง ๆ ทั้งที่ฐานต่างกัน"
+          }
+        ],
+        "meaning": "ตัด T-13 (มุมมองเทียบข้ามชุด) ออกจากแผนนี้ · ถ้าต้องการเทียบภายหลัง ให้เปิดคำตัดสินใหม่",
+        "openRisk": "ผู้ใช้อาจเทียบตัวเลขข้ามชุดเองจากแผง แผงจึงบอกตัวหารของแต่ละชุดทุกครั้ง (T-10)",
+        "condition": null
+      },
+      {
+        "id": "D-02",
+        "question": "สเกลสีของเส้นในโหมด “สัดส่วนรถหนัก”",
+        "options": [
+          "A: LDS tradeoff (ไดเวอร์จิ้ง) รอบค่ากลางที่ประกาศ = สัดส่วนรถหนักของทั้งชุดถ่วงด้วยปริมาณ",
+          "B: count เป็นข้อยกเว้นแบบเดียวกับ Commercial District",
+          "C: ไม่มีโหมดสีจนกว่า LDS รุ่นถัดไปจะมีสเกลสำหรับสัดส่วน"
+        ],
+        "recommendation": "A",
+        "blocks": [],
+        "status": "decided",
+        "decision": "A: สเกล tradeoff ของ LDS 0.9.7 (ไดเวอร์จิ้ง) รอบค่ากลางที่ประกาศ = สัดส่วนรถหนักของชุดนั้นถ่วงด้วยปริมาณ",
+        "ownerWords": "ทำตามที่พี่แนะนำไปเลย ผมตัดสินใจไม่ถูก",
+        "decidedBy": "Montri (มอบให้ผู้เขียนเลือกตามข้อเสนอ)",
+        "decidedAt": "2026-12-05T22:11+07:00",
+        "delegatedToAuthor": true,
+        "rejectedAlternatives": [
+          {
+            "option": "B",
+            "why": "สเกล count ใช้กับจำนวน การใช้กับสัดส่วนต้องเป็นข้อยกเว้น ขณะที่ A ตรงกับความหมายของข้อมูล คือสัดส่วนที่อ่านเทียบค่ากลาง"
+          },
+          {
+            "option": "C",
+            "why": "ผู้ใช้จะเห็นสัดส่วนได้แค่ในแผงและกราฟ ทั้งที่ A ใช้สเกลของ LDS 0.9.7 ได้ทันที"
+          }
+        ],
+        "meaning": "T-12 เริ่มได้เมื่อ T-10 merge แล้ว ไม่มีเงื่อนไขค้าง",
+        "openRisk": "ค่ากลางต่างกันตามชุด คำอธิบายสีจึงต้องบอกค่ากลางของชุดที่แสดงทุกครั้ง",
+        "condition": null
+      },
+      {
+        "id": "D-03",
+        "question": "ข้อความที่โยงกลุ่มถนนกับการซื้อของ ขึ้นหน้าเว็บเมื่อไร",
+        "options": [
+          "A: ไม่ขึ้นจนกว่าผลศึกษา T-22 เสร็จและเจ้าของอ่านแล้ว",
+          "B: ขึ้นเป็น “สมมติฐาน” พร้อมวิธีทดสอบตั้งแต่ระยะ 2"
+        ],
+        "recommendation": "A",
+        "blocks": [
+          "T-25"
+        ],
+        "status": "decided",
+        "decision": "A: ไม่ขึ้นข้อความที่โยงกลุ่มถนนกับการซื้อของ จนกว่าผลศึกษา T-22 เสร็จและเจ้าของอ่านแล้ว",
+        "ownerWords": "ทำตามที่พี่แนะนำไปเลย ผมตัดสินใจไม่ถูก",
+        "decidedBy": "Montri (มอบให้ผู้เขียนเลือกตามข้อเสนอ)",
+        "decidedAt": "2026-12-05T22:11+07:00",
+        "delegatedToAuthor": true,
+        "rejectedAlternatives": [
+          {
+            "option": "B",
+            "why": "ผู้อ่านอาจจำสมมติฐานเป็นข้อเท็จจริง และกติกาของ CityMETER ห้ามอ้างเกินหลักฐาน"
+          }
+        ],
+        "meaning": "หน้าเว็บแสดงกลุ่มถนน (Benchmark interpretation) ได้ตั้งแต่ T-23 โดยไม่พูดเรื่องการซื้อ · T-25 รอเงื่อนไข",
+        "openRisk": "ไม่มี",
+        "condition": {
+          "th": "ผลศึกษา T-22 เสร็จ และเจ้าของอ่านแล้วอนุญาตข้อความทีละสมมติฐาน",
+          "status": "pending",
+          "owner": "Montri"
+        }
+      },
+      {
+        "id": "D-04",
+        "question": "ใช้ประวัติความเร็ว TomTom ของ production (บางเขตของ กทม.) บนหน้าสาธารณะ",
+        "options": [
+          "A: เจ้าของตรวจสัญญา TomTom ที่ production ใช้ก่อน ถ้าอนุญาตจึงทำ T-32 และ T-33",
+          "B: ใช้ภายในองค์กรเท่านั้น",
+          "C: ไม่ใช้"
+        ],
+        "recommendation": "A",
+        "blocks": [
+          "T-32",
+          "T-33"
+        ],
+        "status": "decided",
+        "decision": "A: ตรวจสัญญา TomTom ที่ production ใช้ก่อน ถ้าอนุญาตจึงทำ T-32 และ T-33",
+        "ownerWords": "ทำตามที่พี่แนะนำไปเลย ผมตัดสินใจไม่ถูก",
+        "decidedBy": "Montri (มอบให้ผู้เขียนเลือกตามข้อเสนอ)",
+        "decidedAt": "2026-12-05T22:11+07:00",
+        "delegatedToAuthor": true,
+        "rejectedAlternatives": [
+          {
+            "option": "B",
+            "why": "ใช้ภายในองค์กรอย่างเดียวไม่ตอบโจทย์หน้า Road ที่เป็นเดโมสาธารณะ และยังต้องรู้สัญญาอยู่ดี"
+          },
+          {
+            "option": "C",
+            "why": "ตัดข้อมูลรายชั่วโมงชุดเดียวที่มีอยู่แล้วทิ้ง ก่อนรู้ว่าสัญญาอนุญาตหรือไม่"
+          }
+        ],
+        "meaning": "T-32 และ T-33 ยังไม่เริ่มจนกว่าผลตรวจสัญญาจะอนุญาต",
+        "openRisk": "X-04: ข้อเรื่องการเก็บประวัติในเงื่อนไขสาธารณะยังอ่านไม่ครบ",
+        "condition": {
+          "th": "ผู้ถือบัญชี TomTom ของ production ยืนยันว่าสัญญาอนุญาตให้เก็บประวัติและแสดงกราฟสรุปบนหน้าสาธารณะ",
+          "status": "pending",
+          "owner": "Montri หรือทีม production ที่ถือบัญชี TomTom"
+        }
+      },
+      {
+        "id": "D-05",
+        "question": "ทำกราฟ 7×24 และรายเดือนจากรายงานเหตุ (iTIC ผ่าน Longdo) บนหน้าสาธารณะ",
+        "options": [
+          "A: ยืนยันสิทธิ์กับผู้ให้ข้อมูลก่อน ระหว่างนี้คงชั้นจุดแบบเดิม",
+          "B: แสดงกราฟที่อ่านจาก production ตอนผู้ใช้เปิด ไม่เก็บไฟล์ พร้อมป้ายแหล่ง"
+        ],
+        "recommendation": "A",
+        "blocks": [
+          "T-31"
+        ],
+        "status": "decided",
+        "decision": "A: ยืนยันสิทธิ์กับผู้ให้ข้อมูลก่อน ระหว่างนี้คงชั้นจุดแบบเดิม",
+        "ownerWords": "ทำตามที่พี่แนะนำไปเลย ผมตัดสินใจไม่ถูก",
+        "decidedBy": "Montri (มอบให้ผู้เขียนเลือกตามข้อเสนอ)",
+        "decidedAt": "2026-12-05T22:11+07:00",
+        "delegatedToAuthor": true,
+        "rejectedAlternatives": [
+          {
+            "option": "B",
+            "why": "กราฟที่อ่านจาก production ตอนเปิดก็ยังเป็นการเผยแพร่ผลสรุปจากข้อมูลนั้น และเงื่อนไข API ที่อ่านได้ให้ใช้เพื่อแสดงจุดบนแผนที่ (X-01)"
+          }
+        ],
+        "meaning": "T-31 ยังไม่เริ่ม · ชั้นจุดรายงานเหตุคงแบบเดิม",
+        "openRisk": "X-01: เงื่อนไข API ให้ใช้เพื่อแสดงจุดบนแผนที่",
+        "condition": {
+          "th": "ผู้ให้ข้อมูลรายงานเหตุ (iTIC ผ่าน Longdo) ยืนยันเป็นลายลักษณ์อักษรว่าทำกราฟสรุปตามเวลาบนหน้าสาธารณะได้",
+          "status": "pending",
+          "owner": "Montri"
+        }
+      },
+      {
+        "id": "D-06",
+        "question": "ขออนุญาตแหล่งที่ไม่ระบุสัญญาอนุญาต: ทางแยก กทม. (สจส.) และมอเตอร์เวย์รายเดือน (ทล.)",
+        "options": [
+          "A: ส่งหนังสือขออนุญาต (เพิ่มในหนังสือถึง กทม. ที่ร่างไว้ และฉบับใหม่ถึง ทล.)",
+          "B: ใช้ภายในองค์กรเท่านั้น",
+          "C: ใช้บนหน้าสาธารณะได้เลยโดยไม่ขออนุญาต (เจ้าของถือว่าเป็นข้อมูลเปิด)"
+        ],
+        "recommendation": "A",
+        "blocks": [],
+        "status": "decided",
+        "decision": "C: ใช้ได้เลยโดยไม่ส่งหนังสือ · เจ้าของถือว่าเป็นข้อมูลเปิดและอนุมัติเอง (22.11 น. เคยเลือก A ตามข้อเสนอ)",
+        "ownerWords": "ทำเลย ว่าแต่ทำไมต้องทำหนังสือถึง กทม ถึงพัทยา ผมไม่เข้าใจ ถ้าขออนุมัติใช้ข้อมูลเฉยๆคือไม่ต้องขอ ใช้ได้เลย ผมอนุมัติ เพราะเค้าเป็นข้อมูลเปิดอยู่แล้ว และ ถ้าขอข้อมูลเพิ่มยังไม่ต้องขอเพราะเค้าไม่ให้หรอก",
+        "decidedBy": "Montri",
+        "decidedAt": "2026-12-05T23:32+07:00",
+        "delegatedToAuthor": false,
+        "rejectedAlternatives": [
+          {
+            "option": "A",
+            "why": "เจ้าของ: ข้อมูลเปิดอยู่แล้ว ไม่ต้องขอ (หนังสือที่ร่างไว้ไม่ส่ง)"
+          },
+          {
+            "option": "B",
+            "why": "หน้า Road จะไม่มีประเภทรถรายช่วงเวลาเลย เพราะทางแยก กทม. เป็นแหล่งเดียวที่มี (F-09)"
+          }
+        ],
+        "meaning": "T-34 และ T-36 เริ่มได้ · หน้าเว็บบอกว่าแหล่งไม่ระบุเงื่อนไขการใช้ซ้ำและใช้ตามการตัดสินของเจ้าของ · เอาออกเมื่อหน่วยงานขอ",
+        "openRisk": "แหล่งไม่ระบุสัญญาอนุญาต ถ้าหน่วยงานขอให้เอาออกต้องเอาออก",
+        "condition": null
+      },
+      {
+        "id": "D-07",
+        "question": "ค่าศูนย์ในข้อมูลรถรายแยกของพัทยา",
+        "options": [
+          "A: ถามเมืองพัทยา ระหว่างนี้ถือศูนย์เป็น “ไม่มีข้อมูล” และไม่ทำฤดูกาล",
+          "B: ใช้เฉพาะแยกที่ครบ 12 เดือนในปี 2567 พร้อมป้าย"
+        ],
+        "recommendation": "A",
+        "blocks": [],
+        "status": "decided",
+        "decision": "B: ไม่ถามเมืองพัทยา · ค่าศูนย์ถือเป็น “ไม่ทราบ” ไม่ใช่ศูนย์ · ฤดูกาลใช้เฉพาะแยกที่มีค่าไม่เป็นศูนย์ครบ 12 เดือนในปีนั้น พร้อมป้าย (22.11 น. เคยเลือก A ตามข้อเสนอ)",
+        "ownerWords": "ทำเลย ว่าแต่ทำไมต้องทำหนังสือถึง กทม ถึงพัทยา ผมไม่เข้าใจ ถ้าขออนุมัติใช้ข้อมูลเฉยๆคือไม่ต้องขอ ใช้ได้เลย ผมอนุมัติ เพราะเค้าเป็นข้อมูลเปิดอยู่แล้ว และ ถ้าขอข้อมูลเพิ่มยังไม่ต้องขอเพราะเค้าไม่ให้หรอก",
+        "decidedBy": "Montri",
+        "decidedAt": "2026-12-05T23:32+07:00",
+        "delegatedToAuthor": false,
+        "rejectedAlternatives": [
+          {
+            "option": "A",
+            "why": "เจ้าของ: ไม่ต้องขอข้อมูลเพิ่ม เพราะหน่วยงานคงไม่ให้"
+          }
+        ],
+        "meaning": "T-35 เริ่มได้",
+        "openRisk": "เดือนที่ไม่เป็นศูนย์ก็อาจเป็นเดือนไม่เต็ม (สว่างฟ้า ม.ค.–ก.พ. 2567) กราฟจึงบอกว่าเป็นค่าตามแหล่งที่ยังไม่ยืนยันความครบ",
+        "condition": null
+      },
+      {
+        "id": "D-08",
+        "question": "แหล่งเชิงพาณิชย์หรือพันธมิตร (Longdo traffic, TomTom analytics, HERE, Waze for Cities ผ่านหน่วยงานรัฐ)",
+        "options": [
+          "A: ไม่อยู่ในแผนนี้ ทบทวนหลังระยะ 2",
+          "B: เริ่มคุยตอนนี้"
+        ],
+        "recommendation": "A",
+        "blocks": [],
+        "status": "decided",
+        "decision": "A: ไม่อยู่ในแผนนี้ ทบทวนหลังผ่านประตู G-2",
+        "ownerWords": "ทำตามที่พี่แนะนำไปเลย ผมตัดสินใจไม่ถูก",
+        "decidedBy": "Montri (มอบให้ผู้เขียนเลือกตามข้อเสนอ)",
+        "decidedAt": "2026-12-05T22:11+07:00",
+        "delegatedToAuthor": true,
+        "rejectedAlternatives": [
+          {
+            "option": "B",
+            "why": "ผลของระยะ 2 จะบอกก่อนว่าข้อมูลแบบไหนช่วยตัดสินใจได้จริง จึงยังไม่ควรผูกสัญญาหรือเปิดการเจรจา"
+          }
+        ],
+        "meaning": "ไม่มีงานในแผนนี้ · ทบทวนเมื่อผ่าน G-2",
+        "openRisk": "ไม่มี",
+        "condition": null
+      }
+    ]
+  },
+  "repo": {
+    "name": "montri-th/road",
+    "url": "https://github.com/montri-th/road",
+    "baseCommit": "bb911645b25def96b6e116937c1994c1094d3848",
+    "baseRelease": "0.4.2",
+    "defaultBranch": "main",
+    "review": "GitHub pull request (ใช้ REST API: gh api repos/montri-th/road/pulls)",
+    "branching": "หนึ่งงาน = หนึ่ง pull request เข้า branch ของรุ่น release/<version> · งานออกรุ่นเปิด pull request จาก release/<version> เข้า main · การ merge เข้า main คือการเผยแพร่ (GitHub Pages และ Cloudflare Pages)",
+    "localOutputs": "handoff/handoff-manifest.json และ evidence/live-attestation.json สร้างในเครื่องและอยู่ใน .gitignore (ไม่ commit)",
+    "qualityGates": [
+      "npm test",
+      "npm run build:data -- --master <xlsx> --lines <dir> --logos <dir> --raw <dir> (ผลเดิมทุกไบต์ยกเว้นส่วนที่งานเปลี่ยน)",
+      "node scripts/build-handoff.mjs",
+      "npm run verify:live (หลังเผยแพร่)",
+      "เดินหน้าจริงใน Chrome: ไทย/อังกฤษ · 393 px/desktop · สว่าง/มืด · window.__citymeterI18n.missing ว่าง"
+    ],
+    "publish": "https://citymeter.pages.dev/road/ (Cloudflare Pages ผ่าน montri-th/citymeter-pages-deploy workflow cloudflare-pages.yml publish=true) และ https://montri-th.github.io/road/",
+    "otherRepos": [
+      {
+        "name": "theshifters/landometer",
+        "commit": "cb2d89b86f09f724a3ba083d3867d51858525734",
+        "review": "GitLab merge request (gitlab.smartshift.co.th)",
+        "qualityGates": [
+          "./gradlew compileKotlin test"
+        ],
+        "note": "แผนนี้แตะ production เฉพาะ T-32 ซึ่งรอผลตรวจสัญญา TomTom (D-04)"
+      }
+    ]
+  },
+  "surfaces": [
+    {
+      "id": "S-PAGE",
+      "th": "หน้า Road สาธารณะ (citymeter.pages.dev/road)",
+      "auth": "ไม่มี",
+      "writes": "ไม่มี",
+      "cache": "Cloudflare เก็บไฟล์ได้ราว 7 วัน (s-maxage=604800) · ไฟล์ที่เลิกเผยแพร่ต้องมีไฟล์แทนที่",
+      "analytics": "ไม่มี",
+      "rules": "noindex · ไทย/อังกฤษ · LDS 0.9.7"
+    },
+    {
+      "id": "S-PANEL",
+      "th": "แผงระเบียน สายทาง และภาพรวม",
+      "auth": "ไม่มี",
+      "writes": "ไม่มี",
+      "cache": "—",
+      "analytics": "ไม่มี",
+      "rules": "ตัวเลขทุกตัวมีหน่วย ปี แหล่ง ขอบเขต"
+    },
+    {
+      "id": "S-CHART",
+      "th": "ถาดกราฟและตาราง",
+      "auth": "ไม่มี",
+      "writes": "ไม่มี",
+      "cache": "—",
+      "analytics": "ไม่มี",
+      "rules": "บอก “30 แรกจาก N” · ทีละชุด"
+    },
+    {
+      "id": "S-MAP",
+      "th": "เส้น แท่ง และหมุดบนแผนที่",
+      "auth": "ไม่มี",
+      "writes": "ไม่มี",
+      "cache": "—",
+      "analytics": "ไม่มี",
+      "rules": "สีข้อมูลจาก LUT 41 ค่าเท่านั้น"
+    },
+    {
+      "id": "S-PROD-API",
+      "th": "API ของ CityMETER production ที่หน้าเรียกตอนผู้ใช้เปิดชั้น",
+      "auth": "ไม่มี (สาธารณะ)",
+      "writes": "ไม่มี",
+      "cache": "ไม่เก็บผลใน repo",
+      "analytics": "ไม่มี",
+      "rules": "landometer.com อยู่ใน connect-src ของ CSP แล้ว · ล้มแล้วบอกบนหน้า (PARTIAL)"
+    },
+    {
+      "id": "S-DOCS",
+      "th": "เอกสารใน repo สาธารณะ (README, DATA_METHOD, AGENTS, docs/traffic-plan)",
+      "auth": "ไม่มี",
+      "writes": "ผ่าน pull request",
+      "cache": "—",
+      "analytics": "ไม่มี",
+      "rules": "ห้ามมีลิงก์ Drive/Docs path ในเครื่อง หรือตัวเลขจาก production"
+    },
+    {
+      "id": "S-INTERNAL",
+      "th": "ฉบับภายใน (Drive · Project)",
+      "auth": "บัญชีองค์กร",
+      "writes": "เจ้าของ",
+      "cache": "—",
+      "analytics": "—",
+      "rules": "มีข้อค้นพบจาก production ได้"
+    }
+  ],
+  "facts": [
+    {
+      "id": "F-01",
+      "statement": "ตาราง ทล. ปี 2568 มี 2,739 แถว (จุดสำรวจ) และ 10 ประเภทรถรวมกันเท่ากับคอลัมน์ “รวม” ครบ 2,739 จาก 2,739 แถว · “สามล้อเครื่องและจักรยานยนต์” และ “จักรยาน 2 ล้อ และ จักรยาน 3 ล้อ” อยู่นอกยอดรวม",
+      "dataset": "ปริมาณจราจรบนทางหลวง 2568 (doh-aadt-2568.csv)",
+      "source": "กรมทางหลวง",
+      "date": "ปี 2568 · ไฟล์ตรวจ 4 ธ.ค. 2569",
+      "boundary": "จุดสำรวจบนทางหลวงในความรับผิดชอบของ ทล. ทั่วประเทศ",
+      "evidenceLabel": "Observed fact",
+      "publication": "public",
+      "check": "plan/facts.py doh()",
+      "sourceRefs": [
+        "SRC-DOH-AADT2568"
+      ]
+    },
+    {
+      "id": "F-02",
+      "statement": "สัดส่วนจักรยานยนต์ (รวมสามล้อเครื่อง) ต่อรถที่นับทั้งหมดของ ทล. มีควอร์ไทล์ 14.1 / 20.1 / 26.3% สูงสุด 79.3%",
+      "dataset": "ปริมาณจราจรบนทางหลวง 2568",
+      "source": "กรมทางหลวง · คำนวณจากคอลัมน์ของแหล่ง",
+      "date": "ปี 2568",
+      "boundary": "2,739 จุดสำรวจ ทั่วประเทศ",
+      "evidenceLabel": "Observed fact",
+      "publication": "public",
+      "check": "plan/facts.py doh()",
+      "sourceRefs": [
+        "SRC-DOH-AADT2568"
+      ]
+    },
+    {
+      "id": "F-03",
+      "statement": "คอลัมน์ “% ของยานยนต์หนัก” ของ ทล. มีควอร์ไทล์ 6.5 / 12.6 / 21.5% สูงสุด 62.19%",
+      "dataset": "ปริมาณจราจรบนทางหลวง 2568",
+      "source": "กรมทางหลวง",
+      "date": "ปี 2568",
+      "boundary": "2,739 จุดสำรวจ",
+      "evidenceLabel": "Observed fact",
+      "publication": "public",
+      "check": "plan/facts.py doh()",
+      "sourceRefs": [
+        "SRC-DOH-AADT2568"
+      ]
+    },
+    {
+      "id": "F-04",
+      "statement": "เมื่อคำนวณสัดส่วนรถหนักเองจาก 6 ประเภท (รถโดยสารขนาดกลางและขนาดใหญ่ รถบรรทุก 6 ล้อขึ้นไป 4 ประเภท) ได้ค่าใกล้ของ ทล. (มัธยฐานต่าง −0.01 จุดร้อยละ) แต่ตรงภายใน ±0.5 จุดร้อยละเพียง 1,291 จาก 2,739 จุด — ทล. คำนวณจากฐานที่ไม่อยู่ในตาราง จึงต้องแสดงค่าของ ทล. แยกจากค่าที่เราคำนวณ",
+      "dataset": "ปริมาณจราจรบนทางหลวง 2568",
+      "source": "กรมทางหลวง · คำนวณเทียบ",
+      "date": "ปี 2568",
+      "boundary": "2,739 จุดสำรวจ",
+      "evidenceLabel": "Observed fact + Inference",
+      "publication": "public",
+      "check": "plan/facts.py doh()",
+      "sourceRefs": [
+        "SRC-DOH-AADT2568"
+      ]
+    },
+    {
+      "id": "F-05",
+      "statement": "ตาราง ทช. ปีงบ 2570 มี 3,831 แถว ใช้ได้ 3,261 สายตามกติกาเดิมของ build (พัก: ไม่มียอด 472 · รหัสผิดรูปแบบ 13 · ยอดไม่ตรงผลรวม 1 · รหัสซ้ำต่างค่า 83 แถว · ซ้ำค่าเดิม 1 แถว) · 12 รหัสประเภทรถ (MC SV SVT TB2 TB3 T4 ART3 ART4 ART5 ART6 BD DRT) รวมกันเท่ากับ sum_AADT ซึ่งนับ MC อยู่ในยอด",
+      "dataset": "ปริมาณจราจรเฉลี่ยรายวันตลอดปีงบประมาณ 2570 (2570_traffic_aadt_drr.csv)",
+      "source": "กรมทางหลวงชนบท",
+      "date": "ปีงบ 2570 · ดาวน์โหลด 5 ธ.ค. 2569",
+      "boundary": "สายทางหลวงชนบททั่วประเทศ ยอดรายสาย",
+      "evidenceLabel": "Observed fact",
+      "publication": "public",
+      "check": "plan/facts.py drr()",
+      "sourceRefs": [
+        "SRC-DRR-AADT2570"
+      ]
+    },
+    {
+      "id": "F-06",
+      "statement": "ในสาย ทช. ที่ใช้ได้ สัดส่วน MC มีควอร์ไทล์ 32.5 / 42.1 / 54.4% · รถหนัก TB2–DRT 1.7 / 4.3 / 13.0% · SV+SVT 36.9 / 49.7 / 58.7% · มี 1 สายที่ MC เป็น 100% ของยอด (ปน.5049 ต้องตรวจ)",
+      "dataset": "ปริมาณจราจรเฉลี่ยรายวันตลอดปีงบประมาณ 2570",
+      "source": "กรมทางหลวงชนบท · คำนวณจากคอลัมน์ของแหล่ง",
+      "date": "ปีงบ 2570",
+      "boundary": "3,261 สาย",
+      "evidenceLabel": "Observed fact",
+      "publication": "public",
+      "check": "plan/facts.py drr()",
+      "sourceRefs": [
+        "SRC-DRR-AADT2570"
+      ]
+    },
+    {
+      "id": "F-07",
+      "statement": "แค็ตตาล็อกของ ทช. ให้ชื่อคอลัมน์ MC…DRT แต่ไม่ให้ความหมาย · ชุดรหัสนี้ตรงกับระบบจำแนกตามเพลาของเครื่องนับรถอัตโนมัติ (ARX) ซึ่ง MC = จักรยานหรือจักรยานยนต์ · SV = รถสั้น (เก๋ง กระบะ รถตู้เล็ก) · SVT = รถสั้นลากพ่วง · TB2/TB3 = รถบรรทุกหรือรถโดยสาร 2/3 เพลา · T4 = รถบรรทุก 4 เพลา · ART3–ART6 = รถกึ่งพ่วง 3–6 เพลาขึ้นไป · BD = B-double หรือรถบรรทุกพร้อมพ่วง · DRT = road train",
+      "dataset": "Data dictionary ของตาราง AADT ทช. · ตารางรหัส ARX",
+      "source": "MOT Data Catalog · เอกสารรหัส ARX",
+      "date": "ตรวจ 5 ธ.ค. 2569",
+      "boundary": "ความหมายของรหัส",
+      "evidenceLabel": "Inference",
+      "publication": "public",
+      "check": "อ่านหน้าแค็ตตาล็อกและเอกสารรหัส",
+      "sourceRefs": [
+        "SRC-WEB-DRR-DICT",
+        "SRC-WEB-ARX"
+      ]
+    },
+    {
+      "id": "F-08",
+      "statement": "ตาราง กทพ. ปีงบ 2568 มี 7 สาย × 3 ประเภท (4 ล้อ · 6-10 ล้อ · > 10 ล้อ) หน่วยคันต่อปีงบ (จำนวนการผ่านด่าน) · สัดส่วน 4 ล้อ ต่ำสุด 86.9% (ทางพิเศษกาญจนาภิเษก(บางพลี-สุขสวัสดิ์)) สูงสุด 99.1% (อุดรรัถยา)",
+      "dataset": "สถิติปริมาณจราจรจำแนกตามประเภทรถ ปีงบ 2568",
+      "source": "การทางพิเศษแห่งประเทศไทย",
+      "date": "ปีงบ 2568",
+      "boundary": "7 สายทางพิเศษตาม API ของ กทพ.",
+      "evidenceLabel": "Observed fact",
+      "publication": "public",
+      "check": "plan/facts.py exat()",
+      "sourceRefs": [
+        "SRC-EXAT-CAR2568"
+      ]
+    },
+    {
+      "id": "F-09",
+      "statement": "ทางแยก กทม.: ก.ย. 2569 24 แยก · ต.ค. 2569 20 แยก · 6 ประเภท (รถยนต์นั่ง · ตู้/ปิคอัพ · เมล์ใหญ่ · เมล์เล็ก · บรรทุก · สามล้อ) ไม่มีจักรยานยนต์ · 3 ช่วง (เร่งด่วนเช้า (7.00 - 9.00 น.) · นอกเร่งด่วน (9.00 - 17.00 น.) · เร่งด่วนเย็น (17.00 - 19.00 น.)) · สำรวจวันเดียวต่อแยก · ไม่ระบุสัญญาอนุญาต",
+      "dataset": "ปริมาณจราจรบริเวณทางแยกในเขตกรุงเทพมหานคร",
+      "source": "สำนักการจราจรและขนส่ง กรุงเทพมหานคร",
+      "date": "ก.ย.–ต.ค. 2569 · ตรวจ 4 ธ.ค. 2569",
+      "boundary": "ทางแยกที่สำรวจในเดือนนั้น",
+      "evidenceLabel": "Observed fact",
+      "publication": "public",
+      "check": "plan/facts.py bma()",
+      "sourceRefs": [
+        "SRC-BMA-INT-202609",
+        "SRC-BMA-INT-202610"
+      ]
+    },
+    {
+      "id": "F-10",
+      "statement": "พัทยา: 31 แยก × 24 เดือน (2567–2568) ยอดรายเดือน ไม่มีประเภทรถ ไม่มีพิกัด · ค่าศูนย์ 456 แถว (2567: 156 · 2568: 300) · ปี 2568 มี 25 แยกที่ไม่มีเดือนใดเกินศูนย์ และครบ 12 เดือนเพียง 6 แยก · ปี 2567 ครบ 12 เดือน 12 แยก · แยกสว่างฟ้า ม.ค. 2567 412,639 คัน แต่ ก.พ. 25,475 คัน",
+      "dataset": "ชุดข้อมูลปริมาณรถ (Pattaya_Road_TrafficCombined)",
+      "source": "เมืองพัทยา",
+      "date": "ปีปฏิทิน 2567–2568 · ตรวจ 4 ธ.ค. 2569",
+      "boundary": "แยกในเขตเมืองพัทยาที่ฝ่ายระบบการจราจรรายงาน",
+      "evidenceLabel": "Observed fact",
+      "publication": "public",
+      "check": "plan/facts.py pattaya()",
+      "sourceRefs": [
+        "SRC-PTY-TRAFFIC"
+      ]
+    },
+    {
+      "id": "F-16",
+      "statement": "MOT Data Catalog มีปริมาณจราจรบนทางหลวงพิเศษระหว่างเมือง (มอเตอร์เวย์) รายด่าน รายเดือน ปี 2560–2567 คอลัมน์ เดือน/ปี · หมายเลขทางหลวงพิเศษ · ด่าน · ปริมาณการจราจร (คัน) ไม่แยกประเภทรถ และระบุ License not specified",
+      "dataset": "ปริมาณการจราจรบนทางหลวงพิเศษระหว่างเมือง",
+      "source": "กรมทางหลวง ผ่าน MOT Data Catalog",
+      "date": "ตรวจหน้าแค็ตตาล็อก 5 ธ.ค. 2569",
+      "boundary": "ด่านบนมอเตอร์เวย์",
+      "evidenceLabel": "Observed fact",
+      "publication": "public",
+      "check": "อ่านหน้าแค็ตตาล็อก",
+      "sourceRefs": [
+        "SRC-WEB-MOTORWAY"
+      ]
+    },
+    {
+      "id": "F-17",
+      "statement": "MOT Data Catalog มีสถิติจำนวนรถจดทะเบียนสะสม (แหล่ง: ระบบฐานข้อมูลกลางของกรมการขนส่งทางบก) สัญญาอนุญาต Open Data Common ปรับปรุงรายเดือน",
+      "dataset": "สถิติจำนวนรถจดทะเบียนสะสม",
+      "source": "กรมการขนส่งทางบก ผ่าน MOT Data Catalog",
+      "date": "ตรวจหน้าแค็ตตาล็อก 5 ธ.ค. 2569",
+      "boundary": "ประเทศ (รายจังหวัดอยู่ในเว็บสถิติของ ขบ.)",
+      "evidenceLabel": "Observed fact",
+      "publication": "public",
+      "check": "อ่านหน้าแค็ตตาล็อก",
+      "sourceRefs": [
+        "SRC-WEB-DLT"
+      ]
+    },
+    {
+      "id": "F-18",
+      "statement": "MOT Data Catalog มีรายงานปริมาณการเดินทางบนทางหลวง (คัน-กิโลเมตร) แยกตามประเภทรถ จังหวัด และประเภททางหลวง รายปี จากสำนักอำนวยความปลอดภัย กรมทางหลวง",
+      "dataset": "รายงานปริมาณการเดินทางบนทางหลวง",
+      "source": "กรมทางหลวง ผ่าน MOT Data Catalog",
+      "date": "ตรวจหน้าแค็ตตาล็อก 5 ธ.ค. 2569",
+      "boundary": "ทางหลวงของ ทล. รายจังหวัด",
+      "evidenceLabel": "Observed fact",
+      "publication": "public",
+      "check": "อ่านหน้าแค็ตตาล็อก",
+      "sourceRefs": [
+        "SRC-WEB-VK"
+      ]
+    },
+    {
+      "id": "F-19",
+      "statement": "MOT Data Catalog มีดัชนีการจราจรติดขัดและความหนาแน่นจราจรรายสายทาง จากเครื่องนับรถอัตโนมัติ 24 ชั่วโมง มากกว่า 100 วัน (ยังไม่ได้เปิดดูไฟล์)",
+      "dataset": "ดัชนีการจราจรติดขัดและความหนาแน่นจราจร",
+      "source": "MOT Data Catalog",
+      "date": "ตรวจหน้าแค็ตตาล็อก 5 ธ.ค. 2569",
+      "boundary": "รายสายทาง",
+      "evidenceLabel": "Observed fact",
+      "publication": "public",
+      "check": "อ่านหน้าแค็ตตาล็อก",
+      "sourceRefs": [
+        "SRC-WEB-CONGESTION-INDEX"
+      ]
+    },
+    {
+      "id": "F-20",
+      "statement": "ใน data/road.json ระเบียนของ กทพ. เก็บ 3 ประเภทรถไว้แล้ว (7 จาก 7 แถว · `traffic.exat[].cls`) แต่หน้าเว็บยังไม่ใช้ · แถวของ ทล. (2,181) และ ทช. (3,261) มีแค่ยอดรวม",
+      "dataset": "data/road.json",
+      "source": "montri-th/road",
+      "date": "commit bb91164 (รุ่น 0.4.2)",
+      "boundary": "ทุกแถวของ traffic.doh, traffic.drr, traffic.exat",
+      "evidenceLabel": "Observed fact",
+      "publication": "public",
+      "check": "plan/facts.py repo_facts() · grep -n cls js/*.js",
+      "sourceRefs": [
+        "SRC-REPO-ROAD"
+      ]
+    }
+  ],
+  "externalSources": [
+    {
+      "id": "X-01",
+      "name": "Longdo Traffic (iTIC)",
+      "what": "แผนที่ความติดขัดแบบสด กล้อง เหตุการณ์ ข้อมูลจราจรจาก iTIC",
+      "terms": "เงื่อนไขสาธารณะของ Longdo Map API ห้ามคัดลอกหรือเผยแพร่ Content ต่อ (ข้อ 1.2) และให้ใช้ข้อมูลที่ได้จาก API เพื่อแสดงจุดหรือข้อมูลบนภาพแผนที่เท่านั้น (ข้อ 1.6) การใช้เกินเกณฑ์ต้องใช้บริการเชิงพาณิชย์ (ข้อ 1.1) · ข้อตกลงที่ production ใช้ดึงรายงานเหตุอาจต่างจากเงื่อนไขนี้",
+      "verdict": "ใช้ได้ผ่านชั้นรายงานเหตุของ production ตามที่ทำอยู่ · กราฟสรุปตามเวลาต้องยืนยันสิทธิ์ก่อน (D-05) · ข้อมูลความติดขัดรายเส้นต้องมีข้อตกลงใหม่ (D-08)",
+      "sourceRefs": [
+        "SRC-WEB-LONGDO-TERMS"
+      ]
+    },
+    {
+      "id": "X-02",
+      "name": "Google Maps",
+      "what": "ชั้นจราจรและเวลาเดินทางของ Google",
+      "terms": "ข้อกำหนดเฉพาะบริการของ Google Maps Platform ห้ามใช้ Content ของหลาย API (เช่น Directions API) ร่วมกับแผนที่ที่ไม่ใช่ Google และจำกัดการเก็บแคช",
+      "verdict": "ไม่ใช้: หน้า Road เป็นแผนที่ MapLibre และต้องเก็บตัวเลขไว้ตรวจย้อน",
+      "sourceRefs": [
+        "SRC-WEB-GOOGLE-TERMS"
+      ]
+    },
+    {
+      "id": "X-03",
+      "name": "Waze",
+      "what": "Waze Data Feed: อุบัติเหตุ อันตราย รถติดที่คำนวณจากความเร็ว อัปเดตทุก 2 นาที",
+      "terms": "ให้เฉพาะพันธมิตรโครงการ Waze for Cities (หน่วยงานรัฐ) ผ่าน Partner Hub ไม่ใช่ API สาธารณะ",
+      "verdict": "ทางเดียวคือผ่านหน่วยงานรัฐที่เป็นพันธมิตร: ไม่อยู่ในแผนนี้ (D-08)",
+      "sourceRefs": [
+        "SRC-WEB-WAZE"
+      ]
+    },
+    {
+      "id": "X-04",
+      "name": "TomTom (ที่ production ใช้อยู่)",
+      "what": "ความเร็วและความหน่วงรายแยก (Traffic Flow) บางแยกของ กทม.",
+      "terms": "เงื่อนไข API ของ TomTom สำหรับ Safety Related Traffic Information ห้ามใช้ในผลิตภัณฑ์วิเคราะห์ย้อนหลังเชิงพาณิชย์ ส่วนข้อของ Traffic Flow API เรื่องการเก็บประวัติยังอ่านไม่ครบ",
+      "verdict": "ต้องตรวจสัญญาที่ production ใช้ก่อนเผยแพร่กราฟจากประวัตินี้ (D-04)",
+      "sourceRefs": [
+        "SRC-WEB-TOMTOM-SRTI",
+        "SRC-WEB-TOMTOM-TERMS"
+      ]
+    },
+    {
+      "id": "X-05",
+      "name": "HERE · Mapbox · ข้อมูลวิเคราะห์ของ TomTom",
+      "what": "ข้อมูลจราจรเชิงพาณิชย์และข้อมูลย้อนหลัง",
+      "terms": "ต้องมีสัญญาอนุญาตเฉพาะ",
+      "verdict": "ไม่อยู่ในแผนนี้ ทบทวนหลังระยะ 2 (D-08)",
+      "sourceRefs": []
+    },
+    {
+      "id": "X-06",
+      "name": "กรมการขนส่งทางบก (รถจดทะเบียน)",
+      "what": "รถจดทะเบียนสะสมตามประเภทรถ",
+      "terms": "Open Data Common",
+      "verdict": "ใช้เป็นบริบทระดับจังหวัดได้ (T-40) · รถจดทะเบียน ≠ รถบนถนน",
+      "sourceRefs": [
+        "SRC-WEB-DLT"
+      ]
+    },
+    {
+      "id": "X-07",
+      "name": "กรมทางหลวง: คัน-กิโลเมตร แยกประเภทรถ",
+      "what": "ปริมาณการเดินทางรายจังหวัดแยกประเภทรถ",
+      "terms": "ต้องตรวจสัญญาอนุญาตในหน้าแค็ตตาล็อก",
+      "verdict": "ใช้เป็นตัวตรวจการเทียบประเภทรถของเรา (T-41)",
+      "sourceRefs": [
+        "SRC-WEB-VK"
+      ]
+    }
+  ],
+  "dataContracts": {
+    "vehicleClasses": {
+      "version": "1",
+      "level1": [
+        {
+          "id": "light",
+          "th": "รถเล็ก (รถยนต์นั่ง รถตู้ กระบะ รถ 4 ล้อ)",
+          "en": "Light vehicles"
+        },
+        {
+          "id": "heavy",
+          "th": "รถหนัก (รถโดยสารขนาดกลางขึ้นไปและรถบรรทุกขนาดใหญ่)",
+          "en": "Heavy vehicles"
+        },
+        {
+          "id": "other",
+          "th": "อื่น ๆ ตามแหล่ง",
+          "en": "Other (as the source lists)"
+        },
+        {
+          "id": "motorcycle",
+          "th": "จักรยานยนต์",
+          "en": "Motorcycles"
+        },
+        {
+          "id": "outside",
+          "th": "นอกยอดรวมของแหล่ง (ไม่ใช่จักรยานยนต์)",
+          "en": "Outside the source total (not motorcycles)"
+        }
+      ],
+      "headerRule": "ชื่อคอลัมน์ตามแหล่งหลังตัดช่องว่างหัวท้าย (read_csv ใน scripts/build-data.py) ช่องว่างภายในชื่อคงตามไฟล์",
+      "sources": {
+        "doh": {
+          "total": "รวม",
+          "sourceHeavyPercent": "% ของยานยนต์หนัก",
+          "columns": [
+            {
+              "sourceColumn": "รถยนต์นั่ง (ไม่เกิน 7 คน)",
+              "level1": "light",
+              "level2": "car",
+              "fit": "exact",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "รถยนต์นั่ง (เกิน 7 คน)",
+              "level1": "light",
+              "level2": "van",
+              "fit": "exact",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "รถโดยสารขนาดเล็ก",
+              "level1": "light",
+              "level2": "bus_small",
+              "fit": "approx",
+              "inSourceTotal": true,
+              "note": "ค่า % ยานยนต์หนักของ ทล. ใกล้กับชุดที่ไม่รวมประเภทนี้ (F-04) จึงจัดเป็นรถเล็ก"
+            },
+            {
+              "sourceColumn": "รถโดยสารขนาดกลาง",
+              "level1": "heavy",
+              "level2": "bus",
+              "fit": "exact",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "รถโดยสารขนาดใหญ่",
+              "level1": "heavy",
+              "level2": "bus",
+              "fit": "exact",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "รถบรรทุกขนาดเล็ก ( 4 ล้อ)",
+              "level1": "light",
+              "level2": "pickup",
+              "fit": "exact",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "รถบรรทุกขนาด 2 เพลา  (6 ล้อ)",
+              "level1": "heavy",
+              "level2": "truck_rigid",
+              "fit": "exact",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "รถบรรทุกขนาด 3 เพลา (10 ล้อ)",
+              "level1": "heavy",
+              "level2": "truck_rigid",
+              "fit": "exact",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "รถบรรทุกพ่วง (มากกว่า 3 เพลา)",
+              "level1": "heavy",
+              "level2": "truck_trailer",
+              "fit": "exact",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "รถบรรทุกกึ่งพ่วง (มากกว่า 3 เพลา)",
+              "level1": "heavy",
+              "level2": "truck_trailer",
+              "fit": "exact",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "สามล้อเครื่องและจักรยานยนต์",
+              "level1": "motorcycle",
+              "level2": "motorcycle_and_tricycle",
+              "fit": "approx",
+              "inSourceTotal": false,
+              "note": "รวมสามล้อเครื่อง"
+            },
+            {
+              "sourceColumn": "จักรยาน 2 ล้อ และ จักรยาน 3 ล้อ",
+              "level1": "outside",
+              "level2": "bicycle",
+              "fit": "exact",
+              "inSourceTotal": false
+            }
+          ],
+          "shares": {
+            "composition": "light, heavy, other ÷ รวม",
+            "motorcycle": "สามล้อเครื่องและจักรยานยนต์ ÷ (รวม + สามล้อเครื่องและจักรยานยนต์)"
+          }
+        },
+        "drr": {
+          "total": "sum_AADT",
+          "columns": [
+            {
+              "sourceColumn": "MC",
+              "level1": "motorcycle",
+              "level2": null,
+              "fit": "approx",
+              "inSourceTotal": true,
+              "note": "ARX: จักรยานหรือจักรยานยนต์ (F-07)"
+            },
+            {
+              "sourceColumn": "SV",
+              "level1": "light",
+              "level2": null,
+              "fit": "approx",
+              "inSourceTotal": true,
+              "note": "ARX: รถสั้น เก๋ง กระบะ รถตู้เล็ก"
+            },
+            {
+              "sourceColumn": "SVT",
+              "level1": "light",
+              "level2": null,
+              "fit": "approx",
+              "inSourceTotal": true,
+              "note": "ARX: รถสั้นลากพ่วง"
+            },
+            {
+              "sourceColumn": "TB2",
+              "level1": "heavy",
+              "level2": null,
+              "fit": "approx",
+              "inSourceTotal": true,
+              "note": "ARX: รถบรรทุกหรือรถโดยสาร 2 เพลา"
+            },
+            {
+              "sourceColumn": "TB3",
+              "level1": "heavy",
+              "level2": null,
+              "fit": "approx",
+              "inSourceTotal": true,
+              "note": "ARX: รถบรรทุกหรือรถโดยสาร 3 เพลา"
+            },
+            {
+              "sourceColumn": "T4",
+              "level1": "heavy",
+              "level2": null,
+              "fit": "approx",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "ART3",
+              "level1": "heavy",
+              "level2": null,
+              "fit": "approx",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "ART4",
+              "level1": "heavy",
+              "level2": null,
+              "fit": "approx",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "ART5",
+              "level1": "heavy",
+              "level2": null,
+              "fit": "approx",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "ART6",
+              "level1": "heavy",
+              "level2": null,
+              "fit": "approx",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "BD",
+              "level1": "heavy",
+              "level2": null,
+              "fit": "approx",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "DRT",
+              "level1": "heavy",
+              "level2": null,
+              "fit": "approx",
+              "inSourceTotal": true
+            }
+          ],
+          "shares": {
+            "composition": "light, heavy ÷ (sum_AADT − MC)",
+            "motorcycle": "MC ÷ sum_AADT"
+          },
+          "note": "ไฟล์ปีงบ 2570 เขียนรหัสเป็นตัวเล็ก (mc, sv, …) build อ่านแบบไม่สนตัวพิมพ์"
+        },
+        "exat": {
+          "total": "ผลรวม 3 ประเภท (คันต่อปีงบ)",
+          "columns": [
+            {
+              "sourceColumn": "4 ล้อ",
+              "level1": "light",
+              "level2": null,
+              "fit": "approx",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "6-10 ล้อ",
+              "level1": "heavy",
+              "level2": null,
+              "fit": "approx",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "> 10 ล้อ",
+              "level1": "heavy",
+              "level2": null,
+              "fit": "exact",
+              "inSourceTotal": true
+            }
+          ],
+          "shares": {
+            "composition": "light, heavy ÷ ผลรวม 3 ประเภท",
+            "motorcycle": null
+          },
+          "note": "ตารางไม่มีประเภทจักรยานยนต์"
+        },
+        "bma": {
+          "total": "แต่ละช่วงเวลา",
+          "status": "not shown yet (T-34); the source states no reuse terms and is used by the owner’s decision (D-06 = C)",
+          "columns": [
+            {
+              "sourceColumn": "รถยนต์นั่ง",
+              "level1": "light",
+              "level2": "car",
+              "fit": "exact",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "ตู้/ปิคอัพ",
+              "level1": "light",
+              "level2": "van_pickup",
+              "fit": "exact",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "เมล์ใหญ่",
+              "level1": "heavy",
+              "level2": "bus",
+              "fit": "exact",
+              "inSourceTotal": true
+            },
+            {
+              "sourceColumn": "เมล์เล็ก",
+              "level1": "other",
+              "level2": "bus_small",
+              "fit": "approx",
+              "inSourceTotal": true,
+              "note": "แหล่งไม่บอกขนาด จึงไม่จัดเป็นรถเล็กหรือรถหนัก"
+            },
+            {
+              "sourceColumn": "บรรทุก",
+              "level1": "heavy",
+              "level2": "truck",
+              "fit": "approx",
+              "inSourceTotal": true,
+              "note": "แหล่งไม่บอกว่ารวมรถบรรทุกเล็กหรือไม่"
+            },
+            {
+              "sourceColumn": "สามล้อ",
+              "level1": "other",
+              "level2": "three_wheeler",
+              "fit": "exact",
+              "inSourceTotal": true
+            }
+          ],
+          "shares": {
+            "composition": "light, heavy, other ÷ แต่ละช่วงเวลา",
+            "motorcycle": null
+          },
+          "note": "ไม่นับจักรยานยนต์"
+        }
+      },
+      "comparability": "เทียบได้เฉพาะภายในชุดเดียวกัน · สูตร “ส่วนประกอบ (ไม่รวมจักรยานยนต์)” ของทุกชุดใช้รูปแบบเดียวกัน แต่ขอบเขตประเภทรถและวิธีนับต่างกัน จึงเป็นค่าใกล้เคียงเมื่อเทียบข้ามชุด (D-01)"
+    },
+    "groups": {
+      "universe": "ระเบียนทุกแถวของชุดเดียวกันที่มีประเภทรถครบ · ต้องมีอย่างน้อย 30 แถว (ชุด กทพ. มี 7 สาย จึงไม่จัดกลุ่ม)",
+      "percentile": "อันดับเปอร์เซ็นไทล์แบบ mid-rank ภายในชุด (0–100)",
+      "threshold": 75,
+      "dimensions": [
+        {
+          "id": "heavyShare",
+          "series": [
+            "doh",
+            "drr"
+          ],
+          "th": "สัดส่วนรถหนัก (ไม่รวมจักรยานยนต์)"
+        },
+        {
+          "id": "motorcycleShare",
+          "series": [
+            "doh",
+            "drr"
+          ],
+          "th": "สัดส่วนจักรยานยนต์"
+        },
+        {
+          "id": "busShare",
+          "series": [
+            "doh"
+          ],
+          "th": "สัดส่วนรถโดยสารทุกขนาด ÷ รวม"
+        },
+        {
+          "id": "pickupShare",
+          "series": [
+            "doh"
+          ],
+          "th": "สัดส่วนรถบรรทุกขนาดเล็ก (4 ล้อ) ÷ รวม"
+        },
+        {
+          "id": "carShare",
+          "series": [
+            "doh"
+          ],
+          "th": "สัดส่วนรถยนต์นั่ง (ไม่เกิน 7 คน) ÷ รวม"
+        }
+      ],
+      "groups": [
+        {
+          "id": "G-FREIGHT",
+          "th": "รถหนักเด่น",
+          "en": "Heavy-vehicle road",
+          "rule": "heavyShare ≥ P75"
+        },
+        {
+          "id": "G-MOTO",
+          "th": "จักรยานยนต์เด่น",
+          "en": "Motorcycle road",
+          "rule": "motorcycleShare ≥ P75"
+        },
+        {
+          "id": "G-BUS",
+          "th": "รถโดยสารเด่น",
+          "en": "Bus road",
+          "rule": "busShare ≥ P75 (ทล. เท่านั้น)"
+        },
+        {
+          "id": "G-PICKUP",
+          "th": "กระบะเด่น",
+          "en": "Pickup road",
+          "rule": "pickupShare ≥ P75 (ทล. เท่านั้น)"
+        },
+        {
+          "id": "G-CAR",
+          "th": "รถยนต์นั่งเด่น",
+          "en": "Passenger-car road",
+          "rule": "carShare ≥ P75 (ทล. เท่านั้น)"
+        },
+        {
+          "id": "G-MIXED",
+          "th": "ผสม",
+          "en": "Mixed",
+          "rule": "ไม่มีมิติใดถึง P75"
+        }
+      ],
+      "primaryRule": "กลุ่มหลัก = มิติที่ถึง P75 และมีเปอร์เซ็นไทล์สูงสุด · เท่ากันให้เรียง G-FREIGHT > G-MOTO > G-BUS > G-PICKUP > G-CAR",
+      "volumeTier": "ปริมาณรถแบ่งสามส่วนภายในชุด (ต่ำ · กลาง · สูง) จากค่าที่หน้าแสดงอยู่แล้ว",
+      "label": "Benchmark interpretation — ต้องบอกจักรวาลและขนาดทุกครั้ง เช่น “เทียบกับ 2,181 ระเบียนของชุด ทล. 2568”",
+      "stationRule": "ระเบียนของ ทล. ใช้ประเภทรถของจุดสำรวจเดียวกับที่ให้ยอดของแนว (จุดที่ยอดสูงสุด)"
+    },
+    "behaviourHypotheses": [
+      {
+        "id": "H-00",
+        "group": "ทุกกลุ่ม",
+        "statement": "ปริมาณรถสูงไม่ได้แปลว่าโอกาสของร้านอาหารสูง (กติกาของ Project) — ตรวจว่าความหนาแน่นร้านอาหารไล่ตามระดับปริมาณรถหรือไม่",
+        "origin": "Owner-stated rule",
+        "proxies": [
+          "amenity=restaurant",
+          "amenity=fast_food",
+          "amenity=food_court"
+        ],
+        "expected": "ไม่คาดทิศ (ตัวควบคุม)",
+        "falsifier": "—"
+      },
+      {
+        "id": "H-01",
+        "group": "G-FREIGHT",
+        "statement": "ถนนรถหนักเด่นมีความต้องการน้ำมัน ที่จอดรถใหญ่ ร้านซ่อมและยาง และอาหารที่เร็วและถูก มากกว่าถนนผสมในระดับปริมาณเดียวกัน",
+        "origin": "Owner-stated (รถบรรทุก) + Inference",
+        "proxies": [
+          "amenity=fuel",
+          "shop=car_repair",
+          "shop=tyres",
+          "highway=rest_area",
+          "highway=services"
+        ],
+        "expected": "ความหนาแน่นสูงกว่า G-MIXED",
+        "falsifier": "เท่ากันหรือต่ำกว่าในเกือบทุกช่องที่ n พอ"
+      },
+      {
+        "id": "H-02",
+        "group": "G-MOTO",
+        "statement": "ถนนจักรยานยนต์เด่นมีร้านสะดวกซื้อ ร้านอาหารริมทาง ตลาด และร้านซ่อมจักรยานยนต์หนาแน่นกว่าถนนผสม",
+        "origin": "Owner-stated (รถมอเตอร์ไซค์) + Inference",
+        "proxies": [
+          "shop=convenience",
+          "amenity=marketplace",
+          "shop=motorcycle",
+          "amenity=fast_food"
+        ],
+        "expected": "ความหนาแน่นสูงกว่า G-MIXED",
+        "falsifier": "เท่ากันหรือต่ำกว่าในเกือบทุกช่องที่ n พอ"
+      },
+      {
+        "id": "H-03",
+        "group": "G-CAR",
+        "statement": "ถนนรถยนต์นั่งเด่นมีจุดหมายที่ขับไปและจอดได้ เช่น คาเฟ่ ศูนย์การค้า คาร์แคร์ มากกว่าถนนผสม",
+        "origin": "Owner-stated (รถยนต์นั่งส่วนบุคคล) + Inference",
+        "proxies": [
+          "amenity=cafe",
+          "shop=mall",
+          "shop=department_store",
+          "amenity=car_wash",
+          "amenity=parking"
+        ],
+        "expected": "ความหนาแน่นสูงกว่า G-MIXED",
+        "falsifier": "เท่ากันหรือต่ำกว่าในเกือบทุกช่องที่ n พอ"
+      },
+      {
+        "id": "H-04",
+        "group": "G-PICKUP",
+        "statement": "ถนนกระบะเด่นมีร้านวัสดุก่อสร้าง ร้านเกษตร และค้าส่งหนาแน่นกว่าถนนผสม",
+        "origin": "Inference",
+        "proxies": [
+          "shop=hardware",
+          "shop=doityourself",
+          "shop=agrarian",
+          "shop=wholesale"
+        ],
+        "expected": "ความหนาแน่นสูงกว่า G-MIXED",
+        "falsifier": "เท่ากันหรือต่ำกว่าในเกือบทุกช่องที่ n พอ"
+      },
+      {
+        "id": "H-05",
+        "group": "G-BUS",
+        "statement": "ถนนรถโดยสารเด่นมีร้านอาหารและร้านสะดวกซื้อใกล้ป้ายรถโดยสารมากกว่าถนนผสม",
+        "origin": "Inference",
+        "proxies": [
+          "highway=bus_stop",
+          "shop=convenience",
+          "amenity=restaurant"
+        ],
+        "expected": "ความหนาแน่นสูงกว่า G-MIXED ภายใน 100 ม. ของป้าย",
+        "falsifier": "เท่ากันหรือต่ำกว่าในเกือบทุกช่องที่ n พอ"
+      }
+    ],
+    "study": {
+      "poiSource": "OpenStreetMap ผ่านไฟล์ Geofabrik ชุดเดียวกับที่ build ใช้ (thailand-261124.osm.pbf, ODbL) · ไม่ใช้ POI จาก Google หรือ Longdo",
+      "buffer_m": 300,
+      "busStopBuffer_m": 100,
+      "metric": "จำนวน POI ต่อกิโลเมตรของแนวที่วาด",
+      "strata": "ชุด × ระดับปริมาณ × จังหวัด",
+      "comparison": "มัธยฐานของกลุ่ม ÷ มัธยฐานของ G-MIXED ในช่องเดียวกัน",
+      "ci": "bootstrap 95% · 2,000 รอบ · seed คงที่",
+      "nMin": 30,
+      "verdicts": [
+        "สนับสนุน",
+        "ขัดแย้ง",
+        "ยังสรุปไม่ได้"
+      ],
+      "caveats": [
+        "POI คือฝั่งอุปทาน ไม่ใช่ยอดขายหรือความต้องการ",
+        "ความครบของ OSM ต่างกันตามพื้นที่ จึงเทียบภายในจังหวัดเดียวกัน",
+        "ความสัมพันธ์ไม่ใช่เหตุและผล"
+      ],
+      "evidenceLabel": "Project evidence"
+    },
+    "temporal": {
+      "zone": "Asia/Bangkok",
+      "weekday": "จันทร์ = 0 … อาทิตย์ = 6 (เริ่มสัปดาห์วันจันทร์)",
+      "hour": "0–23 ตามเวลาเริ่ม (รายงานเหตุ: start_at · TomTom: ชั่วโมงที่ดึง)",
+      "dayparts": [
+        {
+          "id": "DP-NIGHT",
+          "th": "ดึกถึงเช้ามืด",
+          "window": "00:00–06:59",
+          "sourceLabel": null,
+          "sources": "รายชั่วโมงเท่านั้น"
+        },
+        {
+          "id": "DP-AM",
+          "th": "เร่งด่วนเช้า",
+          "window": "07:00–08:59",
+          "sourceLabel": "เร่งด่วนเช้า (7.00 - 9.00 น.)",
+          "sources": "กทม. และรายชั่วโมง"
+        },
+        {
+          "id": "DP-DAY",
+          "th": "นอกเร่งด่วน",
+          "window": "09:00–16:59",
+          "sourceLabel": "นอกเร่งด่วน (9.00 - 17.00 น.)",
+          "sources": "กทม. และรายชั่วโมง"
+        },
+        {
+          "id": "DP-PM",
+          "th": "เร่งด่วนเย็น",
+          "window": "17:00–18:59",
+          "sourceLabel": "เร่งด่วนเย็น (17.00 - 19.00 น.)",
+          "sources": "กทม. และรายชั่วโมง"
+        },
+        {
+          "id": "DP-EVE",
+          "th": "ค่ำ",
+          "window": "19:00–23:59",
+          "sourceLabel": null,
+          "sources": "รายชั่วโมงเท่านั้น"
+        }
+      ],
+      "cellStates": [
+        {
+          "id": "measured",
+          "th": "มีค่า (n ≥ nMin)"
+        },
+        {
+          "id": "thin",
+          "th": "ข้อมูลน้อย (0 < n < nMin) วาดเป็นขอบ ไม่เติมสี"
+        },
+        {
+          "id": "none",
+          "th": "ไม่มีรายงานในช่วงที่มีข้อมูล (ใช้กับรายงานเหตุเท่านั้น)"
+        },
+        {
+          "id": "notCovered",
+          "th": "อยู่นอกช่วงที่มีข้อมูล ไม่ใช่ศูนย์"
+        }
+      ],
+      "nMin": {
+        "tomtomDaysPerCell": 20,
+        "incidentReportsPerCell": 30
+      },
+      "seasonality": "ดัชนีเดือน = ค่าของเดือน ÷ ค่าเฉลี่ยรายเดือนของปีเดียวกัน · ใช้เฉพาะปีที่ครบทุกเดือน · ไม่รวมข้ามช่วงที่วิธีรายงานเปลี่ยน (ปีที่เปลี่ยนอยู่ในข้อค้นพบภายในของฉบับภายใน · Inference)",
+      "lockedRule": "heatmap 7×24 เป็น daypart เชิงคุณภาพ ไม่ใช่ footfall",
+      "sources": [
+        {
+          "id": "TS-BMA",
+          "what": "ช่วงเวลา × ประเภทรถ ที่ทางแยก กทม.",
+          "grain": "3 ช่วง 07–19 น. วันเดียวต่อแยก",
+          "status": "ใช้ได้ตามการตัดสินของเจ้าของ (D-06 = C) · T-34"
+        },
+        {
+          "id": "TS-TOMTOM",
+          "what": "7×24 ความหน่วงของความเร็วบางเขตของ กทม.",
+          "grain": "รายชั่วโมง ตามช่วงที่ production มี",
+          "status": "รอผลตรวจสัญญา TomTom (D-04)"
+        },
+        {
+          "id": "TS-INCIDENT",
+          "what": "7×24 และเดือนในปีของรายงานอุบัติเหตุ",
+          "grain": "รายชั่วโมงและรายเดือน ทั้งประเทศ",
+          "status": "รอผู้ให้ข้อมูลยืนยันสิทธิ์ (D-05)"
+        },
+        {
+          "id": "TS-PATTAYA",
+          "what": "ฤดูกาลรายเดือน 31 แยก",
+          "grain": "รายเดือน 2567–2568",
+          "status": "ใช้ได้ · ค่าศูนย์ถือเป็นไม่ทราบ (D-07 = B) · T-35"
+        },
+        {
+          "id": "TS-MOTORWAY",
+          "what": "ฤดูกาลรายเดือนรายด่านมอเตอร์เวย์",
+          "grain": "รายเดือน 2560–2567",
+          "status": "ใช้ได้ตามการตัดสินของเจ้าของ (D-06 = C) · ยังไม่ดาวน์โหลด · T-36"
+        }
+      ]
+    },
+    "valueStates": [
+      {
+        "id": "measured",
+        "th": "ค่าตามแหล่ง"
+      },
+      {
+        "id": "noData",
+        "th": "ไม่มีข้อมูล (null) แสดงคำว่า “ไม่มีข้อมูล” ไม่ใช่ 0"
+      },
+      {
+        "id": "held",
+        "th": "พักไว้พร้อมเหตุผล (เช่น noCount, totalMismatch, duplicateConflict)"
+      },
+      {
+        "id": "withheld",
+        "th": "มีไฟล์แต่ยังไม่เผยแพร่ เพราะสิทธิ์ยังไม่ชัด"
+      },
+      {
+        "id": "notYet",
+        "th": "ยังไม่ได้นำเข้า"
+      },
+      {
+        "id": "zero",
+        "th": "ศูนย์ ใช้เมื่อแหล่งบอกศูนย์และรู้ความหมายแล้วเท่านั้น"
+      }
+    ],
+    "lockedRules": [
+      {
+        "id": "R-DATA-4",
+        "text": "ทุกตัวเลขที่แสดง ต้องบอก dataset · source · date · boundary ครบสี่อย่างเสมอ",
+        "origin": "Project instructions"
+      },
+      {
+        "id": "R-ZERO",
+        "text": "missing ห้ามแสดงเป็น zero",
+        "origin": "Project instructions"
+      },
+      {
+        "id": "R-7X24",
+        "text": "heatmap 7×24 เป็น daypart เชิงคุณภาพ ไม่ใช่ footfall",
+        "origin": "Project instructions"
+      },
+      {
+        "id": "R-TRAFFIC-FOOD",
+        "text": "ทราฟฟิกสูง ≠ โอกาสอาหารสูง",
+        "origin": "Project instructions"
+      },
+      {
+        "id": "R-SCALE",
+        "text": "Color scale ขอให้ใช้ 41 scales ตาม LDS เสมอ",
+        "origin": "Owner preference"
+      }
+    ]
+  },
+  "problems": [
+    {
+      "id": "P-01",
+      "th": "หน้าเว็บบอกได้ว่ารถกี่คัน แต่ไม่บอกว่ารถแบบไหน ทั้งที่ตารางของ ทล. ทช. และ กทพ. มีประเภทรถ",
+      "factRefs": [
+        "F-01",
+        "F-05",
+        "F-08",
+        "F-20"
+      ]
+    },
+    {
+      "id": "P-02",
+      "th": "แต่ละหน่วยงานแบ่งประเภทรถคนละแบบ และนับจักรยานยนต์คนละแบบ",
+      "factRefs": [
+        "F-01",
+        "F-05",
+        "F-07",
+        "F-08",
+        "F-09"
+      ]
+    },
+    {
+      "id": "P-03",
+      "th": "“% ของยานยนต์หนัก” ของ ทล. คำนวณซ้ำจากคอลัมน์ในตารางให้ตรงไม่ได้",
+      "factRefs": [
+        "F-04"
+      ]
+    },
+    {
+      "id": "P-04",
+      "th": "ยังไม่มีการจัดกลุ่มถนนตามประเภทรถ และความเชื่อมโยงกับการซื้อของยังเป็นสมมติฐาน",
+      "factRefs": [
+        "F-02",
+        "F-06"
+      ]
+    },
+    {
+      "id": "P-05",
+      "th": "ข้อมูลรายชั่วโมงที่มีวัดความเร็วหรือการรายงานเหตุ ไม่ใช่จำนวนรถ และความเร็วมีเฉพาะบางเขตของ กทม. ไม่ครบปี",
+      "factRefs": []
+    },
+    {
+      "id": "P-06",
+      "th": "หมวดรถติดในรายงานเหตุใช้แทนสภาพจราจรไม่ได้ และปริมาณการรายงานแกว่งตามปี",
+      "factRefs": []
+    },
+    {
+      "id": "P-07",
+      "th": "สิทธิ์การเผยแพร่ยังไม่ชัด: ทางแยก กทม. และมอเตอร์เวย์รายเดือนไม่ระบุสัญญาอนุญาต · กราฟจากประวัติ TomTom และรายงานเหตุต้องยืนยันสิทธิ์ · สัญญาอนุญาตของตาราง ทล. ยังไม่บันทึกในชีต",
+      "factRefs": [
+        "F-09",
+        "F-16"
+      ]
+    },
+    {
+      "id": "P-08",
+      "th": "ข้อมูลรายเดือนของพัทยามีศูนย์จำนวนมากที่ยังไม่รู้ความหมาย",
+      "factRefs": [
+        "F-10"
+      ]
+    },
+    {
+      "id": "P-09",
+      "th": "ความหมายของรหัสประเภทรถของ ทช. ไม่มีในแค็ตตาล็อก",
+      "factRefs": [
+        "F-07"
+      ]
+    },
+    {
+      "id": "P-10",
+      "th": "ยังไม่มีบริบทรถจดทะเบียนตามประเภทรายจังหวัด และไม่มีตัวตรวจกับยอดคัน-กิโลเมตรที่ ทล. เผยแพร่",
+      "factRefs": [
+        "F-17",
+        "F-18"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "PH-0",
+      "th": "ฐานข้อมูลประเภทรถ",
+      "en": "Vehicle-class foundation",
+      "release": null
+    },
+    {
+      "id": "PH-1",
+      "th": "ประเภทรถบนหน้าเว็บ",
+      "en": "Vehicle mix on the page",
+      "release": "0.5.0"
+    },
+    {
+      "id": "PH-2",
+      "th": "กลุ่มถนนตามประเภทรถ และสมมติฐานพฤติกรรม",
+      "en": "Vehicle-mix groups and behaviour hypotheses",
+      "release": "0.6.0"
+    },
+    {
+      "id": "PH-3",
+      "th": "จังหวะเวลา: daypart · 7×24 · ฤดูกาล",
+      "en": "Temporal: daypart · 7×24 · seasonality",
+      "release": "0.7.0"
+    },
+    {
+      "id": "PH-4",
+      "th": "บริบทและตัวตรวจ (ไม่บังคับ)",
+      "en": "Context and cross-checks (optional)",
+      "release": null
+    }
+  ],
+  "gates": [
+    {
+      "id": "G-0",
+      "phase": "PH-0",
+      "requires": [
+        "T-00",
+        "T-01",
+        "T-02"
+      ],
+      "nonBlockingInPhase": [
+        "T-03"
+      ],
+      "criteria": [
+        "สัญญาประเภทรถครอบทุกคอลัมน์ของ 3 ชุดครั้งเดียว",
+        "build หยุดเมื่อชื่อคอลัมน์หายหรือผลรวมไม่ตรง",
+        "data/traffic-classes.json โหลดหลังหน้าแรก และหน้าใช้งานได้เมื่อไฟล์ไม่มา",
+        "ไม่มีลิงก์ Drive/Docs หรือ path เครื่องใน repo"
+      ],
+      "signoff": "ผู้ตรวจ pull request"
+    },
+    {
+      "id": "G-1",
+      "phase": "PH-1",
+      "requires": [
+        "T-10",
+        "T-11",
+        "T-14"
+      ],
+      "nonBlockingInPhase": [
+        "T-12"
+      ],
+      "criteria": [
+        "แผงและกราฟแสดงประเภทรถทีละชุด ทุกตัวเลขมีหน่วย ปี แหล่ง ขอบเขต",
+        "ค่าว่างแสดง “ไม่มีข้อมูล”",
+        "ไทย/อังกฤษ 393 px/desktop สว่าง/มืด ผ่าน",
+        "npm run verify:live ผ่านทุกไฟล์"
+      ],
+      "signoff": "เจ้าของดูหน้า live"
+    },
+    {
+      "id": "G-2",
+      "phase": "PH-2",
+      "requires": [
+        "T-20",
+        "T-21",
+        "T-22",
+        "T-23",
+        "T-24"
+      ],
+      "nonBlockingInPhase": [
+        "T-25"
+      ],
+      "criteria": [
+        "กลุ่มคำนวณซ้ำได้ผลเดิม",
+        "ทุกกลุ่มบอกจักรวาลและขนาด",
+        "รายงานผลศึกษามี n CI และคำตัดสินต่อสมมติฐาน",
+        "หน้าเว็บไม่พูดเรื่องการซื้อจนกว่าเจ้าของอ่านผล T-22 แล้วอนุญาต (D-03)"
+      ],
+      "signoff": "เจ้าของอ่านรายงานผลศึกษา"
+    },
+    {
+      "id": "G-3",
+      "phase": "PH-3",
+      "requires": [
+        "T-30"
+      ],
+      "nonBlockingInPhase": [
+        "T-31",
+        "T-32",
+        "T-33",
+        "T-34",
+        "T-35",
+        "T-36",
+        "T-37"
+      ],
+      "criteria": [
+        "ทุกมุมมองเวลาที่ออกมีบันทึกสิทธิ์ของแหล่ง",
+        "ช่องที่ไม่มีข้อมูลไม่แสดงเป็นศูนย์",
+        "ข้อความ “เชิงคุณภาพ ไม่ใช่ footfall” อยู่ทุกตาราง 7×24"
+      ],
+      "signoff": "เจ้าของ"
+    },
+    {
+      "id": "G-4",
+      "phase": "PH-4",
+      "requires": [],
+      "nonBlockingInPhase": [
+        "T-40",
+        "T-41"
+      ],
+      "criteria": [
+        "รถจดทะเบียนแสดงเป็นบริบท ไม่ใช่ปริมาณจราจร",
+        "ผลตัวตรวจ VK บันทึกใน DATA_METHOD"
+      ],
+      "signoff": "ผู้ตรวจ pull request"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T-00",
+      "phase": "PH-0",
+      "priority": "P1",
+      "estimateDays": 0.5,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "วางแผนนี้ไว้ใน repo (ฉบับสาธารณะ)",
+        "en": "Put the public copy of this plan in the repo"
+      },
+      "problemRefs": [
+        "P-07"
+      ],
+      "dependsOn": [],
+      "surfaces": [
+        "S-DOCS"
+      ],
+      "readFirst": [
+        "AGENTS.md",
+        "README.md",
+        "scripts/build-data.py"
+      ],
+      "repoPaths": [
+        "docs/traffic-plan/README.md",
+        "docs/traffic-plan/plan.json",
+        "docs/traffic-plan/SOURCES.md",
+        "docs/traffic-plan/CHANGELOG.md",
+        "AGENTS.md",
+        "tests/data.test.js"
+      ],
+      "steps": [
+        "วางไฟล์ public ที่ builder ของแผนสร้าง (plan.json และ README.md ที่ตัดข้อค้นพบภายในออกแล้ว) ห้ามพิมพ์ JSON เอง",
+        "SOURCES.md: ตารางแหล่งที่ publication = public พร้อม SHA-256 และวันที่ตรวจ จาก document.sources",
+        "CHANGELOG.md: v1 · 2026-12-05 · ฉบับแรก และ v1.1 · 2026-12-05 · บันทึกคำตัดสิน D-01–D-08 (จาก document.changeLog)",
+        "เพิ่มหนึ่งบรรทัดใน AGENTS.md ว่างานประเภทรถและเวลาทำตาม docs/traffic-plan/",
+        "ขยายการตรวจ publication guard ใน tests/data.test.js ให้ครอบ docs/"
+      ],
+      "acceptance": [
+        "plan.json เท่ากับไฟล์ public ของ builder ทุกไบต์ (SHA-256 ตรง)",
+        "ไม่มี fact ที่ publication = internal ใน docs/",
+        "npm test ผ่าน"
+      ],
+      "verify": [
+        "npm test (รวม publication guard ที่ครอบ docs/)",
+        "sha256sum docs/traffic-plan/plan.json เทียบกับไฟล์ public ของ builder"
+      ],
+      "doNot": [
+        "ห้ามแก้ plan.json ด้วยมือ",
+        "ห้ามใส่ตัวเลขจาก production (TomTom หรือรายงานเหตุ) ใน repo",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-00: สร้าง docs/traffic-plan/ จากไฟล์ public ที่แนบมา (plan.json, README.md) เพิ่ม SOURCES.md และ CHANGELOG.md ตาม steps เพิ่มบรรทัดใน AGENTS.md และขยาย publication guard ใน tests/data.test.js ให้ครอบ docs/ แล้วรัน npm test"
+    },
+    {
+      "id": "T-01",
+      "phase": "PH-0",
+      "priority": "P0",
+      "estimateDays": 1.0,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "สัญญาประเภทรถ (ตารางเทียบตามชื่อคอลัมน์จริงของแหล่ง)",
+        "en": "Vehicle-class contract keyed by the sources’ own column names"
+      },
+      "problemRefs": [
+        "P-02",
+        "P-03",
+        "P-09"
+      ],
+      "dependsOn": [
+        "T-00"
+      ],
+      "surfaces": [
+        "S-DOCS"
+      ],
+      "readFirst": [
+        "DATA_METHOD.md",
+        "scripts/build-data.py"
+      ],
+      "repoPaths": [
+        "scripts/vehicle-classes.json",
+        "tests/vehicle-classes.test.js",
+        "scripts/build-data.py",
+        "DATA_METHOD.md"
+      ],
+      "steps": [
+        "เขียน scripts/vehicle-classes.json จาก dataContracts.vehicleClasses ของแผนตามตัวอักษร (คอลัมน์ · level1 · level2 · fit · inSourceTotal · note)",
+        "ใน scripts/build-data.py อ่านสัญญานี้แทนค่าคงที่ DRR_CLASSES และตรวจด้วย check(): ทุกคอลัมน์ในสัญญาต้องมีในหัวตาราง และทุกหัวตารางที่เป็นประเภทรถต้องอยู่ในสัญญา",
+        "ตรวจผลรวมด้วย check(): ทล. 10 ประเภท = รวม ทุกแถวที่ใช้ · ทช. 12 รหัส = sum_AADT (กติกาเดิม) · กทพ. 3 ประเภท = ค่าของสาย",
+        "tests/vehicle-classes.test.js: โครงสร้างสัญญา ไม่มีคอลัมน์ซ้ำ ทุก level1 อยู่ในรายการ และทุก fit เป็น exact หรือ approx",
+        "DATA_METHOD.md เพิ่ม §5.1 ตารางเทียบประเภทรถ และ test ว่าทุกชื่อคอลัมน์ในสัญญาปรากฏใน DATA_METHOD.md"
+      ],
+      "acceptance": [
+        "build หยุดเมื่อเปลี่ยนชื่อคอลัมน์ในไฟล์ทดสอบหนึ่งคอลัมน์",
+        "build-report.json มีบรรทัดตรวจประเภทรถผ่านครบ 3 ชุด",
+        "npm test ผ่าน"
+      ],
+      "verify": [
+        "npm test",
+        "npm run build:data -- --master <xlsx> --lines <dir> --logos <dir> --raw <dir>"
+      ],
+      "doNot": [
+        "ห้ามแปลหรือย่อชื่อคอลัมน์ของแหล่งในสัญญา",
+        "ห้ามรวมจักรยานยนต์ของ ทล. เข้ายอดรวม",
+        "ห้ามให้รหัส ทช. เป็น fit = exact",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-01: สร้าง scripts/vehicle-classes.json จาก dataContracts.vehicleClasses ในแผนตามตัวอักษร ให้ scripts/build-data.py อ่านไฟล์นี้และหยุดเมื่อหัวตารางไม่ตรงหรือผลรวมไม่ตรง เพิ่ม tests/vehicle-classes.test.js และ DATA_METHOD §5.1 แล้วรัน npm test และ build"
+    },
+    {
+      "id": "T-02",
+      "phase": "PH-0",
+      "priority": "P0",
+      "estimateDays": 1.5,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "build เขียนประเภทรถรายระเบียนเป็นไฟล์แยกที่โหลดทีหลัง",
+        "en": "Build writes per-record vehicle classes to a lazily loaded file"
+      },
+      "problemRefs": [
+        "P-01"
+      ],
+      "dependsOn": [
+        "T-01"
+      ],
+      "surfaces": [
+        "S-MAP",
+        "S-PANEL"
+      ],
+      "readFirst": [
+        "scripts/build-data.py",
+        "js/app.js",
+        "DATA_METHOD.md"
+      ],
+      "repoPaths": [
+        "scripts/build-data.py",
+        "data/traffic-classes.json",
+        "data/build-report.json",
+        "js/app.js",
+        "tests/data.test.js"
+      ],
+      "steps": [
+        "ในลูปของ ทล. เก็บค่าประเภทรถของจุดสำรวจเดียวกับที่ให้ยอดของแนว (best) รวมสามล้อเครื่องและจักรยานยนต์ จักรยาน และ “% ของยานยนต์หนัก” ตามแหล่ง",
+        "ใน parse_drr เก็บ 12 ค่าตามลำดับในสัญญาของแถวที่ใช้ · กทพ. ใช้ cls เดิม",
+        "เขียน data/traffic-classes.json: meta (รุ่นสัญญา · ต่อชุด: dataset · source · date · boundary · รูปแบบแถว) และ rows ต่อชุด [rank, ยอดรวม v, ค่าตามลำดับคอลัมน์ในสัญญา (ทล. ต่อท้ายด้วย “% ของยานยนต์หนัก”)] · rank และ v คือกุญแจของแถวเดียวกันใน traffic ของ road.json เพราะแถวที่ไม่มีแนวไม่มี record id · ค่าว่างเป็น null",
+        "js/app.js โหลดไฟล์นี้หลังหน้าแรกแบบเดียวกับ state.osmMajorPromise และเพิ่มข้อความใน PARTIAL เมื่อโหลดไม่ได้",
+        "tests/data.test.js: จำนวนแถวต่อชุดเท่ากับ traffic ใน road.json ที่มีประเภทรถ · rank และ v ตรงกับ road.json ทุกแถว · ค่าของแถวตัวอย่าง 3 แถวต่อชุดตรงกับแหล่ง · ไม่มี 0 แทนค่าว่าง"
+      ],
+      "acceptance": [
+        "หน้าแรกโหลดเท่าเดิม (ไฟล์ใหม่ไม่อยู่ในรายการ resources ก่อนหน้าแรก)",
+        "ขนาดไฟล์ถูกบันทึกใน build-report.json",
+        "ลบไฟล์แล้วหน้ายังทำงานและบอกว่าขาดอะไร"
+      ],
+      "verify": [
+        "npm test",
+        "npm run build:data -- --master <xlsx> --lines <dir> --logos <dir> --raw <dir>",
+        "node scripts/build-handoff.mjs",
+        "wc -c data/traffic-classes.json"
+      ],
+      "doNot": [
+        "ห้ามคำนวณยอดรวมใหม่แทนยอดของแหล่ง",
+        "ห้ามใส่ไฟล์นี้ในรายการโหลดก่อนหน้าแรก",
+        "ห้ามเขียน 0 แทนค่าว่าง",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-02: ให้ build เก็บค่าประเภทรถของแต่ละระเบียน (ทล. จุดสำรวจเดียวกับยอดของแนว · ทช. 12 รหัส · กทพ. 3 ประเภท) ลง data/traffic-classes.json ตามรูปแบบใน steps โหลดไฟล์หลังหน้าแรกใน js/app.js และเพิ่ม test ใน tests/data.test.js"
+    },
+    {
+      "id": "T-03",
+      "phase": "PH-0",
+      "priority": "P2",
+      "estimateDays": 0.5,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "ใบสั่งงาน ChatGPT: สัญญาอนุญาตและแหล่งใหม่ใน research master",
+        "en": "ChatGPT brief: licences and new sources in the research master"
+      },
+      "problemRefs": [
+        "P-07",
+        "P-09",
+        "P-10"
+      ],
+      "dependsOn": [],
+      "surfaces": [
+        "S-INTERNAL"
+      ],
+      "readFirst": [
+        "DATA_METHOD.md"
+      ],
+      "repoPaths": [
+        "docs/traffic-plan/chatgpt-brief-sources.md"
+      ],
+      "steps": [
+        "เขียนใบสั่งงานให้ ChatGPT แก้ชีต (เจ้าของสั่งให้งานชีตทำผ่าน ChatGPT): (1) เติม license ของ SRC-ROAD-DOH-AADT2568-20261204 ใน 07_SOURCES จากหน้าแค็ตตาล็อก",
+        "(2) เพิ่มแถวใน 29_TRAFFIC_SOURCES: มอเตอร์เวย์รายเดือน (fee-traffic-motorway) · รถจดทะเบียนสะสม (ขบ.) · คัน-กิโลเมตรแยกประเภทรถ (vk) · ดัชนีการจราจรติดขัด (index-traffic-route) พร้อม provider title grain unit period record_count license urls checked_on",
+        "(3) ค้นเอกสารความหมายรหัส MC…DRT ของ ทช. และบันทึก URL ที่พบ หรือบันทึกว่าไม่พบ",
+        "(4) ไม่ดาวน์โหลดไฟล์ใหม่โดยไม่ได้รับอนุญาตจากเจ้าของ"
+      ],
+      "acceptance": [
+        "ใบสั่งงานมีพรอมป์ที่วางได้ทันที และรายการตรวจรับต่อข้อ",
+        "หลังเจ้าของสั่งงาน อ่านกลับจากไฟล์ส่งออกของชีตได้ครบทุกแถว"
+      ],
+      "verify": [
+        "อ่านไฟล์ส่งออกของชีตหลัง ChatGPT แก้ แล้วเทียบกับรายการตรวจรับ"
+      ],
+      "doNot": [
+        "ห้ามแก้ Google Sheets เอง",
+        "ห้ามใส่ลิงก์ของชีตในไฟล์ของ repo",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-03: เขียน docs/traffic-plan/chatgpt-brief-sources.md เป็นใบสั่งงานภาษาไทยให้ ChatGPT แก้ research master ตาม 4 ข้อใน steps พร้อมรายการตรวจรับต่อข้อ ไม่แก้ชีตเอง"
+    },
+    {
+      "id": "T-10",
+      "phase": "PH-1",
+      "priority": "P0",
+      "estimateDays": 2.0,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "แผงระเบียนและสายทาง: สัดส่วนประเภทรถ",
+        "en": "Record and route panels: vehicle mix"
+      },
+      "problemRefs": [
+        "P-01",
+        "P-02",
+        "P-03"
+      ],
+      "dependsOn": [
+        "T-02"
+      ],
+      "surfaces": [
+        "S-PANEL"
+      ],
+      "readFirst": [
+        "js/panel.js",
+        "js/app.js",
+        "js/lang-en.js",
+        "styles.css",
+        "DATA_METHOD.md"
+      ],
+      "repoPaths": [
+        "js/mix.js",
+        "js/panel.js",
+        "js/app.js",
+        "styles.css",
+        "js/lang-en.js",
+        "tests/mix.test.js",
+        "DATA_METHOD.md"
+      ],
+      "steps": [
+        "js/mix.js: sharesFor(series, row, contract) คืน composition (light · heavy · other) ตามตัวหารในสัญญา, motorcycle (หรือ null เมื่อแหล่งไม่นับ) และ detail ตามคอลัมน์ของแหล่ง",
+        "renderSection ใน js/panel.js: ใต้ค่าปริมาณจราจร วางแท่งสามส่วน รถเล็กใช้สีพื้นกลาง รถหนักใช้ --series-5-fill อื่น ๆ ใช้ลาย (ไม่เพิ่มสี) ทุกส่วนมีป้าย % และจำนวน แล้วบอกสัดส่วนจักรยานยนต์เป็นตัวเลขแยก",
+        "ตาราง “รายละเอียดตามแหล่ง” ใช้ชื่อคอลัมน์ของแหล่งตามตัวอักษร (translate=\"no\" lang=\"th\") พร้อมคำบรรยาย dataset · source · ปี · ขอบเขต (ทล.: หลัก กม. ของจุดสำรวจ)",
+        "ระเบียน ทล. แสดง “% ยานยนต์หนักตาม ทล.” คู่กับค่าที่คำนวณ พร้อมบอกว่าฐานต่างกัน (F-04)",
+        "renderRoute: แสดงแท่งเล็กต่อระเบียนในสาย ไม่รวมประเภทรถข้ามจุดสำรวจเป็นยอดของสาย",
+        "ข้อความอังกฤษใน js/lang-en.js และ tests/mix.test.js ครอบตัวหารของแต่ละชุด ค่า null และกรณีไม่มีจักรยานยนต์"
+      ],
+      "acceptance": [
+        "ไม่มีประเภทรถ → “ไม่มีข้อมูลประเภทรถ” ไม่ใช่ 0%",
+        "กทพ. บอก “ตารางไม่มีประเภทจักรยานยนต์”",
+        "ป้ายตัวอักษรบนแท่งผ่านคอนทราสต์ (inkFor ใน js/scales.js)",
+        "ภาพหน้าจอไทย/อังกฤษ 393 px/desktop สว่าง/มืด แนบใน pull request",
+        "window.__citymeterI18n.missing ว่าง"
+      ],
+      "verify": [
+        "npm test",
+        "npm run build:data -- --master <xlsx> --lines <dir> --logos <dir> --raw <dir>",
+        "npm start แล้วเปิดระเบียน ทล. ทช. กทพ. อย่างละหนึ่ง"
+      ],
+      "doNot": [
+        "ห้ามใช้สีของประเภทถนน (TYPE_TOKEN) แทนประเภทรถ",
+        "ห้ามบวกปริมาณรถข้ามจุดสำรวจเป็นยอดของสาย",
+        "ห้ามสื่อความด้วยสีอย่างเดียว",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-10: สร้าง js/mix.js และเพิ่มสัดส่วนประเภทรถในแผงระเบียนและสายทางตาม steps ใช้ตัวหารตามสัญญา ค่าว่างเป็น “ไม่มีข้อมูล” แนบภาพหน้าจอไทย/อังกฤษ 393 px/desktop สว่าง/มืด"
+    },
+    {
+      "id": "T-11",
+      "phase": "PH-1",
+      "priority": "P1",
+      "estimateDays": 1.5,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "กราฟและตาราง: อันดับตามสัดส่วนรถภายในชุด",
+        "en": "Chart and table: rank by vehicle share within a series"
+      },
+      "problemRefs": [
+        "P-01"
+      ],
+      "dependsOn": [
+        "T-10"
+      ],
+      "surfaces": [
+        "S-CHART"
+      ],
+      "readFirst": [
+        "js/charts.js",
+        "js/panel.js",
+        "js/app.js"
+      ],
+      "repoPaths": [
+        "js/charts.js",
+        "js/panel.js",
+        "js/app.js",
+        "js/lang-en.js",
+        "tests/mix.test.js",
+        "DATA_METHOD.md"
+      ],
+      "steps": [
+        "ตัวสลับมุมมองกราฟเพิ่ม “รถหนักมากที่สุด” และ “จักรยานยนต์มากที่สุด” ภายในชุดที่เลือก (30 แรกจาก N)",
+        "ตัดระเบียนที่ปริมาณต่ำกว่าเปอร์เซ็นไทล์ที่ 10 ของชุดออกจากอันดับสัดส่วน และบอกกติกานี้ใต้กราฟและใน DATA_METHOD",
+        "ตารางเพิ่มคอลัมน์สัดส่วนรถเล็ก รถหนัก และจักรยานยนต์ (ว่างเมื่อไม่มีข้อมูล)",
+        "ข้อค้นพบแรกในมุมมองสัดส่วนพูดถึงสามอันดับแรกของสัดส่วน พร้อมจังหวัดตามกติกาเดิม"
+      ],
+      "acceptance": [
+        "อันดับคำนวณซ้ำได้ (test ด้วยข้อมูลตัวอย่าง)",
+        "กราฟบอกกติกาตัดปริมาณต่ำ",
+        "ไม่มีอันดับข้ามชุด"
+      ],
+      "verify": [
+        "npm test",
+        "npm run build:data -- --master <xlsx> --lines <dir> --logos <dir> --raw <dir>"
+      ],
+      "doNot": [
+        "ห้ามจัดอันดับข้ามชุด",
+        "ห้ามซ่อนจำนวน N",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-11: เพิ่มมุมมองกราฟ “รถหนักมากที่สุด” และ “จักรยานยนต์มากที่สุด” ภายในชุด พร้อมกติกาตัดปริมาณต่ำ คอลัมน์ในตาราง และข้อค้นพบแรกตาม steps"
+    },
+    {
+      "id": "T-12",
+      "phase": "PH-1",
+      "priority": "P2",
+      "estimateDays": 1.5,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "โหมดสีเส้นตามสัดส่วนรถหนัก",
+        "en": "Map mode: lines by heavy-vehicle share"
+      },
+      "problemRefs": [
+        "P-01"
+      ],
+      "dependsOn": [
+        "T-10"
+      ],
+      "surfaces": [
+        "S-MAP"
+      ],
+      "readFirst": [
+        "js/scales.js",
+        "js/map-layers.js",
+        "js/app.js"
+      ],
+      "repoPaths": [
+        "js/scales.js",
+        "js/map-layers.js",
+        "js/app.js",
+        "js/lang-en.js",
+        "tests/model.test.js",
+        "DATA_METHOD.md"
+      ],
+      "steps": [
+        "เพิ่ม LUT 41 ค่าของสเกล tradeoff (D-02 = A) ใน FAMILIES ของ js/scales.js โดยคัดลอกจาก JSON ใน LDS 0.9.7 ตามตัวอักษร และ test ว่า HEX ตรงต้นฉบับ",
+        "ค่ากลาง = สัดส่วนรถหนักของชุดที่แสดงถ่วงด้วยปริมาณ ประกาศค่าในคำอธิบายสี · ไม่เทียบข้ามชุด (D-01 = A)",
+        "ระเบียนที่ไม่มีประเภทรถวาดเป็นเส้นเงียบ (--scene-line-quiet) และบอก “ไม่มีข้อมูลประเภทรถ”"
+      ],
+      "acceptance": [
+        "HEX เดียวกันทั้งสองธีม ไม่ปรับความสว่างหรือความโปร่ง",
+        "คำอธิบายสีบอกค่ากลาง หน่วย และสองทิศ"
+      ],
+      "verify": [
+        "npm test",
+        "npm run build:data -- --master <xlsx> --lines <dir> --logos <dir> --raw <dir>"
+      ],
+      "doNot": [
+        "ห้ามสร้างสีระหว่างค่าเอง (ใช้ LUT เท่านั้น)",
+        "ห้ามใช้คู่แดง–เขียว",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-12 (D-02 = A): เพิ่มโหมดสีเส้นตามสัดส่วนรถหนักด้วย LUT 41 ค่าของสเกล tradeoff ใน LDS 0.9.7 ค่ากลางตามที่ประกาศ และเส้นเงียบสำหรับระเบียนที่ไม่มีประเภทรถ"
+    },
+    {
+      "id": "T-14",
+      "phase": "PH-1",
+      "priority": "P0",
+      "estimateDays": 0.5,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "ออกรุ่น 0.5.0 และตรวจของจริง",
+        "en": "Release 0.5.0 and verify live"
+      },
+      "problemRefs": [
+        "P-01"
+      ],
+      "dependsOn": [
+        "T-10",
+        "T-11"
+      ],
+      "surfaces": [
+        "S-PAGE",
+        "S-DOCS"
+      ],
+      "readFirst": [
+        "AGENTS.md",
+        "README.md"
+      ],
+      "repoPaths": [
+        "package.json",
+        "design-intent.json",
+        "index.html",
+        "README.md",
+        "PRODUCT_STATEMENT.md",
+        "AGENTS.md",
+        "DATA_METHOD.md"
+      ],
+      "steps": [
+        "ขึ้นรุ่น 0.5.0 ใน package.json design-intent.json README PRODUCT_STATEMENT และ cache tag ใน index.html",
+        "เพิ่มบรรทัดรุ่นใน AGENTS.md",
+        "node scripts/build-handoff.mjs",
+        "เปิด pull request release/0.5.0 → main แล้ว merge",
+        "รอ GitHub Pages success แล้วสั่งเผยแพร่ Cloudflare Pages (publish=true) และอ่าน log",
+        "npm run verify:live และเดินหน้า live"
+      ],
+      "acceptance": [
+        "verify:live ผ่านทุกไฟล์",
+        "family check ใน log ผ่าน",
+        "ภาพหน้าจอ live ไทย/อังกฤษ 393 px/desktop สว่าง/มืด"
+      ],
+      "verify": [
+        "npm test",
+        "npm run build:data -- --master <xlsx> --lines <dir> --logos <dir> --raw <dir>",
+        "npm run verify:live",
+        "เดินหน้า live ใน Chrome ไทย/อังกฤษ 393 px/desktop สว่าง/มืด และดู window.__citymeterI18n.missing"
+      ],
+      "doNot": [
+        "ห้ามบอกว่าเสร็จจากผลในเครื่อง",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-14: ออกรุ่น 0.5.0 ตาม steps เผยแพร่ แล้วตรวจของจริงด้วย npm run verify:live และเดินหน้า live ก่อนรายงาน"
+    },
+    {
+      "id": "T-20",
+      "phase": "PH-2",
+      "priority": "P1",
+      "estimateDays": 1.5,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "กติกากลุ่มถนนตามประเภทรถ",
+        "en": "Vehicle-mix group rules"
+      },
+      "problemRefs": [
+        "P-04"
+      ],
+      "dependsOn": [
+        "T-02"
+      ],
+      "surfaces": [
+        "S-PANEL",
+        "S-CHART"
+      ],
+      "readFirst": [
+        "DATA_METHOD.md",
+        "scripts/build-data.py"
+      ],
+      "repoPaths": [
+        "js/mix.js",
+        "scripts/build-data.py",
+        "data/traffic-classes.json",
+        "tests/mix.test.js",
+        "DATA_METHOD.md"
+      ],
+      "steps": [
+        "คำนวณเปอร์เซ็นไทล์ mid-rank ของแต่ละมิติภายในชุดตาม dataContracts.groups (ทล. และ ทช. เท่านั้น ชุดที่มีน้อยกว่า 30 แถวไม่จัดกลุ่ม)",
+        "กลุ่มหลักตาม primaryRule และระดับปริมาณสามส่วนภายในชุด",
+        "เก็บกลุ่ม เปอร์เซ็นไทล์ และขนาดจักรวาลใน data/traffic-classes.json",
+        "build-report.json นับจำนวนต่อกลุ่มต่อชุด และ check ว่าผลรวมเท่าจำนวนแถวของชุด",
+        "DATA_METHOD §5.2 อธิบายกติกาและป้าย Benchmark interpretation"
+      ],
+      "acceptance": [
+        "build สองครั้งได้ไฟล์เดียวกันทุกไบต์",
+        "test ด้วยข้อมูลตัวอย่าง 8 แถวได้กลุ่มตามที่คาด",
+        "ทุกกลุ่มมีจักรวาลและขนาด"
+      ],
+      "verify": [
+        "npm test",
+        "npm run build:data -- --master <xlsx> --lines <dir> --logos <dir> --raw <dir>"
+      ],
+      "doNot": [
+        "ห้ามใช้ clustering ที่อธิบายไม่ได้ในรุ่นแรก",
+        "ห้ามคำนวณเปอร์เซ็นไทล์ข้ามชุด",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-20: คำนวณกลุ่มถนนตามประเภทรถใน build ตาม dataContracts.groups เก็บผลใน data/traffic-classes.json พร้อมขนาดจักรวาล เพิ่ม test และ DATA_METHOD §5.2"
+    },
+    {
+      "id": "T-21",
+      "phase": "PH-2",
+      "priority": "P1",
+      "estimateDays": 1.0,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "ทะเบียนสมมติฐานพฤติกรรม",
+        "en": "Behaviour hypothesis register"
+      },
+      "problemRefs": [
+        "P-04"
+      ],
+      "dependsOn": [
+        "T-20"
+      ],
+      "surfaces": [
+        "S-DOCS"
+      ],
+      "readFirst": [
+        "DATA_METHOD.md"
+      ],
+      "repoPaths": [
+        "docs/traffic-plan/behaviour-hypotheses.json",
+        "tests/data.test.js"
+      ],
+      "steps": [
+        "เขียน docs/traffic-plan/behaviour-hypotheses.json จาก dataContracts.behaviourHypotheses ของแผนตามตัวอักษร (สถานะ untested)",
+        "test โครงสร้าง: ทุกข้อมี group proxies expected falsifier และ evidenceLabel = Hypothesis"
+      ],
+      "acceptance": [
+        "ทุกสมมติฐานมีตัวพิสูจน์ว่าผิด",
+        "ไม่มีคำว่า “ยืนยัน” หรือ “พิสูจน์แล้ว” ในไฟล์"
+      ],
+      "verify": [
+        "npm test"
+      ],
+      "doNot": [
+        "ห้ามเปลี่ยนถ้อยคำสมมติฐานโดยไม่ขึ้นรุ่นแผน",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-21: สร้าง docs/traffic-plan/behaviour-hypotheses.json จากแผนตามตัวอักษรและเพิ่ม test โครงสร้าง"
+    },
+    {
+      "id": "T-22",
+      "phase": "PH-2",
+      "priority": "P1",
+      "estimateDays": 3.0,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "งานศึกษา: กลุ่มถนนกับตำแหน่งร้านค้าใน OSM",
+        "en": "Study: road groups against OSM shop locations"
+      },
+      "problemRefs": [
+        "P-04"
+      ],
+      "dependsOn": [
+        "T-20",
+        "T-21"
+      ],
+      "surfaces": [
+        "S-DOCS"
+      ],
+      "readFirst": [
+        "scripts/extract-osm-context.py",
+        "DATA_METHOD.md"
+      ],
+      "repoPaths": [
+        "scripts/study-mix-poi.py",
+        "docs/traffic-plan/study/",
+        "scripts/extract-osm-context.py"
+      ],
+      "steps": [
+        "scripts/study-mix-poi.py อ่าน POI ตามแท็กใน hypotheses จากไฟล์ Geofabrik ชุดเดียวกับ build (osmium แบบเดียวกับ scripts/extract-osm-context.py) และบันทึก SHA-256 ของทุกไฟล์นำเข้า",
+        "นับ POI ภายในระยะ 300 ม. ของแนวที่วาด (100 ม. ของป้ายรถโดยสารสำหรับ H-05) ต่อกิโลเมตร",
+        "เทียบมัธยฐานของกลุ่มกับ G-MIXED ในช่องเดียวกัน (ชุด × ระดับปริมาณ × จังหวัด) ด้วย bootstrap 95% 2,000 รอบ seed คงที่ ช่องที่ n < 30 = ยังสรุปไม่ได้",
+        "เขียน docs/traffic-plan/study/<วันที่>/results.json และ report.md (ไทย) ระบุจักรวาล ขนาด n CI คำตัดสินต่อสมมติฐาน และข้อจำกัด"
+      ],
+      "acceptance": [
+        "รันซ้ำได้ผลเดิมทุกไบต์",
+        "ทุกแถวผลมี n CI และคำตัดสิน",
+        "รายงานติดป้าย Project evidence และไม่มีภาษาเหตุและผล"
+      ],
+      "verify": [
+        "python3 -I scripts/study-mix-poi.py --pbf <ไฟล์> --out docs/traffic-plan/study/<วันที่>/ (สองรอบ แล้วเทียบ SHA-256)"
+      ],
+      "doNot": [
+        "ห้ามใช้ POI จาก Google หรือ Longdo",
+        "ห้ามเรียก POI ว่าความต้องการหรือยอดขาย",
+        "ห้ามนำผลขึ้นหน้าเว็บในงานนี้",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-22: เขียน scripts/study-mix-poi.py ตาม steps เทียบความหนาแน่นร้านค้าจาก OSM ของแต่ละกลุ่มกับกลุ่มผสม แล้วเขียน results.json และ report.md ภาษาไทยพร้อม n CI และคำตัดสินต่อสมมติฐาน"
+    },
+    {
+      "id": "T-23",
+      "phase": "PH-2",
+      "priority": "P1",
+      "estimateDays": 2.0,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "กลุ่มบนหน้าเว็บ: ป้ายในแผงและตัวกรอง",
+        "en": "Groups on the page: panel chip and filter"
+      },
+      "problemRefs": [
+        "P-04"
+      ],
+      "dependsOn": [
+        "T-20",
+        "T-14"
+      ],
+      "surfaces": [
+        "S-PANEL",
+        "S-MAP",
+        "S-CHART"
+      ],
+      "readFirst": [
+        "js/app.js",
+        "js/panel.js"
+      ],
+      "repoPaths": [
+        "js/panel.js",
+        "js/app.js",
+        "js/lang-en.js",
+        "tests/model.test.js",
+        "DATA_METHOD.md"
+      ],
+      "steps": [
+        "แผงระเบียนแสดงป้ายกลุ่ม เช่น “รถหนักเด่น · ปริมาณสูง” พร้อมเปอร์เซ็นไทล์และ “เทียบกับ N ระเบียนของชุด …”",
+        "ตัวกรองกลุ่มในภาพรวม กรองเส้น แท่ง หมุด และกราฟ โดยไม่เพิ่มสีใหม่บนแผนที่",
+        "เพิ่ม mix ในรายการ filters ของ createCodec ใน js/app.js และ saveURL (ไม่แก้ js/shell/)",
+        "ข้อความอังกฤษ"
+      ],
+      "acceptance": [
+        "ตัวกรองไปกลับผ่าน URL (f.mix)",
+        "ป้ายบอกจักรวาลและขนาดทุกครั้ง",
+        "ไม่มีข้อความเรื่องการซื้อ"
+      ],
+      "verify": [
+        "npm test",
+        "npm run build:data -- --master <xlsx> --lines <dir> --logos <dir> --raw <dir>"
+      ],
+      "doNot": [
+        "ห้ามพูดถึงพฤติกรรมการซื้อบนหน้าในงานนี้",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-23: แสดงกลุ่มในแผงระเบียนและเพิ่มตัวกรองกลุ่ม (f.mix) ตาม steps โดยไม่เพิ่มสีใหม่และไม่พูดเรื่องการซื้อ"
+    },
+    {
+      "id": "T-24",
+      "phase": "PH-2",
+      "priority": "P1",
+      "estimateDays": 0.5,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "ออกรุ่น 0.6.0 และตรวจของจริง",
+        "en": "Release 0.6.0 and verify live"
+      },
+      "problemRefs": [
+        "P-04"
+      ],
+      "dependsOn": [
+        "T-23"
+      ],
+      "surfaces": [
+        "S-PAGE",
+        "S-DOCS"
+      ],
+      "readFirst": [
+        "AGENTS.md"
+      ],
+      "repoPaths": [
+        "package.json",
+        "design-intent.json",
+        "index.html",
+        "README.md",
+        "PRODUCT_STATEMENT.md",
+        "AGENTS.md"
+      ],
+      "steps": [
+        "ทำตามขั้นของ T-14 กับรุ่น 0.6.0"
+      ],
+      "acceptance": [
+        "เหมือน T-14"
+      ],
+      "verify": [
+        "npm test",
+        "npm run build:data -- --master <xlsx> --lines <dir> --logos <dir> --raw <dir>",
+        "npm run verify:live",
+        "เดินหน้า live ใน Chrome ไทย/อังกฤษ 393 px/desktop สว่าง/มืด และดู window.__citymeterI18n.missing"
+      ],
+      "doNot": [
+        "ห้ามบอกว่าเสร็จจากผลในเครื่อง",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-24: ออกรุ่น 0.6.0 ตามขั้นของ T-14 และตรวจของจริงก่อนรายงาน"
+    },
+    {
+      "id": "T-25",
+      "phase": "PH-2",
+      "priority": "P2",
+      "estimateDays": 1.0,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": "D-03",
+      "title": {
+        "th": "ข้อความพฤติกรรมบนหน้า (ตามผลศึกษา)",
+        "en": "Behaviour text on the page (from the study)"
+      },
+      "problemRefs": [
+        "P-04"
+      ],
+      "dependsOn": [
+        "T-22",
+        "T-23"
+      ],
+      "surfaces": [
+        "S-PANEL"
+      ],
+      "readFirst": [
+        "docs/traffic-plan/behaviour-hypotheses.json"
+      ],
+      "repoPaths": [
+        "js/panel.js",
+        "js/lang-en.js",
+        "DATA_METHOD.md"
+      ],
+      "steps": [
+        "แสดงเฉพาะสมมติฐานที่เจ้าของอนุญาตหลังอ่านผล T-22 (D-03 = A) พร้อมป้าย Hypothesis หรือ Project evidence และลิงก์ไปวิธีทดสอบ"
+      ],
+      "acceptance": [
+        "ไม่มีข้อความเกินผลศึกษา"
+      ],
+      "verify": [
+        "npm test",
+        "npm run build:data -- --master <xlsx> --lines <dir> --logos <dir> --raw <dir>"
+      ],
+      "doNot": [
+        "ห้ามยกสมมติฐานเป็นข้อเท็จจริง",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-25 (หลังเจ้าของอ่านผล T-22 และอนุญาต · D-03 = A): แสดงข้อความสมมติฐานที่อนุญาตพร้อมป้ายหลักฐาน"
+    },
+    {
+      "id": "T-30",
+      "phase": "PH-3",
+      "priority": "P1",
+      "estimateDays": 1.0,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "สัญญาเวลาและโมเดล 7×24",
+        "en": "Temporal contract and 7×24 model"
+      },
+      "problemRefs": [
+        "P-05",
+        "P-06"
+      ],
+      "dependsOn": [],
+      "surfaces": [
+        "S-CHART"
+      ],
+      "readFirst": [
+        "DATA_METHOD.md"
+      ],
+      "repoPaths": [
+        "js/temporal.js",
+        "tests/temporal.test.js",
+        "DATA_METHOD.md"
+      ],
+      "steps": [
+        "js/temporal.js: แปลงเวลาเป็น Asia/Bangkok, สัปดาห์เริ่มวันจันทร์, ช่วงเวลา 5 ช่วงตาม dataContracts.temporal (ป้ายของ กทม. ตามตัวอักษร), พับข้อมูลรายชั่วโมงเป็น 7×24 พร้อม n ต่อช่อง และสถานะ measured · thin · none · notCovered",
+        "ดัชนีเดือนภายในปีเดียวกัน ใช้เฉพาะปีที่ครบทุกเดือน",
+        "DATA_METHOD §15 อธิบายกติกาและข้อความ “heatmap 7×24 เป็น daypart เชิงคุณภาพ ไม่ใช่ footfall”"
+      ],
+      "acceptance": [
+        "test ขอบช่วง: 07:00 อยู่เร่งด่วนเช้า 09:00 อยู่นอกเร่งด่วน",
+        "ช่วงที่ไม่มีข้อมูลได้สถานะ notCovered ไม่ใช่ 0"
+      ],
+      "verify": [
+        "npm test"
+      ],
+      "doNot": [
+        "ห้ามเติมค่าช่องที่ไม่มีข้อมูลด้วยศูนย์",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-30: สร้าง js/temporal.js และ tests/temporal.test.js ตาม dataContracts.temporal พร้อม DATA_METHOD §15"
+    },
+    {
+      "id": "T-31",
+      "phase": "PH-3",
+      "priority": "P2",
+      "estimateDays": 2.0,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": "D-05",
+      "title": {
+        "th": "รายงานอุบัติเหตุ: 7×24 และเดือนในปี (อ่านจาก production ตอนเปิด)",
+        "en": "Accident reports: 7×24 and month of year (read from production on demand)"
+      },
+      "problemRefs": [
+        "P-05",
+        "P-06"
+      ],
+      "dependsOn": [
+        "T-30"
+      ],
+      "surfaces": [
+        "S-PROD-API",
+        "S-CHART"
+      ],
+      "readFirst": [
+        "js/app.js",
+        "DATA_METHOD.md",
+        "theshifters/landometer:web-v3/src/modules/citymeter/dataset-trafficIncident/v5/typeCodeMap.ts",
+        "theshifters/landometer:server-spring/src/main/kotlin/landometer/server/v3/datasets/trafficIncident/CmTrafficIncidentController.kt"
+      ],
+      "repoPaths": [
+        "js/temporal.js",
+        "js/app.js",
+        "js/charts.js",
+        "js/panel.js",
+        "js/lang-en.js",
+        "DATA_METHOD.md"
+      ],
+      "steps": [
+        "เมื่อผู้ใช้กดดูรูปแบบเวลาในชั้นรายงานเหตุ เรียก /trafficIncident/series?level=COUNTRY&bin=HOUR&typeCodes=3 สำหรับ 365 วันล่าสุด แบ่งช่วงไม่เกิน 5,000 bin ต่อครั้ง แล้วพับด้วย js/temporal.js",
+        "เดือนในปีจาก bin=MONTH เฉพาะปีที่ครบทุกเดือนในช่วงวิธีรายงานเดียวกัน",
+        "แสดงช่วงที่ไม่มีข้อมูลตาม coverage (เช่น not_loaded)",
+        "ป้าย “รายงานอุบัติเหตุ ไม่ใช่ปริมาณรถ” และแหล่ง iTIC ผ่าน Longdo",
+        "ไม่ใช้หมวด trafficjam"
+      ],
+      "acceptance": [
+        "ไม่มีไฟล์ใน repo ที่เก็บผลจาก production",
+        "production ล้ม → ข้อความ PARTIAL"
+      ],
+      "verify": [
+        "npm test",
+        "npm run build:data -- --master <xlsx> --lines <dir> --logos <dir> --raw <dir>",
+        "npm run verify:live",
+        "เดินหน้า live ใน Chrome ไทย/อังกฤษ 393 px/desktop สว่าง/มืด และดู window.__citymeterI18n.missing"
+      ],
+      "doNot": [
+        "ห้ามเก็บผลจาก production ใน repo",
+        "ห้ามใช้ trafficjam เป็นตัวแทนรถติด",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-31 (หลังผู้ให้ข้อมูลยืนยันสิทธิ์ · D-05 = A): เพิ่มมุมมองรูปแบบเวลาของรายงานอุบัติเหตุที่อ่านจาก production ตอนผู้ใช้เปิด พับด้วย js/temporal.js และแสดงช่วงที่ไม่มีข้อมูล"
+    },
+    {
+      "id": "T-32",
+      "phase": "PH-3",
+      "priority": "P2",
+      "estimateDays": 2.0,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": "D-04",
+      "title": {
+        "th": "production: endpoint รูปแบบ 7×24 ของความเร็วต่อเขต",
+        "en": "Production: 7×24 speed-profile endpoint per district"
+      },
+      "problemRefs": [
+        "P-05"
+      ],
+      "dependsOn": [],
+      "surfaces": [
+        "S-PROD-API"
+      ],
+      "readFirst": [
+        "theshifters/landometer:CLAUDE.md",
+        "theshifters/landometer:server-spring/src/main/kotlin/landometer/server/v3/datasets/roadTraffic/CmTrafficRepo.kt"
+      ],
+      "repoPaths": [
+        "theshifters/landometer:server-spring/src/main/kotlin/landometer/server/v3/datasets/roadTraffic/CmTrafficController.kt",
+        "theshifters/landometer:server-spring/src/main/kotlin/landometer/server/v3/datasets/roadTraffic/CmTrafficRepo.kt",
+        "theshifters/landometer:server-spring/src/main/kotlin/landometer/server/v3/datasets/roadTraffic/CmTrafficService.kt",
+        "theshifters/landometer:server-spring/src/main/kotlin/landometer/server/v3/CmCacheHelper.kt",
+        "theshifters/landometer:server-spring/src/test/kotlin/landometer/server/v3/datasets/roadTraffic/CmTrafficProfileTest.kt"
+      ],
+      "steps": [
+        "เพิ่ม GET /citymeter-v3/traffic/profile/{inTileType}/{inTileId} คืนมัธยฐาน congestion และความเร็วต่อช่อง 7×24 พร้อม n ต่อช่อง แยกวันหยุด/ไม่หยุด และช่วงวันที่ของข้อมูล",
+        "ตามแบบของ production: field injection, BaseController/Service/Repo, RespUtils.respJsonCachable, @Cacheable และลงชื่อ cache ใน CmCacheHelper ทั้ง Names และ clearAllCaches()",
+        "test ด้วยข้อมูลตัวอย่าง"
+      ],
+      "acceptance": [
+        "./gradlew compileKotlin test ผ่าน",
+        "curl คืน 168 ช่องพร้อม n"
+      ],
+      "verify": [
+        "./gradlew compileKotlin test"
+      ],
+      "doNot": [
+        "ห้ามเปลี่ยน importer หรือเปิดการดึง TomTom ใหม่",
+        "ห้ามคืนข้อมูลรายแยกดิบ",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ใน repo theshifters/landometer (production) ไม่ใช่ montri-th/road · อ่าน CLAUDE.md ของ repo ก่อน · งาน T-32 (หลังสัญญา TomTom อนุญาต · D-04 = A): เพิ่ม endpoint รูปแบบ 7×24 ของความเร็วต่อเขตตาม steps เปิด merge request ใน GitLab"
+    },
+    {
+      "id": "T-33",
+      "phase": "PH-3",
+      "priority": "P2",
+      "estimateDays": 1.5,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": "D-04",
+      "title": {
+        "th": "หน้า Road: 7×24 ความหน่วงของความเร็วบางเขตของ กทม.",
+        "en": "Road page: 7×24 speed drop for some Bangkok districts"
+      },
+      "problemRefs": [
+        "P-05"
+      ],
+      "dependsOn": [
+        "T-30",
+        "T-32"
+      ],
+      "surfaces": [
+        "S-PROD-API",
+        "S-CHART"
+      ],
+      "readFirst": [
+        "js/app.js"
+      ],
+      "repoPaths": [
+        "js/temporal.js",
+        "js/app.js",
+        "js/charts.js",
+        "js/lang-en.js",
+        "DATA_METHOD.md"
+      ],
+      "steps": [
+        "ในมุมมองกรุงเทพมหานคร เรียก endpoint ของ T-32 ตอนผู้ใช้เปิด แสดง 7×24 ต่อเขตพร้อมป้าย “ความเร็วลดลงจากตอนถนนว่าง (TomTom) ไม่ใช่จำนวนรถ” และช่วงวันที่",
+        "ช่องที่ n < 20 วันวาดเป็นขอบ ไม่เติมสี"
+      ],
+      "acceptance": [
+        "ป้ายช่วงวันที่ของข้อมูลอยู่บนกราฟ",
+        "ไม่มีไฟล์ใน repo ที่เก็บผล"
+      ],
+      "verify": [
+        "npm test",
+        "npm run build:data -- --master <xlsx> --lines <dir> --logos <dir> --raw <dir>",
+        "npm run verify:live",
+        "เดินหน้า live ใน Chrome ไทย/อังกฤษ 393 px/desktop สว่าง/มืด และดู window.__citymeterI18n.missing"
+      ],
+      "doNot": [
+        "ห้ามเรียกค่านี้ว่าปริมาณรถหรือคนเดิน",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-33 (หลังสัญญา TomTom อนุญาต · D-04 = A และหลัง T-32): เพิ่ม 7×24 ความหน่วงของความเร็วต่อเขตในมุมมองกรุงเทพมหานคร อ่านจาก production ตอนเปิด"
+    },
+    {
+      "id": "T-34",
+      "phase": "PH-3",
+      "priority": "P2",
+      "estimateDays": 2.0,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "ทางแยก กทม.: ช่วงเวลา × ประเภทรถ",
+        "en": "BMA intersections: daypart × vehicle class"
+      },
+      "problemRefs": [
+        "P-05",
+        "P-07"
+      ],
+      "dependsOn": [
+        "T-30",
+        "T-01"
+      ],
+      "surfaces": [
+        "S-MAP",
+        "S-PANEL"
+      ],
+      "readFirst": [
+        "scripts/build-data.py",
+        "DATA_METHOD.md"
+      ],
+      "repoPaths": [
+        "scripts/build-data.py",
+        "scripts/vehicle-classes.json",
+        "data/bma-intersections.json",
+        "js/app.js",
+        "js/panel.js",
+        "js/lang-en.js",
+        "DATA_METHOD.md"
+      ],
+      "steps": [
+        "build อ่านไฟล์ ก.ย. และ ต.ค. 2569 (ตรวจ SHA-256) เป็นจุดตามพิกัดในไฟล์ ตารางต่อแยก 3 ช่วง × 6 ประเภท",
+        "แผงของแยกแสดงตารางและแท่งต่อช่วง พร้อม “สำรวจวันเดียว”",
+        "DATA_METHOD บอกว่าแหล่งไม่ระบุเงื่อนไขการใช้ซ้ำ และใช้ตามการตัดสินของเจ้าของ (D-06 = C) · เอาออกเมื่อหน่วยงานขอ"
+      ],
+      "acceptance": [
+        "ไม่มีการผูกยอดกับแนวในแผนที่ กทม.",
+        "ทุกค่ามีวันสำรวจ"
+      ],
+      "verify": [
+        "npm test",
+        "npm run build:data -- --master <xlsx> --lines <dir> --logos <dir> --raw <dir>",
+        "npm run verify:live",
+        "เดินหน้า live ใน Chrome ไทย/อังกฤษ 393 px/desktop สว่าง/มืด และดู window.__citymeterI18n.missing"
+      ],
+      "doNot": [
+        "ห้ามผูกยอดรายขาทางเข้ากับแนวในแผนที่ กทม. (ไม่ใช่ปริมาณของเส้น)",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-34 (D-06 = C: ใช้ได้โดยไม่ขออนุญาต ตามการตัดสินของเจ้าของ): นำเข้าทางแยก กทม. เป็นจุด พร้อมตาราง 3 ช่วง × 6 ประเภทและวันสำรวจ"
+    },
+    {
+      "id": "T-35",
+      "phase": "PH-3",
+      "priority": "P3",
+      "estimateDays": 1.5,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "ฤดูกาลรายเดือนของพัทยา",
+        "en": "Monthly seasonality: Pattaya"
+      },
+      "problemRefs": [
+        "P-08"
+      ],
+      "dependsOn": [
+        "T-30"
+      ],
+      "surfaces": [
+        "S-CHART"
+      ],
+      "readFirst": [
+        "DATA_METHOD.md"
+      ],
+      "repoPaths": [
+        "scripts/build-data.py",
+        "data/traffic-monthly.json",
+        "js/charts.js",
+        "js/lang-en.js",
+        "DATA_METHOD.md"
+      ],
+      "steps": [
+        "ค่าศูนย์เป็น null (ไม่ทราบ) · ใช้เฉพาะแยกที่มีค่าไม่เป็นศูนย์ครบ 12 เดือนในปีนั้น (D-07 = B) และบอกบนกราฟว่าความครบของเดือนยังไม่ยืนยัน",
+        "ดัชนีเดือนภายในปีเดียวกันตาม js/temporal.js",
+        "กราฟบอกปี จำนวนแยก และแหล่ง (เมืองพัทยา · Open Data Common)"
+      ],
+      "acceptance": [
+        "ไม่มีค่าศูนย์ที่ไม่รู้ความหมายบนกราฟ",
+        "บอกจำนวนแยกที่ใช้ทุกครั้ง"
+      ],
+      "verify": [
+        "npm test",
+        "npm run build:data -- --master <xlsx> --lines <dir> --logos <dir> --raw <dir>"
+      ],
+      "doNot": [
+        "ห้ามเฉลี่ยข้ามปีที่ข้อมูลไม่ครบ",
+        "ห้ามถือเดือนที่เป็นศูนย์ว่าไม่มีรถ",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-35 (D-07 = B: ไม่ถามเมืองพัทยา): เพิ่มดัชนีเดือนของทางแยกพัทยาตาม steps โดยค่าศูนย์เป็น null และใช้เฉพาะแยกที่ครบ 12 เดือนในปีนั้น"
+    },
+    {
+      "id": "T-36",
+      "phase": "PH-3",
+      "priority": "P3",
+      "estimateDays": 1.5,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "ฤดูกาลรายเดือนของมอเตอร์เวย์",
+        "en": "Monthly seasonality: motorways"
+      },
+      "problemRefs": [
+        "P-07"
+      ],
+      "dependsOn": [
+        "T-30"
+      ],
+      "surfaces": [
+        "S-CHART"
+      ],
+      "readFirst": [
+        "DATA_METHOD.md"
+      ],
+      "repoPaths": [
+        "scripts/build-data.py",
+        "data/traffic-monthly.json",
+        "js/charts.js",
+        "js/lang-en.js",
+        "DATA_METHOD.md"
+      ],
+      "steps": [
+        "ดาวน์โหลดไฟล์รายเดือนรายด่านจาก MOT Data Catalog (D-06 = C) แล้วตรวจ SHA-256 · ระบบที่ใช้เบราว์เซอร์ของเจ้าของต้องบอกชื่อไฟล์และขนาดก่อนดาวน์โหลด",
+        "ดัชนีเดือนรายด่านภายในปีเดียวกันตาม js/temporal.js",
+        "กราฟบอกปี จำนวนด่าน และแหล่ง"
+      ],
+      "acceptance": [
+        "ทุกปีที่แสดงครบ 12 เดือน",
+        "บอกจำนวนด่านที่ใช้ทุกครั้ง"
+      ],
+      "verify": [
+        "npm test",
+        "npm run build:data -- --master <xlsx> --lines <dir> --logos <dir> --raw <dir>"
+      ],
+      "doNot": [
+        "ห้ามเฉลี่ยข้ามปีที่ข้อมูลไม่ครบ",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-36 (D-06 = C: ใช้ได้โดยไม่ขออนุญาต ตามการตัดสินของเจ้าของ): เพิ่มดัชนีเดือนรายด่านมอเตอร์เวย์ตาม steps"
+    },
+    {
+      "id": "T-37",
+      "phase": "PH-3",
+      "priority": "P2",
+      "estimateDays": 0.5,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "ออกรุ่น 0.7.0 และตรวจของจริง",
+        "en": "Release 0.7.0 and verify live"
+      },
+      "problemRefs": [
+        "P-05"
+      ],
+      "dependsOn": [
+        "T-30",
+        "T-31"
+      ],
+      "surfaces": [
+        "S-PAGE",
+        "S-DOCS"
+      ],
+      "readFirst": [
+        "AGENTS.md"
+      ],
+      "repoPaths": [
+        "package.json",
+        "design-intent.json",
+        "index.html",
+        "README.md",
+        "PRODUCT_STATEMENT.md",
+        "AGENTS.md"
+      ],
+      "steps": [
+        "ทำตามขั้นของ T-14 กับรุ่น 0.7.0 รวมเฉพาะงานเวลาที่เงื่อนไขของคำตัดสินครบแล้ว (condition.status = met)"
+      ],
+      "acceptance": [
+        "เหมือน T-14"
+      ],
+      "verify": [
+        "npm test",
+        "npm run build:data -- --master <xlsx> --lines <dir> --logos <dir> --raw <dir>",
+        "npm run verify:live",
+        "เดินหน้า live ใน Chrome ไทย/อังกฤษ 393 px/desktop สว่าง/มืด และดู window.__citymeterI18n.missing"
+      ],
+      "doNot": [
+        "ห้ามรวมงานที่เงื่อนไขของคำตัดสินยังค้าง",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-37: ออกรุ่น 0.7.0 ตามขั้นของ T-14"
+    },
+    {
+      "id": "T-40",
+      "phase": "PH-4",
+      "priority": "P3",
+      "estimateDays": 1.5,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "บริบท: รถจดทะเบียนตามประเภทรายจังหวัด",
+        "en": "Context: registered vehicles by type per province"
+      },
+      "problemRefs": [
+        "P-10"
+      ],
+      "dependsOn": [
+        "T-14"
+      ],
+      "surfaces": [
+        "S-PANEL"
+      ],
+      "readFirst": [
+        "DATA_METHOD.md"
+      ],
+      "repoPaths": [
+        "scripts/build-data.py",
+        "data/fleet-province.json",
+        "js/panel.js",
+        "js/lang-en.js",
+        "DATA_METHOD.md"
+      ],
+      "steps": [
+        "ขออนุญาตเจ้าของก่อนดาวน์โหลดไฟล์ของ ขบ. แล้วตรวจ SHA-256",
+        "แสดงในมุมมองจังหวัดเป็นบริบท พร้อมป้าย “รถจดทะเบียนสะสม ไม่ใช่รถบนถนน”"
+      ],
+      "acceptance": [
+        "ป้ายบอกวันที่ข้อมูลและขอบเขต"
+      ],
+      "verify": [
+        "npm test",
+        "npm run build:data -- --master <xlsx> --lines <dir> --logos <dir> --raw <dir>"
+      ],
+      "doNot": [
+        "ห้ามใช้รถจดทะเบียนแทนปริมาณจราจร",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-40: เพิ่มรถจดทะเบียนสะสมตามประเภทรายจังหวัดเป็นบริบทในมุมมองจังหวัด หลังได้รับอนุญาตให้ดาวน์โหลด"
+    },
+    {
+      "id": "T-41",
+      "phase": "PH-4",
+      "priority": "P3",
+      "estimateDays": 1.0,
+      "estimateLabel": "Hypothesis",
+      "ownerDecision": null,
+      "title": {
+        "th": "ตัวตรวจ: เทียบคัน-กิโลเมตรแยกประเภทรถของ ทล.",
+        "en": "Cross-check: DOH vehicle-km by class"
+      },
+      "problemRefs": [
+        "P-10"
+      ],
+      "dependsOn": [
+        "T-02"
+      ],
+      "surfaces": [
+        "S-DOCS"
+      ],
+      "readFirst": [
+        "DATA_METHOD.md"
+      ],
+      "repoPaths": [
+        "scripts/check-doh-vk.py",
+        "DATA_METHOD.md"
+      ],
+      "steps": [
+        "ขออนุญาตดาวน์โหลดรายงาน vk แล้วคำนวณคัน-กม. ต่อจังหวัดต่อประเภทจากค่าประเภทรถ × ความยาวตอน เทียบกับรายงาน",
+        "บันทึกส่วนต่างใน DATA_METHOD"
+      ],
+      "acceptance": [
+        "ผลเทียบมีจำนวนจังหวัดที่ตรงภายใน 5%"
+      ],
+      "verify": [
+        "python3 -I scripts/check-doh-vk.py"
+      ],
+      "doNot": [
+        "ห้ามปรับข้อมูลของเราให้ตรงรายงาน",
+        "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
+        "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
+      ],
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.3 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-41: เขียน scripts/check-doh-vk.py เทียบคัน-กิโลเมตรแยกประเภทรถของเรากับรายงานของ ทล. และบันทึกผล"
+    }
+  ],
+  "newPaths": [
+    "data/bma-intersections.json",
+    "data/fleet-province.json",
+    "data/traffic-classes.json",
+    "data/traffic-monthly.json",
+    "docs/traffic-plan/CHANGELOG.md",
+    "docs/traffic-plan/README.md",
+    "docs/traffic-plan/SOURCES.md",
+    "docs/traffic-plan/behaviour-hypotheses.json",
+    "docs/traffic-plan/chatgpt-brief-sources.md",
+    "docs/traffic-plan/plan.json",
+    "docs/traffic-plan/study/",
+    "js/mix.js",
+    "js/temporal.js",
+    "scripts/check-doh-vk.py",
+    "scripts/study-mix-poi.py",
+    "scripts/vehicle-classes.json",
+    "tests/mix.test.js",
+    "tests/temporal.test.js",
+    "tests/vehicle-classes.test.js",
+    "theshifters/landometer:server-spring/src/test/kotlin/landometer/server/v3/datasets/roadTraffic/CmTrafficProfileTest.kt"
+  ],
+  "aiContext": {
+    "oneLine": "Road (CityMETER research demo, public): add per-record vehicle mix from the DOH, DRR and EXAT tables, vehicle-mix road groups with behaviour hypotheses tested against OSM shops before any claim, and qualitative time patterns — one series at a time, every number with dataset · source · date · boundary, missing never zero.",
+    "mustAlways": [
+      "อ่าน AGENTS.md, DATA_METHOD.md (§5 §9 §10), PRODUCT_STATEMENT.md และงานของตัวเองในแผนก่อนแก้ไฟล์",
+      "แสดงทีละชุด และทุกตัวเลขบอก dataset · source · date · boundary (meta ของชุด)",
+      "ค่าว่างเป็น null และแสดง “ไม่มีข้อมูล” · แถวที่พักไว้มีเหตุผล",
+      "ชื่อคอลัมน์ของแหล่งคงตามตัวอักษร · ค่า “% ของยานยนต์หนัก” ของ ทล. แสดงเป็นของ ทล.",
+      "สี UI จาก assets/theme.css · สีข้อมูลจาก LUT 41 ค่าใน js/scales.js · HEX เดียวกันทั้งสองธีม · ทุกส่วนของแท่งมีป้าย · focus มองเห็นได้",
+      "ไทยและอังกฤษ และ window.__citymeterI18n.missing ว่าง",
+      "ตรวจ 393 px และ desktop สว่างและมืด · ตรวจหน้า live ด้วย npm run verify:live และ Chrome ก่อนบอกว่าเสร็จ",
+      "ติดป้ายหลักฐาน: Observed fact · Benchmark interpretation (จักรวาลและขนาด) · Inference · Hypothesis · Owner-stated · Project evidence"
+    ],
+    "mustNever": [
+      "ใส่ลิงก์ Google Drive/Docs path ในเครื่อง หรือ credential ในไฟล์ของ repo",
+      "บวกจักรยานยนต์ของ ทล. เข้ายอดรวม หรือแสดงการเทียบสัดส่วนข้ามชุด (D-01 = A)",
+      "เรียกปริมาณรถ ความเร็ว หรือรายงานเหตุว่า demand, footfall หรือยอดขาย (ทราฟฟิกสูง ≠ โอกาสอาหารสูง · 7×24 เป็น daypart เชิงคุณภาพ)",
+      "เก็บหรือเผยแพร่ข้อมูลที่ได้จาก TomTom หรือ iTIC/Longdo ในไฟล์ของ repo",
+      "ใช้หมวด trafficjam เป็นตัวแทนรถติด",
+      "ผูกยอดนับทางแยก กทม. กับแนวถนน (เป็นยอดรายขาทางเข้า ไม่ใช่ปริมาณของเส้น)",
+      "ถือเดือนที่เป็นศูนย์ของพัทยาว่าไม่มีรถ",
+      "แก้ js/shell/ ที่ repo เดียว หรือแก้ research master เอง (ส่งใบสั่งงานให้ ChatGPT)",
+      "ทำงาน RoadDNA ในแผนนี้",
+      "ใส่ราคา สัญญา หรือ pipeline ในไฟล์ที่เผยแพร่"
+    ],
+    "designSystem": {
+      "lds": {
+        "documentId": "lds-0.9.7-landometer-standalone-r1",
+        "release": "v0.9.7-owner.1",
+        "revision": "standalone-0.9.7-r1",
+        "colorSetId": "color-srgb-10",
+        "sha256": "d3085cbc0a50195f1cbf0c77b1d77c0d19b84364daf2948eb367348d65432d96"
+      },
+      "locationProfile": {
+        "documentId": "location-intelligence-profile-lds-0.9.7-r1",
+        "sha256": "5d4856041709735d3a04d4a510a88b551df86c211fdcab8a0707e8fe7c9efc3b",
+        "note": "สัดส่วนประเภทรถไม่ใช่ li.demand · การผูกกับบทบาท li.* เป็นคำตัดสินแยก"
+      }
+    }
+  }
+}

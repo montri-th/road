@@ -123,7 +123,8 @@ LAO_OSM_SOURCE_ID = 'SRC-ROAD-OSM-LAO-PILOT-20261124'
 # own extract, without every way that runs along an agency line (measured by scripts/extract-osm-context.py) and every
 # way the build draws as a municipal or Pattaya register road; C6 stays on the basemap tiles (about 3% along an agency
 # line, measured on a 1-in-20 sample of ways on 2026-12-05).
-OSM_CONTEXT = ('osm-context-c1c5-20261205.json', '820ea31f60ddb26be4bd15c799b8fa64eb3f670f859c2ab1abcab0d0d750a8a0')
+# 0.5.0: measured against the BMA map lines too (scripts/extract-osm-context.py --bma), as they are drawn again.
+OSM_CONTEXT = ('osm-context-c1c5-20261206.json', 'b02eae9061325f2aee29a5c32d5bee7e6173635a51287184fe1cd9bacfab97e3')
 OSM_CONTEXT_SOURCE_ID = 'SRC-ROAD-OSM-CONTEXT-20261124'
 OSM_CLASSES = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary')
 LAO_RATIO = (0.5, 2.0)   # drawn length / register length: outside it the OSM road is not the register's road as listed
@@ -138,15 +139,29 @@ EXAT_SYSTEM_OF = {'เฉลิมมหานคร': '1', 'ศรีรัช'
 # BMA's. In layer 1 a line whose ประเภทถนน is “ส่วนบุคคล” (private) is not drawn as a road BMA maintains.
 BMA_LAYERS = {0: 'สำนักการโยธา', 1: 'สำนักงานเขต'}
 BMA_PRIVATE = {'ส่วนบุคคล'}
-# Owner 2026-12-05 (VERBATIM: “เอาลง”): the BMA map portal states no reuse terms, and the research master's rights rule
-# (MCP_SPATIAL_POLICY rights_gate: “geometry redistribution not inferred from public access”) does not let public
-# access stand for permission, so the map's lines stay off the page until the agency answers. Set True again only
-# with a recorded permission (DATA_METHOD.md §11); the page then needs `data/lines-bma.json` back in js/app.js.
-BMA_MAP_PUBLISHED = False
+# 0.3.2–0.4.2 (owner 2026-12-05 09:10, VERBATIM: “เอาลง”): the BMA map portal states no reuse terms, and the research
+# master's rights rule (MCP_SPATIAL_POLICY rights_gate) does not let public access stand for permission, so the lines
+# were off the page while a letter to the agency was drafted.
+# 0.5.0 (owner 2026-12-05 23:32, VERBATIM: “… ถ้าขออนุมัติใช้ข้อมูลเฉยๆคือไม่ต้องขอ ใช้ได้เลย ผมอนุมัติ เพราะเค้าเป็นข้อมูล
+# เปิดอยู่แล้ว …”): the owner holds that the map is open data and approves its use without asking; the letter is not
+# sent. The lines are back with the agency named as their source, and they come off again if the agency asks
+# (DATA_METHOD.md §11). The withheld branch stays for that case.
+BMA_MAP_PUBLISHED = True
+BMA_MAP_RIGHTS = {'terms': 'the map portal states no reuse terms', 'basis': 'owner decision 2026-12-05 23:32: open data, used without asking',
+                  'removeOnRequest': True, 'withheld': '2026-12-05 09:10 – 0.5.0 (0.3.2–0.4.2)'}
 BMA_MAP_WITHHELD = {'on': '2026-12-05', 'by': 'owner', 'reason': 'หน้าแผนที่ไม่ระบุเงื่อนไขการใช้ซ้ำ · รอคำตอบจากหน่วยงานเจ้าของแผนที่',
                     'reasonEn': 'the map portal states no reuse terms; waiting for the agency that owns the map'}
+# Vehicle classes (traffic plan T-01): the contract keyed by each source's own column names, written from
+# docs/traffic-plan/plan.json (dataContracts.vehicleClasses) and never typed here. The build stops when a table's
+# header and the contract differ, and fails when the classes do not add up the way the contract says.
+VEHICLE_CLASSES = json.loads((ROOT / 'scripts' / 'vehicle-classes.json').read_text(encoding='utf-8'))
+VC_COLUMNS = {k: [c['sourceColumn'] for c in v['columns']] for k, v in VEHICLE_CLASSES['sources'].items()}
+VC_IN_TOTAL = {k: [c['sourceColumn'] for c in v['columns'] if c['inSourceTotal']] for k, v in VEHICLE_CLASSES['sources'].items()}
+# Columns of the agencies' tables that are not vehicle classes: any other column of a header must be in the contract.
+DOH_ID_COLUMNS = ('ทางหลวงสาย', 'ตอนควบคุม', 'ชื่อสายทาง', 'จุดสำรวจ', 'แขวงทางหลวง', 'จังหวัด')
+DRR_ID_COLUMNS = ('budget_year', 'road_code', 'road_name')
 # DRR AADT: the vehicle classes that add up to sum_AADT (a row whose total differs is held, “ยอดคลาด”).
-DRR_CLASSES = ['MC', 'SV', 'SVT', 'TB2', 'TB3', 'T4', 'ART3', 'ART4', 'ART5', 'ART6', 'BD', 'DRT']
+DRR_CLASSES = VC_COLUMNS['drr']
 DRR_CODE = re.compile(r'^[ก-๙]{1,3}\.\d{4}$')
 # Agency marks (17_AGENCIES): file in --logos, the agency it belongs to, its role.
 LOGO_FILES = {
@@ -930,14 +945,16 @@ def main():
     report['laoPilot'] = lao_pilot
 
     # ---------- grey OSM context without duplicates (0.4.1) ----------
-    # Classes C1–C5 of OSM that do not run along a DOH, DRR or EXAT line (scripts/extract-osm-context.py measured every
-    # way against the same three line files this build draws) and are not drawn here as a register road. Context only:
-    # no maintainer, no value, never counted.
+    # Classes C1–C5 of OSM that do not run along a DOH, DRR or EXAT line, or a line of the BMA map when it is drawn
+    # (scripts/extract-osm-context.py measured every way against the same line files this build draws), and are not
+    # drawn here as a register road. Context only: no maintainer, no value, never counted.
     ctx_name, ctx_sha = OSM_CONTEXT
     check(sha256_file(raw_dir / ctx_name) == ctx_sha, f'{ctx_name} SHA-256 is the context input ({ctx_sha[:12]}…)')
     ctx = json.loads((raw_dir / ctx_name).read_text(encoding='utf-8'))
     for k in ('doh', 'drr', 'exat'):
         check(ctx['agencyLines'][k]['sha256'] == line_meta[k]['sha256'], f'{ctx_name} was measured against the {k} lines this build draws')
+    check(not BMA_MAP_PUBLISHED or ctx['agencyLines'].get('bma', {}).get('sha256') == raw_meta['bma']['sha256'],
+          f'{ctx_name} was measured against the BMA map lines this build draws')
     check(ctx['osm']['file'] == lao_ways['osm']['file'] == raw_meta['pty']['osm']['file'],
           'the grey context, the municipal lines and the Pattaya lines come from one OSM extract')
     osm_rows, used_by_class = [], Counter()
@@ -1048,17 +1065,36 @@ def main():
                                'id': clean(t.get('รหัสระเบียนถนน')) or '', '_scope': clean(t.get('ขอบเขตยอดรถ')) or '', '_note': clean(t.get('หมายเหตุ')) or ''})
     excluded = {'doh': Counter(), 'drr': Counter()}
 
+    csv_headers = {}
+
     def read_csv(name):
         text = (raw_dir / name).read_text(encoding='utf-8-sig')
         rows = list(csv.reader(io.StringIO(text)))
         header = [h.strip() for h in rows[0]]
+        csv_headers[name] = header
         col = {h: i for i, h in enumerate(header)}
         for i, h in enumerate(header):
             col.setdefault(h.upper(), i)  # the FY2570 table writes the vehicle classes in lower case (mc, sv, …)
         return col, rows[1:]
 
+    def contract_header(key, name, header, others, fold=False):
+        """T-01: stop when a table's header and the vehicle-class contract differ (a class renamed, missing or new)."""
+        norm = (lambda h: h.upper()) if fold else (lambda h: h)
+        have = {norm(h) for h in header}
+        missing = [c for c in VC_COLUMNS[key] if norm(c) not in have]
+        known = {norm(c) for c in (*VC_COLUMNS[key], *others)}
+        unknown = [h for h in header if h and norm(h) not in known]
+        what = f'vehicle classes: {name} has the {len(VC_COLUMNS[key])} class columns of the contract and no other class'
+        if not check(not missing and not unknown, what):
+            sys.exit(f'{what} — missing {missing}, not in the contract {unknown} (scripts/vehicle-classes.json)')
+
     # DOH 2568
     col, rows_csv = read_csv(RAW_FILES['doh_aadt'][0])
+    doh_vc = VEHICLE_CLASSES['sources']['doh']
+    contract_header('doh', RAW_FILES['doh_aadt'][0], csv_headers[RAW_FILES['doh_aadt'][0]],
+                    (*DOH_ID_COLUMNS, doh_vc['total'], doh_vc['sourceHeavyPercent']))
+    doh_sum_rows, doh_sum_off = 0, 0
+    doh_cls = {}  # T-02: CSV row → the contract's 12 class columns and the DOH's own heavy share, as the table writes them
     doh_lines = defaultdict(list)
     for s in sections:
         if s['k'] == 'doh':
@@ -1073,6 +1109,11 @@ def main():
         if total is None or total <= 0:
             excluded['doh']['totalMissing'] += 1
             continue
+        inside_total = [num(row[col[c]]) for c in VC_IN_TOTAL['doh']]
+        doh_sum_rows += 1
+        if any(v is None for v in inside_total) or abs(sum(inside_total) - total) > 0.5:
+            doh_sum_off += 1
+        doh_cls[i] = [num(row[col[c]]) for c in VC_COLUMNS['doh']] + [num(row[col[doh_vc['sourceHeavyPercent']]])]
         rr, ss = row[col['ทางหลวงสาย']].strip().zfill(4), row[col['ตอนควบคุม']].strip().zfill(4)
         km_text = row[col['จุดสำรวจ']].strip()
         kmv = chainage_km(km_text)
@@ -1090,6 +1131,8 @@ def main():
                 cur['st'] += 1
         else:
             unmapped.append({**st, 'm': 'n' if not cand else 'o'})
+    check(doh_sum_off == 0, f'vehicle classes: DOH 2568 — the {len(VC_IN_TOTAL["doh"])} classes inside “{doh_vc["total"]}” add up to it '
+                            f'on every row with a total ({doh_sum_rows}); motorcycles and bicycles stay outside it')
     doh_rows = [{**x, 'id': sid} for sid, x in best.items()] + [{**x, 'id': ''} for x in unmapped]
     # DRR (0.4.0: the FY2570 table; the FY2569 table is parsed by the same rules for the comparison)
     drr_routes = defaultdict(list)
@@ -1097,10 +1140,12 @@ def main():
         if s['k'] == 'drr' and s['r']:
             drr_routes[s['r']].append(s)
 
-    def parse_drr(name, held):
+    def parse_drr(name, held, cls_out=None):
         """One DRR AADT table → ({code: [row …]}, budget year, data rows). A row is held, never zero: noCount (the table
-        lists the route with no count at all), totalMismatch (the classes do not add up to sum_AADT), codeFormat."""
+        lists the route with no count at all), totalMismatch (the classes do not add up to sum_AADT), codeFormat.
+        cls_out (T-02) receives the 12 classes of every row kept, by CSV row, in the contract's order."""
         col, rows_csv = read_csv(name)
+        contract_header('drr', name, csv_headers[name], (*DRR_ID_COLUMNS, VEHICLE_CLASSES['sources']['drr']['total']), fold=True)
         by_code, year, n = defaultdict(list), None, 0
         for i, row in enumerate(rows_csv, start=2):
             if not any(c.strip() for c in row):
@@ -1120,10 +1165,18 @@ def main():
                 continue
             year = year or int(num(row[col['budget_year']]) or 0)
             by_code[code].append({'v': int(total), 'r': code, 'n': row[col['road_name']].strip(), 'row': i})
+            if cls_out is not None:
+                cls_out[i] = classes
         return by_code, year, n
 
-    by_code, drr_year, drr_source_rows = parse_drr(RAW_FILES['drr_aadt'][0], excluded['drr'])
+    drr_cls = {}
+    by_code, drr_year, drr_source_rows = parse_drr(RAW_FILES['drr_aadt'][0], excluded['drr'], drr_cls)
     prev_by_code, prev_year, prev_rows = parse_drr(RAW_FILES['drr_aadt_prev'][0], Counter())
+    drr_kept = sum(len(items) for items in by_code.values())
+    check(drr_kept + sum(excluded['drr'].values()) == drr_source_rows,
+          f'vehicle classes: DRR FY{drr_year} — the {len(DRR_CLASSES)} classes of the contract add up to '
+          f'{VEHICLE_CLASSES["sources"]["drr"]["total"]} on every row kept ({drr_kept}); a row that does not is held '
+          f'({excluded["drr"]["totalMismatch"]} “ยอดคลาด”), never corrected')
     drr_rows = []
     for code, items in by_code.items():
         if len({x['v'] for x in items}) > 1:
@@ -1163,10 +1216,19 @@ def main():
           f'EXAT by vehicle class: {len(exat_raw.get("result", []))} rows = 29_TRAFFIC_SOURCES record_count')
     check(plaza_raw.get('resultCode') == 0 and len(plaza_raw.get('result', [])) == int(num(plaza_src.get('record_count')) or -1),
           f'EXAT by plaza: {len(plaza_raw.get("result", []))} rows = 29_TRAFFIC_SOURCES record_count')
+    exat_types = sorted({x.get('car_type') for x in exat_raw.get('result', [])}, key=str)
+    what = f'vehicle classes: {ATTACHED["exat_route"][0]} has the {len(VC_COLUMNS["exat"])} classes of the contract and no other'
+    if not check(set(exat_types) == set(VC_COLUMNS['exat']), what):
+        missing = [c for c in VC_COLUMNS['exat'] if c not in exat_types]
+        unknown = [c for c in exat_types if c not in VC_COLUMNS['exat']]
+        sys.exit(f'{what} — missing {missing}, not in the contract {unknown} (scripts/vehicle-classes.json)')
     by_route = defaultdict(dict)
     for x in exat_raw['result']:
         check(str(x.get('year')) == '2568', f'EXAT by vehicle class row {x.get("_id")} is fiscal year 2568')
         by_route[x['highway_name']][x['car_type']] = int(x['traffic'])
+    check(all(set(classes) == set(VC_COLUMNS['exat']) for classes in by_route.values()),
+          f'vehicle classes: EXAT FY2568 — every expressway lists the {len(VC_COLUMNS["exat"])} classes of the contract, '
+          f'and its value is their sum ({len(by_route)} expressways)')
     plaza_sum, plaza_n = Counter(), Counter()
     for x in plaza_raw['result']:
         plaza_sum[x['highway_name']] += int(x['traffic'])
@@ -1507,7 +1569,7 @@ def main():
                              'checkedAgainstSheet': False, 'simplifyM': SIMPLIFY_M, 'precision': 5}},
         'bma': ({'published': True, 'drawn': bma_counts['drawn'], 'layers': {'สำนักการโยธา': bma_counts['layer0'], 'สำนักงานเขต': bma_counts['layer1']},
                  'held': {'otherAgencyLayer': bma_counts['otherAgencyLayer'], 'private': bma_counts['private'], 'noGeometry': bma_counts['noGeometry']},
-                 'registryName': bma_counts['registryName'], 'registryRecords': agency_counts.get('AGENCY:TH:BMA', 0)}
+                 'registryName': bma_counts['registryName'], 'registryRecords': agency_counts.get('AGENCY:TH:BMA', 0), 'rights': BMA_MAP_RIGHTS}
                 if BMA_MAP_PUBLISHED else
                 {'published': False, 'drawn': 0, 'withheld': BMA_MAP_WITHHELD, 'sourceId': RAW_FILES['bma'][1],
                  'registryRecords': agency_counts.get('AGENCY:TH:BMA', 0)}),
@@ -1551,6 +1613,46 @@ def main():
         return len(text.encode('utf-8'))
 
     sizes = {'road.json': write_json('road.json', road)}
+    # T-02 (traffic plan): the vehicle classes of every traffic row, in a file of its own that the page loads after its
+    # first screen. A row is [rank, v, the contract's class columns in order (DOH: then its own heavy share)]; rank and v
+    # are the key of the same row in road.json traffic[series], since a row without a line has no record id. A blank
+    # cell of the source stays null; the source's zeros stay zeros.
+    def count_or_null(v):
+        return None if v is None else (int(v) if float(v).is_integer() else v)
+
+    tc_rows = {
+        'doh': [[x['rank'], x['v'], *[count_or_null(v) for v in doh_cls[x['row']]]] for x in series['doh']],
+        'drr': [[x['rank'], x['v'], *[count_or_null(v) for v in drr_cls[x['row']]]] for x in series['drr']],
+        'exat': [[x['rank'], x['v'], *[x['cls'].get(c) for c in VC_COLUMNS['exat']]] for x in series['exat']],
+    }
+
+    def adds_up(k, row):
+        inside = [v for v, c in zip(row[2:2 + len(VC_COLUMNS[k])], VC_COLUMNS[k]) if c in VC_IN_TOTAL[k]]
+        return all(v is not None for v in inside) and abs(sum(inside) - row[1]) <= 0.5
+
+    check(all(len(tc_rows[k]) == len(series[k]) for k in tc_rows) and all(adds_up(k, r) for k in tc_rows for r in tc_rows[k]),
+          'traffic-classes.json: every row of the three series carries its vehicle classes, and the classes inside the '
+          'source’s total add up to the row’s value ('
+          + ' · '.join(f'{k} {len(tc_rows[k])}' for k in tc_rows) + ')')
+    tc_meta = {
+        'contract': {'file': 'scripts/vehicle-classes.json', 'version': VEHICLE_CLASSES['version'], 'plan': 'docs/traffic-plan/plan.json'},
+        'row': '[rank, v, …class columns]: rank and v equal the same row of road.json traffic[series]; a blank source cell is null, never 0',
+        # T-10: the page reads the contract's groups from here (level1, and per series each class column's group, whether
+        # the source total holds it, and the share formulas), so it needs no second file and cannot drift from the build.
+        'level1': VEHICLE_CLASSES['level1'],
+        'series': {k: {'dataset': series_meta[k]['title'], 'source': series_meta[k]['provider'], 'sourceId': series_meta[k]['sourceId'],
+                       'date': {'year': series_meta[k]['year'], 'fiscal': series_meta[k]['fiscal'], 'period': series_meta[k].get('period') or ''},
+                       'boundary': series_meta[k]['grain'], 'unit': series_meta[k]['unit'], 'total': VEHICLE_CLASSES['sources'][k]['total'],
+                       'columns': ['rank', 'v', *VC_COLUMNS[k], *([doh_vc['sourceHeavyPercent']] if k == 'doh' else [])],
+                       'classes': [{'column': c['sourceColumn'], 'level1': c['level1'], 'inSourceTotal': c['inSourceTotal'], 'fit': c['fit']}
+                                   for c in VEHICLE_CLASSES['sources'][k]['columns']],
+                       'shares': VEHICLE_CLASSES['sources'][k]['shares'],
+                       **({'sourceHeavyPercent': doh_vc['sourceHeavyPercent']} if k == 'doh' else {}),
+                       **({'note': VEHICLE_CLASSES['sources'][k]['note']} if VEHICLE_CLASSES['sources'][k].get('note') else {}),
+                       'rows': len(tc_rows[k])} for k in tc_rows},
+    }
+    assert all([c['column'] for c in tc_meta['series'][k]['classes']] == VC_COLUMNS[k] for k in tc_rows), 'classes follow VC_COLUMNS'
+    sizes['traffic-classes.json'] = write_json('traffic-classes.json', {'meta': tc_meta, 'rows': tc_rows})
     if not BMA_MAP_PUBLISHED:
         # 0.4.2: a path a release removes is still answered for days by Cloudflare Pages from an earlier deployment
         # (found 2026-12-05: HIT, s-maxage=604800, the 0.3.0 lines), so the withheld path holds a placeholder with no
