@@ -312,7 +312,8 @@ export function installJunctionLayer(map, {beforeId, onPick} = {}) {
   function setData(fc) {
     if (added) { map.getSource(JUNCTION_SOURCE)?.setData(fc); return; }
     if (!map.hasImage?.(IMAGE)) { const img = drawSymbol('plus', {ink: ink(), halo: halo()}); if (img) map.addImage(IMAGE, img, {pixelRatio: 2}); }
-    map.addSource(JUNCTION_SOURCE, {type: 'geojson', data: fc, attribution: 'ทางแยก: สจส. กรุงเทพมหานคร'});
+    // Short (0.6.2): the phone's expanded credit had grown to five lines in English with it; the panel names the department.
+    map.addSource(JUNCTION_SOURCE, {type: 'geojson', data: fc, attribution: 'ทางแยก: สจส. กทม.'});
     map.addLayer({id: JUNCTION_SELECTED, type: 'circle', source: JUNCTION_SOURCE, filter: ['==', ['get', 'id'], selected],
       paint: {'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 9, 15, 15], 'circle-opacity': 0, 'circle-stroke-width': 3,
         'circle-stroke-color': cssVar('--map-selected-stroke', '#176B82')}}, beforeId);
