@@ -17,6 +17,9 @@ export const ROAD_SOURCE = 'road-lines';
 export const ROAD_LAYERS = Object.freeze({casing: 'road-casing', line: 'road-line', trafficCasing: 'road-traffic-casing', traffic: 'road-traffic', selected: 'road-selected', hover: 'road-hover', hit: 'road-hit'});
 export const OSM_LAYER = 'osm-road-context';
 export const OSM_HIT = 'osm-road-context-hit';
+export const OSM_MAJOR_SOURCE = 'osm-context-major';
+export const OSM_MAJOR_LAYER = 'osm-road-context-major';
+export const OSM_MAJOR_HIT = 'osm-road-context-major-hit';
 /**
  * Roads of OpenStreetMap as context (0.4.0; owner 2026-12-05: “ถนนใน OSM แบบที่เราใช้นำมาทำ RoadDNA สามารถนำมาแสดงร่วมได้
  * หรือไม่ ถ้ายังจับคู่หน่วยงานดูแลไม่ได้ก็ไม่เป็นไร”): every motor road of the basemap's own OSM tiles (OpenFreeMap,
@@ -25,27 +28,53 @@ export const OSM_HIT = 'osm-road-context-hit';
  * carries no maintainer, no value and no count; it is never added to any number on the page.
  */
 export const OSM_CLASS = Object.freeze({motorway: 'C1', trunk: 'C2', primary: 'C3', secondary: 'C4', tertiary: 'C5', minor: 'C6', service: 'C6'});
-export function installOsmContext(map, {sourceId, beforeId, visible = true} = {}) {
+/** Classes the basemap tiles still draw once the deduplicated C1–C5 file (data/lines-osm.json, 0.4.1) is in. */
+const TILE_ONLY = ['minor', 'service'];
+/**
+ * 0.4.1 (owner 2026-12-05, “ทำข้อ 2”): 88–93% of the OSM length of C1–C4 (56% of C5) ran within 25 m of a line the
+ * page already draws for DOH, DRR or EXAT, so one road showed twice and “maintainer not known” was wrong for most
+ * major roads. The tiles carry no way ids and cannot be thinned per road; C1–C5 now come from our own extract without
+ * those roads (`major`, a FeatureCollection from data/lines-osm.json), and the tiles keep C6 only. Without the file
+ * (`major` null, or not loaded yet) the tiles draw every class, as in 0.4.0.
+ */
+export function installOsmContext(map, {sourceId, beforeId, visible = true, major = null} = {}) {
   const rank = ['match', ['get', 'class'], 'motorway', 6, 'trunk', 5, 'primary', 4, 'secondary', 3, 'tertiary', 2, 1];
-  const filter = ['all', ['match', ['geometry-type'], ['LineString', 'MultiLineString'], true, false],
-    ['match', ['get', 'class'], Object.keys(OSM_CLASS), true, false], ['!=', ['get', 'brunnel'], 'tunnel']];
+  const width = ['interpolate', ['exponential', 1.5], ['zoom'], 5, ['*', rank, 0.12], 10, ['*', rank, 0.3], 14, ['*', rank, 0.75], 17, ['*', rank, 1.5]];
+  const tileFilter = classes => ['all', ['match', ['geometry-type'], ['LineString', 'MultiLineString'], true, false],
+    ['match', ['get', 'class'], classes, true, false], ['!=', ['get', 'brunnel'], 'tunnel']];
+  const layout = on => ({'line-cap': 'round', 'line-join': 'round', visibility: on ? 'visible' : 'none'});
+  const quiet = () => cssVar('--scene-line-quiet', '#B4BDB7');
+  let shown = visible;
+  const filter = tileFilter(major ? TILE_ONLY : Object.keys(OSM_CLASS));
   map.addLayer({id: OSM_LAYER, type: 'line', source: sourceId, 'source-layer': 'transportation', minzoom: 5, filter,
-    layout: {'line-cap': 'round', 'line-join': 'round', visibility: visible ? 'visible' : 'none'},
-    paint: {'line-color': cssVar('--scene-line-quiet', '#B4BDB7'),
-      'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 5, ['*', rank, 0.12], 10, ['*', rank, 0.3], 14, ['*', rank, 0.75], 17, ['*', rank, 1.5]]}}, beforeId);
+    layout: layout(visible), paint: {'line-color': quiet(), 'line-width': width}}, beforeId);
   // A wide invisible target, as for the agencies' lines: a hairline cannot be pressed on a phone.
   map.addLayer({id: OSM_HIT, type: 'line', source: sourceId, 'source-layer': 'transportation', minzoom: 9, filter,
     layout: {visibility: visible ? 'visible' : 'none'}, paint: {'line-color': '#000000', 'line-opacity': 0, 'line-width': 12}}, beforeId);
+  const addMajor = fc => {
+    if (map.getSource(OSM_MAJOR_SOURCE)) map.getSource(OSM_MAJOR_SOURCE).setData(fc);
+    else map.addSource(OSM_MAJOR_SOURCE, {type: 'geojson', data: fc, tolerance: 0.5});
+    if (!map.getLayer(OSM_MAJOR_LAYER)) {
+      map.addLayer({id: OSM_MAJOR_LAYER, type: 'line', source: OSM_MAJOR_SOURCE, minzoom: 5, layout: layout(shown),
+        paint: {'line-color': quiet(), 'line-width': width}}, beforeId);
+      map.addLayer({id: OSM_MAJOR_HIT, type: 'line', source: OSM_MAJOR_SOURCE, minzoom: 9,
+        layout: {visibility: shown ? 'visible' : 'none'}, paint: {'line-color': '#000000', 'line-opacity': 0, 'line-width': 12}}, beforeId);
+    }
+    const c6 = tileFilter(TILE_ONLY);
+    for (const id of [OSM_LAYER, OSM_HIT]) if (map.getLayer(id)) map.setFilter(id, c6);
+  };
+  if (major) addMajor(major);
   const enter = () => { map.getCanvas().style.cursor = 'pointer'; };
   const leave = () => { map.getCanvas().style.cursor = ''; };
-  if (!map.__osmContextEvents) {  // once per map: a theme change re-adds the layer under the same id
-    map.on('mouseenter', OSM_HIT, enter);
-    map.on('mouseleave', OSM_HIT, leave);
+  if (!map.__osmContextEvents) {  // once per map: a theme change re-adds the layers under the same ids
+    for (const id of [OSM_HIT, OSM_MAJOR_HIT]) { map.on('mouseenter', id, enter); map.on('mouseleave', id, leave); }
     map.__osmContextEvents = true;
   }
+  const ids = [OSM_LAYER, OSM_HIT, OSM_MAJOR_LAYER, OSM_MAJOR_HIT];
   return {
-    setVisible: on => { for (const id of [OSM_LAYER, OSM_HIT]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); },
-    refreshColor: () => { if (map.getLayer(OSM_LAYER)) map.setPaintProperty(OSM_LAYER, 'line-color', cssVar('--scene-line-quiet', '#B4BDB7')); },
+    setMajor: fc => { if (fc) addMajor(fc); },
+    setVisible: on => { shown = on; for (const id of ids) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); },
+    refreshColor: () => { for (const id of [OSM_LAYER, OSM_MAJOR_LAYER]) if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', quiet()); },
   };
 }
 

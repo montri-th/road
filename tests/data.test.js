@@ -15,7 +15,7 @@ const sections = decodeSections(data.sections);
 const FORBIDDEN = /docs\.google\.com|drive\.google\.com|googleusercontent|script\.google\.com|\/home\/|\/Users\/|\/mnt\/|chatgpt-projects|file:\/\//i;
 
 test('published files carry no private links or local paths', () => {
-  for (const name of ['road.json', 'lines-doh.json', 'lines-drr.json', 'lines-exat.json', ...(data.meta.bma.published ? ['lines-bma.json'] : []), 'lines-pty.json', 'lines-lao.json', 'agency-logos.json', 'build-report.json', 'provinces.geojson']) {
+  for (const name of ['road.json', 'lines-doh.json', 'lines-drr.json', 'lines-exat.json', ...(data.meta.bma.published ? ['lines-bma.json'] : []), 'lines-pty.json', 'lines-lao.json', 'lines-osm.json', 'agency-logos.json', 'build-report.json', 'provinces.geojson']) {
     assert.ok(!FORBIDDEN.test(readFileSync(new URL(`../data/${name}`, import.meta.url), 'utf8')), name);
   }
   for (const file of ['../index.html', '../js/app.js', '../js/panel.js']) assert.ok(!FORBIDDEN.test(readFileSync(new URL(file, import.meta.url), 'utf8')), file);
@@ -74,6 +74,38 @@ test('line files: every row points at a record of its own source and decodes ins
     total += lines.rows.length;
   }
   assert.equal(total, sections.length, 'one line per drawn record');
+});
+
+test('grey OSM context (0.4.1): C1–C5 without the roads drawn for an agency, counted by class, never a record', () => {
+  const ctx = data.meta.osmContext;
+  const file = read('lines-osm.json');
+  assert.deepEqual(ctx.fromFile, ['C1', 'C2', 'C3', 'C4', 'C5']);
+  assert.deepEqual(ctx.fromTiles, ['C6']);
+  assert.deepEqual(file.meta.classes, ['motorway', 'trunk', 'primary', 'secondary', 'tertiary']);
+  assert.equal(file.meta.sha256, ctx.sha256);
+  let shown = 0;
+  for (const [code, c] of Object.entries(ctx.counts)) {
+    assert.equal(c.osmWays, c.alongWays + c.keptWays, `${code}: every OSM way is along an agency line or kept`);
+    assert.equal(c.shownWays, c.keptWays - c.usedWays, `${code}: ways drawn as register roads leave the context`);
+    assert.ok(c.alongKm <= c.osmKm && c.keptKm <= c.osmKm, code);
+    shown += c.shownWays;
+  }
+  assert.equal(file.rows.length, shown, 'one row per grey way shown');
+  assert.equal(file.meta.rows, file.rows.length);
+  const ids = new Set();
+  for (const [wid, ci, name, nameEn, encoded] of file.rows) {
+    assert.ok(Number.isInteger(wid) && wid > 0 && !ids.has(wid), `way ${wid}`);
+    ids.add(wid);
+    assert.ok(Number.isInteger(ci) && ci >= 0 && ci < 5, `way ${wid} class`);
+    assert.equal(typeof name, 'string');
+    assert.equal(typeof nameEn, 'string');
+    const pts = decodePolyline(encoded);
+    assert.ok(pts.length >= 2, `way ${wid} has a line`);
+    for (const [x, y] of pts) assert.ok(x > 97 && x < 106 && y > 5 && y < 21, `way ${wid}`);
+  }
+  // Context is never data of the page: no record, no count.
+  assert.ok(!sections.some(s => /^OSM/.test(s.id)));
+  assert.equal(data.meta.counts.records, data.meta.counts.drawn + data.meta.counts.undrawn);
 });
 
 test('traffic: three series, never mixed; values, ranks and units as the tables give them', () => {

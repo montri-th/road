@@ -34,7 +34,7 @@ import {renderOverview, renderRoute, renderSection, renderFilterChips, typeSwatc
 import {renderInsightChart} from './charts.js';
 import {loadMapLibrary, loadThree} from './vendors.js';
 import {installStationPins} from './pins.js';
-import {installRoadLines, installReportLayer, installAreaLabels, installOsmContext, REPORT_KINDS, ROAD_LAYERS, OSM_HIT, OSM_CLASS} from './map-layers.js';
+import {installRoadLines, installReportLayer, installAreaLabels, installOsmContext, REPORT_KINDS, ROAD_LAYERS, OSM_HIT, OSM_MAJOR_HIT, OSM_CLASS} from './map-layers.js';
 import {installProvinceLayers} from './provinces.js';
 import {buildMapStyle, basemapPalette, TILEJSON_URL, MASSING_BEFORE, SOURCE_ID} from './map-style.js';
 import {installMassing} from './massing.js';
@@ -730,9 +730,18 @@ function installSpatialLayers() {
   const palette = basemapPalette(theme());
   state.provinceLayers = state.provinces?.features?.length ? installProvinceLayers(map, state.provinces, {fill: false, outlineBefore: MASSING_BEFORE}) : null;
   refreshFeatureColors();
-  // OSM roads as context (0.4.0) under the agencies' lines: the basemap's own tiles, nothing more to download.
-  state.osm = installOsmContext(map, {sourceId: SOURCE_ID, beforeId: MASSING_BEFORE, visible: state.osmRoads});
-  if (!state.osmClickBound) { map.on('click', OSM_HIT, showOsmPopup); state.osmClickBound = true; }  // once: a theme change re-installs the layer, not the handler
+  // OSM roads as context (0.4.0) under the agencies' lines. 0.4.1: classes C1–C5 from data/lines-osm.json without the
+  // roads the page draws for an agency (fetched beside the page's data, installed when it arrives); C6 from the tiles.
+  const osm = installOsmContext(map, {sourceId: SOURCE_ID, beforeId: MASSING_BEFORE, visible: state.osmRoads, major: state.osmMajor || null});
+  state.osm = osm;
+  if (!state.osmMajor && state.osmMajorPromise) {
+    state.osmMajorPromise.then(fc => { if (fc && state.osm === osm) { state.osmMajor = fc; osm.setMajor(fc); } });
+  }
+  if (!state.osmClickBound) {  // once: a theme change re-installs the layers, not the handlers
+    map.on('click', OSM_HIT, showOsmPopup);
+    map.on('click', OSM_MAJOR_HIT, showOsmPopup);
+    state.osmClickBound = true;
+  }
   state.lines = state.features.length ? installRoadLines(map, state.features, {
     beforeId: MASSING_BEFORE,
     onSelect: sid => { const s = state.sections[sid]; if (s) selectSection(s.id, {fromMap: true}); },
@@ -846,7 +855,7 @@ const reportNote = k => {
 };
 function renderModeMenu() {
   $('mode-chips').innerHTML = REPORT_IDS.map(k => `<button type="button" class="mode-chip" data-layer="${k}" aria-pressed="${state.layers[k]}" title="${esc(reportNote(k))}"><i class="report-sym is-${k}" aria-hidden="true"></i><span>${esc(REPORT_KINDS[k].th)}</span></button>`).join('');
-  $('mode-list').innerHTML = `<li><button type="button" class="mode-item" data-layer="osm" aria-pressed="${state.osmRoads}"><i class="osm-swatch" aria-hidden="true"></i><span class="mode-text"><strong>ถนนใน OpenStreetMap</strong><small>ทุกถนนรถยนต์ แบ่งระดับ C1–C6 แบบ RoadDNA · ยังไม่ทราบผู้ดูแล</small></span><span class="mode-state" aria-hidden="true">${state.osmRoads ? 'เปิด' : 'ปิด'}</span></button></li>` + REPORT_IDS.map(k => `<li><button type="button" class="mode-item" data-layer="${k}" aria-pressed="${state.layers[k]}"><i class="report-sym is-${k}" aria-hidden="true"></i><span class="mode-text"><strong>${esc(REPORT_KINDS[k].th)}</strong><small>${esc(reportNote(k))}</small></span><span class="mode-state" aria-hidden="true">${state.layers[k] ? 'เปิด' : 'ปิด'}</span></button></li>`).join('');
+  $('mode-list').innerHTML = `<li><button type="button" class="mode-item" data-layer="osm" aria-pressed="${state.osmRoads}"><i class="osm-swatch" aria-hidden="true"></i><span class="mode-text"><strong>ถนนใน OpenStreetMap</strong><small>ถนนที่ยังไม่ทราบผู้ดูแล แบ่งระดับ C1–C6 แบบ RoadDNA · ระดับ C1–C5 ไม่รวมถนนที่วาดเป็นของหน่วยงานแล้ว</small></span><span class="mode-state" aria-hidden="true">${state.osmRoads ? 'เปิด' : 'ปิด'}</span></button></li>` + REPORT_IDS.map(k => `<li><button type="button" class="mode-item" data-layer="${k}" aria-pressed="${state.layers[k]}"><i class="report-sym is-${k}" aria-hidden="true"></i><span class="mode-text"><strong>${esc(REPORT_KINDS[k].th)}</strong><small>${esc(reportNote(k))}</small></span><span class="mode-state" aria-hidden="true">${state.layers[k] ? 'เปิด' : 'ปิด'}</span></button></li>`).join('');
 }
 function setModeMenu(open, {focus = false} = {}) {
   $('mode-menu').hidden = !open;
@@ -878,13 +887,24 @@ function showOsmPopup(e) {
   if (map.getLayer(ROAD_LAYERS.hit) && map.queryRenderedFeatures(e.point, {layers: [ROAD_LAYERS.hit]}).length) return;
   const f = e.features?.[0];
   if (!f) return;
+  const fromFile = f.layer?.id === OSM_MAJOR_HIT;
+  // A C1–C5 line of our file under the pointer wins over a C6 line of the tiles crossing it.
+  if (!fromFile && map.getLayer(OSM_MAJOR_HIT) && map.queryRenderedFeatures(e.point, {layers: [OSM_MAJOR_HIT]}).length) return;
   const level = OSM_CLASS[f.properties.class] || 'C6';
-  const box = [[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]];
-  const labels = ['road-name-major', 'road-name-minor'].filter(id => map.getLayer(id));
-  const named = labels.length ? map.queryRenderedFeatures(box, {layers: labels}).find(x => x.properties['name:th'] || x.properties.name) : null;
-  const name = named ? named.properties['name:th'] || named.properties.name : '';
-  const date = osmTilesDate();
-  const html = `<div class="ctx-popup"><strong>${esc(name || 'ถนนใน OpenStreetMap')}</strong><span>ระดับ ${esc(level)} · ${esc(OSM_CLASS_TH[level])}</span><small>ยังไม่ทราบผู้ดูแล · ยังจับคู่กับทะเบียนของหน่วยงานไม่ได้ · OpenStreetMap ผ่าน OpenFreeMap${date ? ` ข้อมูล ${esc(thaiDate(date))}` : ''}</small></div>`;
+  let name = f.properties.name || '';
+  if (!fromFile) {
+    const box = [[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]];
+    const labels = ['road-name-major', 'road-name-minor'].filter(id => map.getLayer(id));
+    const named = labels.length ? map.queryRenderedFeatures(box, {layers: labels}).find(x => x.properties['name:th'] || x.properties.name) : null;
+    name = named ? named.properties['name:th'] || named.properties.name : '';
+  }
+  const ctx = state.data?.meta?.osmContext;
+  const note = fromFile
+    ? `ยังไม่ทราบผู้ดูแล · ไม่วิ่งตามแนวของ ทล. ทช. หรือ กทพ. ในหน้านี้ · OpenStreetMap${ctx?.timestamp ? ` ข้อมูล ${esc(thaiDate(String(ctx.timestamp).slice(0, 10)))}` : ''}`
+    : `ยังไม่ทราบผู้ดูแล · ยังจับคู่กับทะเบียนของหน่วยงานไม่ได้ · OpenStreetMap ผ่าน OpenFreeMap${osmTilesDate() ? ` ข้อมูล ${esc(thaiDate(osmTilesDate()))}` : ''}`;
+  const wid = Number(f.properties.wid);
+  const link = fromFile && Number.isInteger(wid) ? `<a href="https://www.openstreetmap.org/way/${wid}" target="_blank" rel="noopener">ดูทางนี้ใน OpenStreetMap</a>` : '';
+  const html = `<div class="ctx-popup"><strong>${esc(name || 'ถนนใน OpenStreetMap')}</strong><span>ระดับ ${esc(level)} · ${esc(OSM_CLASS_TH[level])}</span><small>${note}</small>${link}</div>`;
   reportPopup?.remove();
   reportPopup = new maplibregl.Popup({closeButton: true, maxWidth: '280px', className: 'ctx-popup-wrap'}).setLngLat(e.lngLat).setHTML(html).addTo(map);
 }
@@ -1168,7 +1188,19 @@ const PARTIAL = {
   'data/lines-lao.json': ['แนวถนนในทะเบียนเทศบาล', 'แผนที่ไม่แสดงแนวถนนในทะเบียนเทศบาล (นำร่อง 4 แห่ง)', 'Municipal register road lines', 'The map shows no municipal register road lines (pilot of four)'],
   'data/lines-pty.json': ['แนวถนนพัทยา', 'แผนที่ไม่แสดงแนวถนนในหลักฐานเมืองพัทยา', 'Pattaya road lines', 'The map shows no Pattaya City road lines'],
   'data/agency-logos.json': ['ตราหน่วยงาน', 'หน่วยงานแสดงด้วยชื่ออย่างเดียว ไม่มีตรา', 'Agency marks', 'Agencies are shown by name only, without marks'],
+  'data/lines-osm.json': ['ถนนใน OSM ระดับ C1–C5 ที่ตัดเส้นซ้ำแล้ว', 'เส้นเทาระดับ C1–C5 มาจากแผนที่ฐานแบบเดิม จึงซ้อนกับแนวของหน่วยงานได้', 'OSM roads C1–C5 without duplicates', 'The grey C1–C5 lines come from the basemap as before, so they can overlap the agencies’ lines'],
 };
+/** data/lines-osm.json (0.4.1) → a FeatureCollection of the grey C1–C5 context; rows [way id, class index, name, name:en, polyline]. */
+function decodeOsmContext(raw) {
+  const classes = raw?.meta?.classes || [];
+  const features = [];
+  for (const [wid, ci, name, nameEn, encoded] of raw?.rows || []) {
+    const coordinates = decodePolyline(encoded);
+    if (coordinates.length < 2 || !classes[ci]) continue;
+    features.push({type: 'Feature', properties: {class: classes[ci], name: name || '', nameEn: nameEn || '', wid}, geometry: {type: 'LineString', coordinates}});
+  }
+  return {type: 'FeatureCollection', features};
+}
 function partial(key) {
   const words = PARTIAL[key];
   if (!words || typeof window === 'undefined') return;
@@ -1180,6 +1212,9 @@ async function init() {
     // The BMA map's lines (data/lines-bma.json) are withheld since 0.3.2 (owner 2026-12-05, “เอาลง”: no reuse terms
     // on the map portal); the build writes the file again only with a recorded permission (BMA_MAP_PUBLISHED).
     const resources = ['data/road.json', 'data/lines-doh.json', 'data/lines-drr.json', 'data/lines-exat.json', 'data/provinces.geojson', 'data/agency-logos.json', 'data/lines-pty.json', 'data/lines-lao.json'];
+    // The grey C1–C5 context (0.4.1) is context, not the page's data: it does not hold up the first screen.
+    state.osmMajorPromise = fetchJSON('data/lines-osm.json').then(decodeOsmContext)
+      .catch(e => { partial('data/lines-osm.json'); console.warn('Optional dataset unavailable', 'data/lines-osm.json', e); return null; });
     const results = await Promise.allSettled(resources.map(fetchJSON));
     if (results[0].status === 'rejected') throw results[0].reason;
     state.data = results[0].value;

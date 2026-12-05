@@ -28,6 +28,8 @@ Inputs (all read-only, none published):
             as its comparison), municipal-pilot-boundaries-20261205.geojson (CityMETER production MUNICIPALITY outlines
             of the four pilot municipalities, from montri-th/administrativearea data/frames) and
             municipal-osm-ways-20261205.json (scripts/extract-municipal-osm.py over the same Geofabrik extract).
+            0.4.1: osm-context-c1c5-20261205.json (scripts/extract-osm-context.py over the same extract and the three
+            agency line files: the OSM roads of classes C1–C5 that do not run along a DOH, DRR or EXAT line).
 
 Outputs:
   data/road.json            records, routes, types, agencies, traffic series, status evidence, measures, provinces
@@ -37,6 +39,7 @@ Outputs:
   data/lines-bma.json       BMA official road map lines (0.3.0; withheld from 0.3.2, not written)
   data/lines-pty.json       Pattaya City roads of 28_PATTAYA_ROADS drawn from OpenStreetMap ways (0.3.0)
   data/lines-lao.json       municipal register roads drawn from OpenStreetMap ways by name (0.4.0 pilot of four)
+  data/lines-osm.json       grey OSM context of classes C1–C5 without the roads the page already draws (0.4.1)
   data/agency-logos.json    + assets/agency-logos/*
   data/build-report.json    counts, hashes and checks of this build
 
@@ -116,6 +119,13 @@ LAO_PILOT = {'03120102': 'AGENCY:TH:DLA:3120102', '03400102': 'AGENCY:TH:KHON-KA
 LAO_FILES = {'boundary': ('municipal-pilot-boundaries-20261205.geojson', '47dfd18c0134b43d86c456a2a4b143aa91d0116d563eb4e58075097ac69cf6b3'),
              'ways': ('municipal-osm-ways-20261205.json', '6a6cb238f0697a2c58d2ff99e7be61673a7941a2654ade1046673609862ba34d')}
 LAO_OSM_SOURCE_ID = 'SRC-ROAD-OSM-LAO-PILOT-20261124'
+# Grey OSM context without duplicates (0.4.1; owner 2026-12-05 11:23, VERBATIM “ทำข้อ 2”): classes C1–C5 come from our
+# own extract, without every way that runs along an agency line (measured by scripts/extract-osm-context.py) and every
+# way the build draws as a municipal or Pattaya register road; C6 stays on the basemap tiles (about 3% along an agency
+# line, measured on a 1-in-20 sample of ways on 2026-12-05).
+OSM_CONTEXT = ('osm-context-c1c5-20261205.json', '820ea31f60ddb26be4bd15c799b8fa64eb3f670f859c2ab1abcab0d0d750a8a0')
+OSM_CONTEXT_SOURCE_ID = 'SRC-ROAD-OSM-CONTEXT-20261124'
+OSM_CLASSES = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary')
 LAO_RATIO = (0.5, 2.0)   # drawn length / register length: outside it the OSM road is not the register's road as listed
 LAO_SPLIT_M = 150        # ways of the matched name more than this apart are two places: which one the register means is unknown
 TH_DIGITS = str.maketrans('๐๑๒๓๔๕๖๗๘๙', '0123456789')
@@ -726,6 +736,7 @@ def main():
                     agency_near.append(to_m(pts).buffer(PATTAYA_NEAR_M))
     agency_zone = STRtree(agency_near) if agency_near else None
     pty_counts = Counter()
+    osm_used = set()  # OSM way ids drawn as register roads (Pattaya, municipal pilot): never also grey context (0.4.1)
     pty_roads = []
     out_lines['pty'] = []
     for road in crosswalk['roads']:
@@ -779,6 +790,7 @@ def main():
         info['drawn'] = rec['id']
         info['lineKm'] = round(simplified_m / 1000, 2)
         pty_counts['drawn'] += 1
+        osm_used.update(w['id'] for w in ways)
         pty_counts['drawnMaintained' if responsible else 'drawnReport'] += 1
         pty_roads.append(info)
     check(pty_counts['drawn'] + pty_counts['notDrawn'] == len(crosswalk['roads']), 'every Pattaya road of the crosswalk is drawn or listed without a line')
@@ -908,6 +920,7 @@ def main():
             out_lines['lao'].append([len(sections) - 1, [encode_polyline(pt) for pt in simple]])
             report.setdefault('simplifiedKm', Counter())['lao'] += simplified_m / 1000
             tally['drawn'] += 1
+            osm_used.update(w['id'] for w in ways)
             tally['near' if method == 'near' else 'exact'] += 1
         check(sum(v for k2, v in tally.items() if k2 not in ('near', 'exact')) == len(rows), f'{dla}: every register row is drawn or held for a stated reason')
         lao_counts.update(tally)
@@ -915,6 +928,33 @@ def main():
                           'drawn': tally['drawn'], 'near': tally['near'], 'held': {k2: v for k2, v in tally.items() if k2 not in ('drawn', 'near', 'exact')},
                           'osmNamedWays': len(lao_ways['areas'][dla]['ways'])})
     report['laoPilot'] = lao_pilot
+
+    # ---------- grey OSM context without duplicates (0.4.1) ----------
+    # Classes C1–C5 of OSM that do not run along a DOH, DRR or EXAT line (scripts/extract-osm-context.py measured every
+    # way against the same three line files this build draws) and are not drawn here as a register road. Context only:
+    # no maintainer, no value, never counted.
+    ctx_name, ctx_sha = OSM_CONTEXT
+    check(sha256_file(raw_dir / ctx_name) == ctx_sha, f'{ctx_name} SHA-256 is the context input ({ctx_sha[:12]}…)')
+    ctx = json.loads((raw_dir / ctx_name).read_text(encoding='utf-8'))
+    for k in ('doh', 'drr', 'exat'):
+        check(ctx['agencyLines'][k]['sha256'] == line_meta[k]['sha256'], f'{ctx_name} was measured against the {k} lines this build draws')
+    check(ctx['osm']['file'] == lao_ways['osm']['file'] == raw_meta['pty']['osm']['file'],
+          'the grey context, the municipal lines and the Pattaya lines come from one OSM extract')
+    osm_rows, used_by_class = [], Counter()
+    for wid, cls, name, name_en, encoded in ctx['ways']:
+        if wid in osm_used:
+            used_by_class[cls] += 1
+            continue
+        osm_rows.append([wid, OSM_CLASSES.index(cls), name, name_en, encoded])
+    ctx_counts = {}
+    for cls in OSM_CLASSES:
+        code = ctx['rule']['classes'][cls]
+        c = ctx['counts'][code]
+        check(c['osmWays'] == c['alongWays'] + c['keptWays'], f'OSM {code}: every way is along an agency line or kept')
+        ctx_counts[code] = {**c, 'usedWays': used_by_class[cls], 'shownWays': c['keptWays'] - used_by_class[cls]}
+    check(len(osm_rows) == sum(v['shownWays'] for v in ctx_counts.values()), 'every grey context way is counted by class')
+    check(not any(r[0] in osm_used for r in osm_rows), 'no way drawn as a register road is also grey context')
+    report['osmContext'] = ctx_counts
 
     missing_province = [s['id'] for s in sections if not s['p']]
     if missing_province:
@@ -1486,6 +1526,13 @@ def main():
                          'rule': 'แนวจาก OpenStreetMap ที่ชื่อตรงกับถนนในทะเบียนของเทศบาล ในเขตเทศบาลนั้น · ผู้ดูแล ชื่อ และความยาวมาจากทะเบียน · '
                                  f'ไม่วาดเมื่อชื่อซ้ำในทะเบียน ไม่มีทางใน OSM ชื่อนี้ ทางชื่อนี้อยู่ห่างกันเกิน {LAO_SPLIT_M} ม. แนวทับแนวของหน่วยงานอื่น '
                                  f'หรือความยาวแนวต่างจากทะเบียนเกิน {LAO_RATIO[0]}–{LAO_RATIO[1]} เท่า'}},
+        'osmContext': {'source': 'OpenStreetMap', 'license': 'ODbL 1.0', 'attribution': '© OpenStreetMap contributors', 'sourceId': OSM_CONTEXT_SOURCE_ID,
+                       'file': ctx_name, 'sha256': ctx_sha, 'extract': ctx['osm']['file'], 'timestamp': ctx['osm']['timestamp'],
+                       'fromFile': ['C1', 'C2', 'C3', 'C4', 'C5'], 'fromTiles': ['C6'],
+                       'rule': f'ทางใน OSM ระดับ C1–C5 ที่ไม่วิ่งตามแนวของ ทล. ทช. หรือ กทพ. ที่หน้านี้วาด: ตัดทางที่ความยาวตั้งแต่ '
+                               f'{round(ctx["rule"]["alongShare"] * 100)}% อยู่ห่างแนวหน่วยงานไม่เกิน {ctx["rule"]["nearM"]:g} ม. (วัดทุก {ctx["rule"]["stepM"]:g} ม.) '
+                               f'และทางที่ใช้วาดถนนในทะเบียนเทศบาลหรือถนนพัทยา · ระดับ C6 มาจาก tiles ของแผนที่ฐาน ไม่ได้ตัด',
+                       'params': {k: ctx['rule'][k] for k in ('nearM', 'stepM', 'alongShare', 'simplifyM')}, 'counts': ctx_counts},
         'raw': {k: {kk: vv for kk, vv in v.items() if kk in ('file', 'sha256', 'sourceId', 'checkedAgainstSheet')} for k, v in raw_meta.items()},
         'provinceJoin': 'จังหวัดของแนวเส้น = จังหวัดที่มีจุดกึ่งกลางความยาวของแนว (คำนวณเพื่อแสดงผล ไม่ใช่ข้อมูลของหน่วยงาน)',
         'measures': measures_meta, 'sources': sources_out,
@@ -1515,6 +1562,14 @@ def main():
                                                                                   'row': 'the first value of a row is the index of its record in road.json sections.rows',
                                                                                   'sections': len(sections)},
                                                                          'rows': out_lines[key]})
+    sizes['lines-osm.json'] = write_json('lines-osm.json', {'meta': {'source': 'osm-context', 'sourceId': OSM_CONTEXT_SOURCE_ID, 'file': ctx_name, 'sha256': ctx_sha,
+                                                                    'extract': ctx['osm']['file'], 'timestamp': ctx['osm']['timestamp'],
+                                                                    'license': 'ODbL 1.0', 'attribution': '© OpenStreetMap contributors',
+                                                                    'simplifyM': ctx['rule']['simplifyM'], 'precision': 5, 'classes': list(OSM_CLASSES),
+                                                                    'encoding': 'Google encoded polyline, lat/lng order',
+                                                                    'row': '[OSM way id, index into meta.classes, name, name:en, encoded polyline]',
+                                                                    'rows': len(osm_rows)},
+                                                           'rows': osm_rows})
     sizes['agency-logos.json'] = write_json('agency-logos.json', {'meta': {'source': '17_AGENCIES of the research master; files found by SHA-256',
                                                                               'rule': 'marks are decorative (alt=""), never recoloured; a local authority without its own mark shows the DLA mark marked as a stand-in'},
                                                                      'logos': logos})
