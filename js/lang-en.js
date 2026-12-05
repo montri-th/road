@@ -391,8 +391,33 @@ export default {
     'ปริมาณจราจรบนทางหลวง 2568': 'Highway traffic volumes 2025',
     'สถิติปริมาณจราจร · 2570_traffic_aadt_drr': 'Traffic statistics · 2570_traffic_aadt_drr',
     'สถิติปริมาณจราจรจำแนกตามประเภทรถ': 'Traffic statistics by vehicle class',
+    // Rankings by share inside one series (traffic plan T-11)
+    'เรียงอันดับตาม': 'Rank by',
+    'ปริมาณรถ': 'Volume',
+    'รถหนักมากที่สุด': 'Most heavy vehicles',
+    'จักรยานยนต์มากที่สุด': 'Most motorcycles',
+    'ไม่แสดงประเภทรถ': 'Vehicle classes are not shown',
+    'สัดส่วนรถหนัก ไม่รวมจักรยานยนต์': 'heavy-vehicle share, motorcycles left out',
+    'สัดส่วนจักรยานยนต์ของรถทุกประเภทที่แหล่งนับ': 'motorcycle share of every vehicle the source counts',
+    'ไม่นับระเบียนที่ปริมาณต่ำกว่าเปอร์เซ็นไทล์ที่ 10 ของชุด': 'records below the series’ 10th percentile of volume are left out',
+    'ความยาวแท่งตามร้อยละ 0–100': 'bar length is the percentage, 0–100',
+    'เรียงภายในชุดนี้ ไม่เทียบข้ามชุด': 'ranked inside this series, never across series',
+    'ตารางของชุดนี้ไม่มีประเภทจักรยานยนต์': 'This series’ table has no motorcycle class',
+    'ไม่มีระเบียนที่มีประเภทรถในตัวกรองนี้': 'No record with vehicle classes in this filter',
+    'รถเล็ก %': 'Light %',
+    'รถหนัก %': 'Heavy %',
+    'จักรยานยนต์ %': 'Motorcycles %',
+    'โฟกัสสามอันดับแรก': 'Focus the top three',
+    'เรียงตามสัดส่วนรถหนัก': 'Ranked by heavy-vehicle share',
+    'เรียงตามสัดส่วนจักรยานยนต์': 'Ranked by motorcycle share',
+    'เรียงตามปริมาณรถ': 'Ranked by volume',
   },
   patterns: [
+    // Rankings by share (T-11)
+    [/^(ช่วงทาง|สาย|ทางพิเศษ)ที่สัดส่วน(รถหนัก|จักรยานยนต์)สูงสุดของ([^·]+)$/, (m, t) => withAgency(m[3], t, a => `The ${{'ช่วงทาง': 'section', 'สาย': 'line', 'ทางพิเศษ': 'expressway'}[m[1]]} with the highest ${m[2] === 'รถหนัก' ? 'heavy-vehicle' : 'motorcycle'} share of the ${a}`)],
+    [/^อันดับ (\d+) (.+): (รถหนัก|จักรยานยนต์) ([<>]?[\d.]+%) (กดเพื่อดูช่วงทางนี้|ยังไม่มีแนวเส้นที่จับคู่ได้)$/, (m, t) => `Rank ${m[1]} ${road(m[2], t)}: ${m[3] === 'รถหนัก' ? 'heavy vehicles' : 'motorcycles'} ${m[4]} — ${m[5] === 'กดเพื่อดูช่วงทางนี้' ? 'press to open this record' : 'no matched line yet'}`],
+    [/^\(ต่ำกว่า ([\d,]+) คัน\/(วัน|ปี)\)$/, m => `(below ${m[1]} ${unitEn(m[2])})`],
+    [/^([\d,]+) ระเบียนไม่มีข้อมูลประเภทรถ$/, '$1 records without vehicle classes'],
     // OSM data date (0.3.0), before the general “ข้อมูล …” date pattern
     [/^ข้อมูล OSM (.+)$/, (m, t) => `OpenStreetMap data of ${t.date(m[1])}`],
     // Road labels and codes

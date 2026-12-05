@@ -56,3 +56,34 @@ export function pct(share) {
   if (v < 100 && v > 99.95) return '>99.9%';
   return `${PERCENT.format(v)}%`;
 }
+
+/** Whether a series' table counts motorcycles at all (EXAT does not). */
+export const hasMotorcycle = info => (info?.classes || []).some(c => c.level1 === 'motorcycle');
+
+/** The value at quantile q of a list, nearest rank (the lower one): the volume cut of the share rankings (T-11). */
+export function quantile(values, q) {
+  const v = values.filter(Number.isFinite).sort((a, b) => a - b);
+  if (!v.length) return null;
+  return v[Math.max(0, Math.ceil(q * v.length) - 1)];
+}
+
+/**
+ * Records ranked by one share inside ONE series (T-11): `heavy` = heavy ÷ the composition base, `motorcycle` =
+ * motorcycles ÷ every vehicle counted. A row whose volume is below `cut` (the series' 10th percentile, over the whole
+ * series) is left out — a handful of vehicles makes a share swing — and a row without classes is counted apart, never
+ * ranked as 0. Ties: the busier record first, then the series' own rank. Never mixes series (D-01).
+ */
+export function rankByShare(rows, {info, cellsFor, key, cut = null}) {
+  const ranked = [];
+  let missing = 0, below = 0;
+  for (const r of rows) {
+    if (cut != null && r.v < cut) { below++; continue; }
+    const cells = cellsFor(r.rank);
+    const m = cells ? sharesFor(info, {v: r.v, cells}) : null;
+    const s = key === 'heavy' ? m?.composition?.heavy : m?.motorcycle?.state === 'value' ? m.motorcycle : null;
+    if (!s) { missing++; continue; }
+    ranked.push({...r, share: s.share, count: s.count});
+  }
+  ranked.sort((a, b) => b.share - a.share || b.v - a.v || a.rank - b.rank);
+  return {rows: ranked, missing, below};
+}

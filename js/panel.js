@@ -3,7 +3,7 @@
  *
  * Every actionable element carries data-action (and data-id) and the app binds one delegated click handler. Actions:
  *   select-route · select-section · select-province · select-type · series · back · explore-top · clear-focus ·
- *   open-charts · open-table · clear-filter · toggle-layer
+ *   open-charts · open-table · clear-filter · toggle-layer · rank (T-11)
  *
  * Copy is Thai, short and visual first (owner, Administrative Area 2026-12-02: icons, symbols and colours before
  * text, the key insight fast). Units: ตอน = one DOH control section record, สาย = one DRR line or one route, ระบบ = one
@@ -71,6 +71,13 @@ export function renderOverview({insight, series = 'doh', seriesMeta = {}, summar
   if (!summary.sections) {
     aha = `<section class="aha" aria-label="ข้อค้นพบ"><p class="eyebrow">ข้อค้นพบแรก</p><h2>ไม่พบถนนตามตัวกรองนี้</h2>
       <div class="aha-actions"><button type="button" data-action="clear-filter" data-id="all" class="btn">ล้างตัวกรอง</button></div></section>`;
+  } else if (insight?.lead?.length && insight.rank?.by && insight.rank.by !== 'volume') {
+    aha = shareAha(insight, {series, meta, seriesMeta, routeById, focusMode, provinceName});
+  } else if (insight?.rank?.by && insight.rank.by !== 'volume') {
+    // T-11: ranked by a share with nothing to rank (EXAT has no motorcycle class, or no record of the filter has classes).
+    aha = `<section class="aha" aria-label="ข้อค้นพบ"><div class="aha-top"><p class="eyebrow">ข้อค้นพบแรก${provinceName ? ` · ${esc(provinceName)}` : ''}</p>${seriesSwitch(series, seriesMeta)}</div>
+      <h2 class="aha-empty">${insight.rank.has ? 'ไม่มีระเบียนที่มีประเภทรถในตัวกรองนี้' : 'ตารางของชุดนี้ไม่มีประเภทจักรยานยนต์'}</h2>
+      <div class="aha-actions"><button type="button" data-action="rank" data-id="volume" class="btn">เรียงตามปริมาณรถ</button></div></section>`;
   } else if (insight?.lead?.length) {
     const [first, ...rest] = insight.lead;
     const route = routeById.get(first.section.routeId);
@@ -138,6 +145,32 @@ export function renderOverview({insight, series = 'doh', seriesMeta = {}, summar
     <ul class="province-list">${provinces.slice(0, 20).map(p => `<li><button type="button" class="province-row" data-action="select-province" data-id="${esc(p.code)}" aria-label="${esc(p.name)} ${num(p.stations)} ตอนและสาย กดเพื่อดูจังหวัด"><i class="province-frame" aria-hidden="true"></i><span class="province-name">${esc(p.name)}</span><span class="province-count data-number">${num(p.stations)}<small>${num(p.lines)} สายทาง</small></span></button></li>`).join('')}</ul>
   </section>` : '';
   return `${aha}${metrics}${pattaya ? renderPattayaBlock(pattaya) : ''}${lao ? renderLaoBlock(lao) : ''}${filtered ? '' : agencyList}${typeList}${upcoming}${provinceList}<p class="hint panel-foot">CityMETER Road · ข้อมูล ${esc(thaiDate(asOf))}</p>`;
+}
+
+/**
+ * T-11: the first finding when the reader ranks by a share — the three records with the highest heavy (or motorcycle)
+ * share inside the chosen series, with the province by the same rule as the volume finding, the low-volume cut said.
+ */
+function shareAha(insight, {series, meta, seriesMeta, routeById, focusMode, provinceName}) {
+  const [first, ...rest] = insight.lead;
+  const by = insight.rank.by;
+  const word = by === 'heavy' ? 'รถหนัก' : 'จักรยานยนต์';
+  const swatch = `<i class="mix-swatch ${by === 'heavy' ? 'is-heavy' : 'is-moto'}" aria-hidden="true"></i>`;
+  const others = rest.map((r, i) => `<li><button type="button" class="lead-row" data-action="select-section" data-id="${esc(r.id)}"><span class="lead-rank data-number">${i + 2}</span>${swatch}<span class="lead-name">${esc(routeLabel(r.section, routeById.get(r.section.routeId)))}</span><span class="lead-value data-number">${esc(pct(r.share))}</span></button></li>`).join('');
+  const where = first.provinceTable ? provinceByCode(first.provinceTable)?.th || '' : '';
+  const share = insight.topProvince && insight.rows > 3 ? `<p class="aha-secondary"><strong class="data-number">${num(insight.topProvince.count)}</strong> ใน ${num(insight.topProvince.of)} อันดับแรกอยู่ใน${esc(insight.topProvince.name)}${insight.topProvince.basis === 'line' ? ' <span class="hint">ตามแนวที่วาด</span>' : ''}</p>` : '';
+  const toggle = focusMode === 'auto'
+    ? '<button type="button" data-action="clear-focus" class="btn">ดูทั้งหมด</button>'
+    : '<button type="button" data-action="explore-top" class="btn primary">โฟกัสสามอันดับแรก</button>';
+  const what = series === 'drr' ? 'สาย' : series === 'exat' ? 'ทางพิเศษ' : 'ช่วงทาง';
+  return `<section class="aha${focusMode === 'auto' ? ' is-auto' : ''}" aria-label="ข้อค้นพบ"><div class="aha-top"><p class="eyebrow">ข้อค้นพบแรก${provinceName ? ` · ${esc(provinceName)}` : ''}</p>${seriesSwitch(series, seriesMeta)}</div>
+      <h2><span class="aha-number data-number">${esc(pct(first.share))}</span><span class="aha-unit">${word}</span></h2>
+      <p class="aha-headline">${swatch}<button type="button" class="link-button" data-action="select-section" data-id="${esc(first.id)}">${esc(routeLabel(first.section, routeById.get(first.section.routeId)))}</button>${where ? `<span class="aha-place"> · ${esc(where)}</span>` : ''}</p>
+      <p class="aha-copy">${what}ที่สัดส่วน${word}สูงสุดของ${esc(meta.label || '')} · ${esc(meta.period || '')}</p>
+      <ol class="aha-lead" start="2">${others}</ol>
+      ${share}
+      <p class="hint"><span>ไม่นับระเบียนที่ปริมาณต่ำกว่าเปอร์เซ็นไทล์ที่ 10 ของชุด</span> · <span>เรียงภายในชุดนี้ ไม่เทียบข้ามชุด</span></p>
+      <div class="aha-actions">${toggle}<button type="button" data-action="open-charts" class="btn quiet">${num(insight.rows)} อันดับ</button></div></section>`;
 }
 
 /* ---------- Pattaya City (0.3.0) ---------- */
