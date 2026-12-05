@@ -37,6 +37,8 @@ const road = (text, tools) => {
   return tools.text(s) ?? tools.name(s);
 };
 
+const WEEKDAY = {'จ.': 'Mon', 'อ.': 'Tue', 'พ.': 'Wed', 'พฤ.': 'Thu', 'ศ.': 'Fri', 'ส.': 'Sat', 'อา.': 'Sun'};
+
 export default {
   exact: {
     // Agency short names (the table's column) and the OTP's reporting agencies
@@ -416,8 +418,75 @@ export default {
     'เรียงตามสัดส่วนรถหนัก': 'Ranked by heavy-vehicle share',
     'เรียงตามสัดส่วนจักรยานยนต์': 'Ranked by motorcycle share',
     'เรียงตามปริมาณรถ': 'Ranked by volume',
+    // Time patterns (traffic plan T-31; 0.6.0)
+    'ช่วงเวลา': 'Time of day',
+    'รูปแบบตามวันและชั่วโมง': 'Patterns by day and hour',
+    'กำลังอ่านรายงานอุบัติเหตุจาก CityMETER': 'Reading accident reports from CityMETER',
+    'อ่านรายงานอุบัติเหตุจาก CityMETER ไม่สำเร็จในขณะนี้ ส่วนอื่นของหน้ายังใช้ได้': 'Accident reports could not be read from CityMETER right now; the rest of the page still works.',
+    'ลองอีกครั้ง': 'Try again',
+    'รายงานอุบัติเหตุ ไม่ใช่ปริมาณรถ': 'Accident reports, not traffic volume',
+    'นับเฉพาะเหตุที่มีผู้รายงานเข้า iTIC ไม่ใช่จำนวนอุบัติเหตุทั้งหมด และไม่ใช่ระดับความเสี่ยง': 'only incidents someone reported to iTIC: not all accidents, and not a level of risk',
+    'ทั้งประเทศ': 'All Thailand',
+    'ตามวันและชั่วโมงที่เหตุเริ่ม เวลากรุงเทพฯ': 'by the day and hour each report starts, Bangkok time',
+    'ชั่วโมงที่มีรายงานมากที่สุด': 'Hour with the most reports',
+    'ชั่วโมงที่มีรายงานน้อยที่สุด': 'Hour with the fewest reports',
+    'ข้อมูลน้อย': 'few data',
+    'ไม่มีข้อมูล': 'no data',
+    'ไม่มีรายงาน': 'no report',
+    'วัน': 'Day',
+    'แตะหรือชี้ช่องเพื่ออ่านค่า': 'Tap or point at a cell to read it',
+    'รายงานต่อช่องตลอดปี': 'reports per cell over the year',
+    'ตามช่วงเวลา': 'By time of day',
+    'เดือนในปี': 'Month of the year',
+    'ดึกถึงเช้ามืด': 'Night to dawn',
+    'เร่งด่วนเช้า': 'Morning peak',
+    'นอกเร่งด่วน': 'Off-peak',
+    'เร่งด่วนเย็น': 'Evening peak',
+    'ค่ำ': 'Evening',
+    'แต่ละเดือนเทียบกับเดือนเฉลี่ยของปีเดียวกัน': 'each month against the average month of the same year',
+    'ใช้เฉพาะปีที่มีข้อมูลครบ 12 เดือน': 'complete years only (all 12 months)',
+    'ไม่รวมข้ามปี เพราะวิธีรายงานเปลี่ยนตามปี': 'never pooled across years: reporting changed from year to year',
+    'เท่าเดือนเฉลี่ย': 'the same as the average month',
+    'รายงานอุบัติเหตุแต่ละเดือนเทียบกับเดือนเฉลี่ยของปีเดียวกัน': 'Accident reports each month against the average month of the same year',
+    'เทียบเดือนเฉลี่ยของปีเดียวกัน': 'against the average month of the same year',
+    'ปี': 'Year',
+    'ช่วงที่ไม่นับ': 'not counted',
+    'ยังไม่มีปีที่มีข้อมูลครบ 12 เดือน': 'No year has all 12 months yet',
+    'ยังไม่มีปีที่มีข้อมูลครบทั้งปี': 'No complete year yet',
+    'อ่านจาก CityMETER production เมื่อเปิด': 'read from CityMETER production when opened',
+    'เอาออกเมื่อผู้ให้ข้อมูลขอ': 'removed if the provider asks',
+    'รูปแบบตามช่วงเวลาเชิงคุณภาพ ไม่ใช่จำนวนคนหรือรถ': 'A qualitative pattern by time of day, not a count of people or vehicles',
+    'รายงานเฉลี่ยต่อช่องชั่วโมงของช่วงนั้น ตลอดปี': 'average reports per hour cell of the period, over the year',
+    'รายงานอุบัติเหตุทั้งประเทศ': 'Accident reports, all Thailand',
+    'อ่านรายงานอุบัติเหตุตามวันและชั่วโมงแล้ว': 'Accident reports by day and hour are read',
+    'อ่านรายงานอุบัติเหตุจาก CityMETER ไม่สำเร็จ': 'Accident reports could not be read from CityMETER',
+    'รายงานอุบัติเหตุตามวันและชั่วโมง': 'Accident reports by day and hour',
+    'ปีล่าสุดที่มีข้อมูลครบ': 'latest complete year',
+    'เปิดในกราฟ': 'opens in the charts',
+    'กราฟ': 'Chart',
   },
   patterns: [
+    // Time patterns (traffic plan T-31; 0.6.0)
+    [/^(จ\.|อ\.|พ\.|พฤ\.|ศ\.|ส\.|อา\.) (\d{2})\.00 น\.$/, m => `${WEEKDAY[m[1]]} ${m[2]}:00`],
+    [/^(\d{2})\.00 น\.$/, '$1:00'],
+    [/^(\d{2})\.00–(\d{2})\.59 น\.$/, '$1:00–$2:59'],
+    [/^([\d,]+) รายงาน$/, (m, t) => `${m[1]} ${t.plural(m[1], 'report', 'reports')}`],
+    [/^([\d,]+) ชั่วโมง$/, (m, t) => `${m[1]} ${t.plural(m[1], 'hour', 'hours')}`],
+    [/^([\d,]+) วัน$/, (m, t) => `${m[1]} ${t.plural(m[1], 'day', 'days')}`],
+    [/^ข้อมูลน้อย \(น้อยกว่า ([\d,]+) (รายงาน|วัน)\)$/, m => `few data (fewer than ${m[1]} ${m[2] === 'วัน' ? 'days' : 'reports'})`],
+    [/^รายงานอุบัติเหตุ ปี (25\d\d) ตามวันและชั่วโมง$/, m => `Accident reports, ${year(m[1])}, by weekday and hour`],
+    [/^รายงานอุบัติเหตุ ปี (25\d\d) ตามช่วงเวลาและวัน$/, m => `Accident reports, ${year(m[1])}, by time of day and weekday`],
+    [/^(สูงสุด|ต่ำสุด) (\S+)$/, (m, t) => `${m[1] === 'สูงสุด' ? 'highest' : 'lowest'} ${t.date(m[2])}`],
+    [/^(สูงกว่า|ต่ำกว่า)เดือนเฉลี่ย ([\d,]+)%$/, m => `${m[2]}% ${m[1] === 'สูงกว่า' ? 'above' : 'below'} the average month`],
+    [/^(สูงกว่า|ต่ำกว่า) ([\d,]+)%$/, m => `${m[2]}% ${m[1] === 'สูงกว่า' ? 'above' : 'below'}`],
+    [/^ยังไม่โหลดเข้าระบบ (\d{1,2} \S+ 25\d\d) – (\d{1,2} \S+ 25\d\d)$/, (m, t) => `not loaded yet ${t.date(m[1])} – ${t.date(m[2])}`],
+    [/^ข้อมูลสดบางส่วน ตั้งแต่ (\d{1,2} \S+ 25\d\d)$/, (m, t) => `partial live feed from ${t.date(m[1])}`],
+    [/^ไม่มีข้อมูล ก่อน (\d{1,2} \S+ 25\d\d)$/, (m, t) => `no data before ${t.date(m[1])}`],
+    [/^(\d{1,2} \S+ 25\d\d) – (\d{1,2} \S+ 25\d\d)$/, (m, t) => `${t.date(m[1])} – ${t.date(m[2])}`],
+    [/^ที่มา ([A-Za-z][A-Za-z .]*)$/, 'Source: $1'],
+    [/^ไม่แสดง ((?:25\d\d ?)+)$/, m => `not drawn: ${m[1].trim().split(' ').map(y => year(y)).join(' ')}`],
+    [/^บางเดือนมีรายงานต่างจากเดือนกลางของปีเกิน ([\d.]+) เท่า มักมาจากการเปลี่ยนแปลงผู้รายงาน ไม่ใช่ฤดูกาล \(การตีความ\)$/, 'some months differ from the year’s median month by more than $1 times, mostly a change in who reports, not a season (inference)'],
+    [/^ปีนี้บางเดือนมีรายงานต่างจากเดือนกลางของปีเกิน ([\d.]+) เท่า$/, 'in this year some months differ from the median month by more than $1 times'],
     // Rankings by share (T-11)
     [/^(ช่วงทาง|สาย|ทางพิเศษ)ที่สัดส่วน(รถหนัก|จักรยานยนต์)สูงสุดของ([^·]+)$/, (m, t) => withAgency(m[3], t, a => `The ${{'ช่วงทาง': 'section', 'สาย': 'line', 'ทางพิเศษ': 'expressway'}[m[1]]} with the highest ${m[2] === 'รถหนัก' ? 'heavy-vehicle' : 'motorcycle'} share of the ${a}`)],
     [/^อันดับ (\d+) (.+): (รถหนัก|จักรยานยนต์) ([<>]?[\d.]+%) (กดเพื่อดูช่วงทางนี้|ยังไม่มีแนวเส้นที่จับคู่ได้)$/, (m, t) => `Rank ${m[1]} ${road(m[2], t)}: ${m[3] === 'รถหนัก' ? 'heavy vehicles' : 'motorcycles'} ${m[4]} — ${m[5] === 'กดเพื่อดูช่วงทางนี้' ? 'press to open this record' : 'no matched line yet'}`],
@@ -564,6 +633,8 @@ export default {
     [/^(ทางหลวง\S+|ทางพิเศษ)$/, (m, t) => ({'ทางหลวงแผ่นดิน': 'National highway', 'ทางหลวงชนบท': 'Rural highway', 'ทางหลวงท้องถิ่น': 'Local road', 'ทางหลวงพิเศษ': 'Intercity motorway', 'ทางหลวงสัมปทาน': 'Concession highway', 'ทางพิเศษ': 'Expressway'}[m[1]] ?? null)],
   ],
   contexts: [
+    // Weekday headers of the time grids and the daypart table (0.6.0): “พ.” alone is Wednesday there only.
+    ['.time-grid th, .time-table th', WEEKDAY],
     // An agency named like a province reads as the agency in the agency list (the province elsewhere).
     ['.agency-name, .operator-name span', {'กรุงเทพมหานคร': 'Bangkok Metropolitan Administration'}],
     // The metric tile labels under their numbers, and the route panel's unit.

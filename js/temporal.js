@@ -121,16 +121,22 @@ export function gridSummary(grid, valueKey = 'value') {
     values: measured.map(m => m.value)};
 }
 
-/** Per daypart × weekday: the median (values) or the total (counts) of the measured cells in it. */
-export function daypartTable(grid, {valueKey = 'value', combine = median} = {}) {
+/**
+ * Per daypart × weekday: `combine` over the cells of the given states (default: the median of measured cells; counts
+ * pass the sum over every covered state). A daypart with no such cell is null, never 0.
+ */
+export function daypartTable(grid, {valueKey = 'value', combine = median, states = ['measured']} = {}) {
   return DAYPARTS.map(p => ({
     ...p,
     byWeekday: grid.map(day => {
-      const cells = day.slice(p.from, p.to).filter(c => c.state === 'measured' && Number.isFinite(c[valueKey]));
+      const cells = day.slice(p.from, p.to).filter(c => states.includes(c.state) && Number.isFinite(c[valueKey]));
       return cells.length ? combine(cells.map(c => c[valueKey])) : null;
     }),
   }));
 }
+
+export const sum = values => values.reduce((a, b) => a + b, 0);
+export const mean = values => (values.length ? sum(values) / values.length : null);
 
 /**
  * Month index within a year: months [{year, month (0–11), value}] → years with all twelve finite months get

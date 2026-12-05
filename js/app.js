@@ -32,6 +32,7 @@ import {decodePolyline} from './polyline.js';
 import {computeInsight, agencyRanking, buildRouteProfile, buildSectionDetail} from './profile-model.js';
 import {renderOverview, renderRoute, renderSection, renderFilterChips, typeSwatch, link, esc, num, dec} from './panel.js';
 import {renderInsightChart} from './charts.js';
+import {loadAccidentPattern} from './time-patterns.js';
 import {rankByShare, quantile, hasMotorcycle, sharesFor, pct} from './mix.js';
 import {loadMapLibrary, loadThree} from './vendors.js';
 import {installStationPins} from './pins.js';
@@ -56,7 +57,7 @@ const MARK_LIMIT = 150;
 /** The chart lists the busiest rows of the scope; the table and the lines carry the rest. */
 const CHART_LIMIT = 30;
 const SERIES_IDS = SERIES;
-const VIEWS = Object.freeze(['traffic', 'agencies', 'length']);
+const VIEWS = Object.freeze(['traffic', 'agencies', 'length', 'time']);
 /** T-11: rank the chosen series by volume, or by the heavy or motorcycle share inside it (never across series). */
 const RANKS = Object.freeze(['volume', 'heavy', 'motorcycle']);
 const BANGKOK = {center: [100.56, 13.76], zoom: 10.4};
@@ -86,6 +87,8 @@ const state = {
   pins: null, lines: null, reportLayer: null, provinceLayers: null, provinceLabels: null, provinceModel: null, massing: null, scene: null, THREE: null,
   // Vehicle classes per traffic row (traffic plan T-02): loaded after the first screen, null until then or when it fails.
   trafficClasses: null, trafficClassesPromise: null, trafficClassesFailed: false,
+  // Time patterns (traffic plan T-31), read from production when the time view is first shown.
+  time: {accidents: {status: 'idle'}},
   ready: false,
 };
 
@@ -546,11 +549,49 @@ function chartTrafficRows() {
   }
   return out;
 }
+/* ---------- time patterns (traffic plan T-31: production, read when opened) ---------- */
+function loadTimeData() {
+  if (state.time.accidents.status !== 'idle') return;
+  state.time.accidents = {status: 'loading'};
+  loadAccidentPattern(fetchJSON)
+    .then(data => { state.time.accidents = {status: 'ready', data}; announce('อ่านรายงานอุบัติเหตุตามวันและชั่วโมงแล้ว'); },
+      e => { console.warn('Accident reports by time unavailable', e); state.time.accidents = {status: 'error'}; announce('อ่านรายงานอุบัติเหตุจาก CityMETER ไม่สำเร็จ'); })
+    .finally(() => { if (state.view === 'time') drawChart(); });
+}
+function onTimeSelect(selection) {
+  if (selection.type === 'time-retry') state.time.accidents = {status: 'idle'};
+  drawChart();
+}
+/** Open the chart tray on the time view (from the road reports menu: T-31's way in from the reports layer). */
+function openTimeView() {
+  state.view = 'time';
+  setModeMenu(false);
+  closeMobilePanel();
+  saveURL();
+  if ($('insight-content').hidden) openInsights(true); else drawChart();
+  $('tab-time')?.focus();
+}
+
+/** On a phone the four tabs scroll sideways: keep the chosen one in view (0.6.0 added the fourth). */
+function showActiveTab() {
+  const tab = $('tab-' + state.view), row = tab?.parentElement;
+  if (!row || $('insight-content').hidden || row.scrollWidth <= row.clientWidth) return;
+  const t = tab.getBoundingClientRect(), r = row.getBoundingClientRect();
+  if (t.left < r.left || t.right > r.right) row.scrollLeft += t.left - r.left - 8;
+}
 function drawChart() {
   if (!state.data) return;
   chartDispose?.(); chartDispose = null;
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-selected', String(b.dataset.view === state.view));
   $('chart').setAttribute('aria-labelledby', 'tab-' + state.view);
+  showActiveTab();
+  if (state.view === 'time') {
+    $('chart-scope').textContent = 'รายงานอุบัติเหตุทั้งประเทศ';
+    if ($('insight-content').hidden) return;
+    loadTimeData();
+    chartDispose = renderInsightChart({elementId: 'chart', view: 'time', theme: theme(), time: {accidents: state.time.accidents}}, onTimeSelect);
+    return;
+  }
   const ranking = shareRanking(chartTrafficRows());
   const rows = ranking ? ranking.rows : chartTrafficRows();
   $('chart-scope').textContent = `${num(rows.length)} อันดับของ${state.seriesMeta[state.series].label}ในตัวกรอง`;
@@ -937,7 +978,8 @@ const reportNote = k => {
 };
 function renderModeMenu() {
   $('mode-chips').innerHTML = REPORT_IDS.map(k => `<button type="button" class="mode-chip" data-layer="${k}" aria-pressed="${state.layers[k]}" title="${esc(reportNote(k))}"><i class="report-sym is-${k}" aria-hidden="true"></i><span>${esc(REPORT_KINDS[k].th)}</span></button>`).join('');
-  $('mode-list').innerHTML = `<li><button type="button" class="mode-item" data-layer="osm" aria-pressed="${state.osmRoads}"><i class="osm-swatch" aria-hidden="true"></i><span class="mode-text"><strong>ถนนใน OpenStreetMap</strong><small>ถนนที่ยังไม่ทราบผู้ดูแล แบ่งระดับ C1–C6 แบบ RoadDNA · ระดับ C1–C5 ไม่รวมถนนที่วาดเป็นของหน่วยงานแล้ว</small></span><span class="mode-state" aria-hidden="true">${state.osmRoads ? 'เปิด' : 'ปิด'}</span></button></li>` + REPORT_IDS.map(k => `<li><button type="button" class="mode-item" data-layer="${k}" aria-pressed="${state.layers[k]}"><i class="report-sym is-${k}" aria-hidden="true"></i><span class="mode-text"><strong>${esc(REPORT_KINDS[k].th)}</strong><small>${esc(reportNote(k))}</small></span><span class="mode-state" aria-hidden="true">${state.layers[k] ? 'เปิด' : 'ปิด'}</span></button></li>`).join('');
+  $('mode-list').innerHTML = `<li><button type="button" class="mode-item" data-layer="osm" aria-pressed="${state.osmRoads}"><i class="osm-swatch" aria-hidden="true"></i><span class="mode-text"><strong>ถนนใน OpenStreetMap</strong><small>ถนนที่ยังไม่ทราบผู้ดูแล แบ่งระดับ C1–C6 แบบ RoadDNA · ระดับ C1–C5 ไม่รวมถนนที่วาดเป็นของหน่วยงานแล้ว</small></span><span class="mode-state" aria-hidden="true">${state.osmRoads ? 'เปิด' : 'ปิด'}</span></button></li>` + REPORT_IDS.map(k => `<li><button type="button" class="mode-item" data-layer="${k}" aria-pressed="${state.layers[k]}"><i class="report-sym is-${k}" aria-hidden="true"></i><span class="mode-text"><strong>${esc(REPORT_KINDS[k].th)}</strong><small>${esc(reportNote(k))}</small></span><span class="mode-state" aria-hidden="true">${state.layers[k] ? 'เปิด' : 'ปิด'}</span></button></li>`).join('')
+    + `<li><button type="button" class="mode-item" data-time-open="accidents"><i class="report-sym is-accident" aria-hidden="true"></i><span class="mode-text"><strong>รายงานอุบัติเหตุตามวันและชั่วโมง</strong><small>ทั้งประเทศ · ปีล่าสุดที่มีข้อมูลครบ · เปิดในกราฟ</small></span><span class="mode-state" aria-hidden="true">กราฟ</span></button></li>`;
 }
 function setModeMenu(open, {focus = false} = {}) {
   $('mode-menu').hidden = !open;
@@ -1181,7 +1223,12 @@ function wireEvents() {
   $('toggle-3d').onclick = toggle3d;
   $('toggle-modes').onclick = () => setModeMenu($('mode-menu').hidden);
   $('close-modes').onclick = () => setModeMenu(false, {focus: true});
-  $('mode-list').addEventListener('click', e => { const b = e.target.closest('[data-layer]'); if (b) toggleLayer(b.dataset.layer); });
+  $('mode-list').addEventListener('click', e => {
+    const t = e.target.closest('[data-time-open]');
+    if (t) { openTimeView(); return; }
+    const b = e.target.closest('[data-layer]');
+    if (b) toggleLayer(b.dataset.layer);
+  });
   $('mode-chips').addEventListener('click', e => { const b = e.target.closest('[data-layer]'); if (b) toggleLayer(b.dataset.layer); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('mode-menu').hidden) setModeMenu(false, {focus: true}); });
   document.addEventListener('pointerdown', e => { if (!$('mode-menu').hidden && !e.target.closest('#mode-menu, #toggle-modes, #mode-chips')) setModeMenu(false); });
