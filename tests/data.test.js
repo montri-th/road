@@ -34,7 +34,11 @@ test('grain: one drawn record per source observation, unique ids, sources never 
     // 0.3.2 (owner 2026-12-05, “เอาลง”): the BMA map states no reuse terms, so none of its lines is published.
     assert.equal(by('bma'), 0, 'no BMA map line while the map is withheld');
     assert.equal(data.meta.geometry.bma, undefined, 'no BMA map file described');
-    assert.ok(!existsSync(new URL('../data/lines-bma.json', import.meta.url)), 'the withheld line file is not in the published folder');
+    // 0.4.2: the path holds a placeholder with no line (Cloudflare Pages answers a removed path from an older deployment).
+    const placeholder = read('lines-bma.json');
+    assert.equal(placeholder.meta.withheld, true, 'the withheld path says it is withheld');
+    assert.deepEqual(placeholder.rows, [], 'no line of the withheld map in the published folder');
+    assert.ok(readFileSync(new URL('../data/lines-bma.json', import.meta.url)).length < 1000, 'the placeholder carries no geometry');
     assert.ok(!data.meta.sources.some(x => x.id === data.meta.bma.sourceId), 'the withheld map is not listed as a source of the page');
     assert.match(data.meta.bma.withheld.on, /^\d{4}-\d{2}-\d{2}$/);
   }

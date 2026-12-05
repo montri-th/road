@@ -1551,8 +1551,14 @@ def main():
         return len(text.encode('utf-8'))
 
     sizes = {'road.json': write_json('road.json', road)}
-    if not BMA_MAP_PUBLISHED and (data_dir / 'lines-bma.json').exists():
-        (data_dir / 'lines-bma.json').unlink()  # withheld map lines leave the published folder, not just the page
+    if not BMA_MAP_PUBLISHED:
+        # 0.4.2: a path a release removes is still answered for days by Cloudflare Pages from an earlier deployment
+        # (found 2026-12-05: HIT, s-maxage=604800, the 0.3.0 lines), so the withheld path holds a placeholder with no
+        # line instead of being absent: the current deployment answers it, and nothing of the map is in it.
+        sizes['lines-bma.json'] = write_json('lines-bma.json', {'meta': {'source': 'bma', 'withheld': True, 'on': BMA_MAP_WITHHELD['on'],
+                                                                         'reason': BMA_MAP_WITHHELD['reason'], 'reasonEn': BMA_MAP_WITHHELD['reasonEn'],
+                                                                         'note': 'placeholder: the BMA map lines are not published while the map is withheld'},
+                                                                'rows': []})
     for key in out_lines:
         lm = line_meta.get(key) or {'file': raw_meta[key]['file'], 'sha256': raw_meta[key]['sha256']}
         source_id = (LINE_FILES.get(key) or RAW_FILES.get(key) or (None, raw_meta[key]['sourceId']))[1]
