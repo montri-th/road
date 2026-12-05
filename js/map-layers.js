@@ -16,6 +16,13 @@
 export const ROAD_SOURCE = 'road-lines';
 export const ROAD_LAYERS = Object.freeze({casing: 'road-casing', line: 'road-line', trafficCasing: 'road-traffic-casing', traffic: 'road-traffic', selected: 'road-selected', hover: 'road-hover', hit: 'road-hit'});
 export const OSM_LAYER = 'osm-road-context';
+/** The BMA intersection counts (traffic plan T-34): a plus sign per surveyed intersection, and a ring on the open one. */
+export const JUNCTION_SOURCE = 'bma-junctions';
+export const JUNCTION_LAYER = 'bma-junctions';
+export const JUNCTION_SELECTED = 'bma-junctions-selected';
+/** Whether an intersection pin is under a click (it wins over the lines beneath it). */
+export const junctionAt = (map, point) => Boolean(map.getLayer?.(JUNCTION_LAYER)) && map.getLayoutProperty(JUNCTION_LAYER, 'visibility') !== 'none'
+  && map.queryRenderedFeatures(point, {layers: [JUNCTION_LAYER]}).length > 0;
 export const OSM_HIT = 'osm-road-context-hit';
 export const OSM_MAJOR_SOURCE = 'osm-context-major';
 export const OSM_MAJOR_LAYER = 'osm-road-context-major';
@@ -155,7 +162,8 @@ export function installRoadLines(map, features, {beforeId, onSelect, onHover, at
   // Wide invisible hit target so thin lines are easy to pick.
   map.addLayer({id: ROAD_LAYERS.hit, type: 'line', source: ROAD_SOURCE,
     paint: {'line-color': '#000000', 'line-opacity': 0, 'line-width': widthAt(1, 12)}}, beforeId);
-  const hitHandler = e => { if (e.originalEvent?.__citymeterSceneHandled) return; const f = e.features?.[0]; if (f) onSelect?.(f.properties.sid, f.properties.route); };
+  // A bar, or an intersection pin over the line (T-34), is the reader's target: its own click opens it.
+  const hitHandler = e => { if (e.originalEvent?.__citymeterSceneHandled || junctionAt(map, e.point)) return; const f = e.features?.[0]; if (f) onSelect?.(f.properties.sid, f.properties.route); };
   const enter = e => {
     map.getCanvas().style.cursor = 'pointer';
     const sid = e.features?.[0]?.properties.sid ?? -1;
@@ -231,6 +239,12 @@ function drawSymbol(shape, {ink, halo}) {
   g.beginPath();
   if (shape === 'square') g.rect(m - 6, m - 6, 12, 12);
   else if (shape === 'diamond') { g.moveTo(m, m - 8); g.lineTo(m + 8, m); g.lineTo(m, m + 8); g.lineTo(m - 8, m); g.closePath(); }
+  else if (shape === 'plus') {  // an intersection (T-34): a shape no report kind uses
+    const w = 2.75, l = 8;
+    for (const [x, y] of [[-w, -l], [w, -l], [w, -w], [l, -w], [l, w], [w, w], [w, l], [-w, l], [-w, w], [-l, w], [-l, -w], [-w, -w]]) g.lineTo(m + x, m + y);
+    g.closePath();
+    g.lineJoin = 'round';
+  }
   else g.arc(m, m, 6.5, 0, Math.PI * 2);
   g.lineWidth = 4; g.strokeStyle = halo; g.stroke();
   g.fillStyle = ink; g.fill();
@@ -277,6 +291,48 @@ export function installReportLayer(map, {beforeId, onPick} = {}) {
     added = false;
   }
   return {setData, setVisible, dispose, get added() { return added; }};
+}
+
+/**
+ * The BMA intersections surveyed by สจส. (traffic plan T-34): a plus sign per intersection whose file coordinate reads as
+ * a point, a ring on the one open in the panel. Points only: a road's count at an intersection is never drawn on a line.
+ */
+export function installJunctionLayer(map, {beforeId, onPick} = {}) {
+  const ink = () => cssVar('--map-marker-stroke', '#182327');
+  const halo = () => cssVar('--map-marker-halo', '#FFFFFF');
+  const IMAGE = 'junction-sym-plus';
+  let added = false, selected = '';
+  const click = e => {
+    if (e.originalEvent?.__citymeterSceneHandled) return;
+    const f = e.features?.[0];
+    if (f) onPick?.(f.properties.id);
+  };
+  const enter = () => { map.getCanvas().style.cursor = 'pointer'; };
+  const leave = () => { map.getCanvas().style.cursor = ''; };
+  function setData(fc) {
+    if (added) { map.getSource(JUNCTION_SOURCE)?.setData(fc); return; }
+    if (!map.hasImage?.(IMAGE)) { const img = drawSymbol('plus', {ink: ink(), halo: halo()}); if (img) map.addImage(IMAGE, img, {pixelRatio: 2}); }
+    map.addSource(JUNCTION_SOURCE, {type: 'geojson', data: fc, attribution: 'ทางแยก: สจส. กรุงเทพมหานคร'});
+    map.addLayer({id: JUNCTION_SELECTED, type: 'circle', source: JUNCTION_SOURCE, filter: ['==', ['get', 'id'], selected],
+      paint: {'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 9, 15, 15], 'circle-opacity': 0, 'circle-stroke-width': 3,
+        'circle-stroke-color': cssVar('--map-selected-stroke', '#176B82')}}, beforeId);
+    map.addLayer({id: JUNCTION_LAYER, type: 'symbol', source: JUNCTION_SOURCE,
+      layout: {'icon-image': IMAGE, 'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.65, 11, 0.85, 15, 1.15], 'icon-allow-overlap': true, 'icon-ignore-placement': true}}, beforeId);
+    map.on('click', JUNCTION_LAYER, click);
+    map.on('mouseenter', JUNCTION_LAYER, enter);
+    map.on('mouseleave', JUNCTION_LAYER, leave);
+    added = true;
+  }
+  function setVisible(on) { for (const id of [JUNCTION_SELECTED, JUNCTION_LAYER]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }
+  function select(id = '') { selected = id || ''; if (map.getLayer(JUNCTION_SELECTED)) map.setFilter(JUNCTION_SELECTED, ['==', ['get', 'id'], selected]); }
+  function dispose() {
+    if (map.getLayer(JUNCTION_LAYER)) { map.off('click', JUNCTION_LAYER, click); map.off('mouseenter', JUNCTION_LAYER, enter); map.off('mouseleave', JUNCTION_LAYER, leave); map.removeLayer(JUNCTION_LAYER); }
+    if (map.getLayer(JUNCTION_SELECTED)) map.removeLayer(JUNCTION_SELECTED);
+    if (map.getSource(JUNCTION_SOURCE)) map.removeSource(JUNCTION_SOURCE);
+    if (map.hasImage?.(IMAGE)) map.removeImage(IMAGE);
+    added = false;
+  }
+  return {setData, setVisible, select, dispose, get added() { return added; }};
 }
 
 /**

@@ -114,6 +114,28 @@ PATTAYA_TRAFFIC_SOURCE = {
 }
 PATTAYA_NOT_COUNTED = {'meaning': 'ไม่ได้นับ', 'evidence': 'Owner-stated', 'decidedOn': '2026-12-06',
                        'note': 'เจ้าของเดโมยืนยันว่าค่า 0 คือเดือนที่ไม่ได้นับ ยังไม่มีเอกสารของเมืองพัทยาระบุ · เดือนที่นับแล้วก็ยังไม่ยืนยันว่านับเต็มเดือน'}
+# T-34 (traffic plan v1.5): BMA's intersection counts (สำนักการจราจรและขนส่ง; its row “ปริมาณการจราจรบริเวณทางแยก” in
+# 29_TRAFFIC_SOURCES, the two monthly files attached with it, SHA-256 from Pattaya_Road_SHA256_20261204.txt): one survey
+# day per intersection, 07.00–19.00 in the source's three dayparts, per ถนน/ซอย and the six vehicle classes of the
+# contract (scripts/vehicle-classes.json sources.bma). The source states no reuse terms: used by the owner's decision
+# (plan D-06 = C, 2026-12-05 23:32, VERBATIM in the plan) and taken down when the agency asks. A point comes from the
+# file's own coordinate column; a coordinate that does not read as a point in Bangkok stays text, never guessed. Never
+# tied to a line of the BMA map: a road's count at one intersection is not the volume of that line.
+BMA_INTERSECTIONS = (
+    ('2026-09', 'Traffic_BMA_Intersections202609_20261204.xlsx', '76f7ecf381e8e866841e795eb82cbc9b95ca0e1cefc748d3285bc3285ad72e02',
+     'https://traffic.bangkok.go.th/re_intersection/intersection/2569/Sep2026.xlsx', 24),
+    ('2026-10', 'Traffic_BMA_Intersections202610_20261204.xlsx', 'd65631e8ac3d261c8410faf474f482036cd5de34ea72a31894828209c356a2c8',
+     'https://traffic.bangkok.go.th/re_intersection/intersection/2569/Oct2026.xlsx', 20),
+)
+BMA_INTERSECTION_TITLE = 'ปริมาณการจราจรบริเวณทางแยก'
+BMA_DAYPARTS = (('DP-AM', 'เร่งด่วนเช้า (7.00 - 9.00 น.)', 7, 9), ('DP-DAY', 'นอกเร่งด่วน (9.00 - 17.00 น.)', 9, 17),
+                ('DP-PM', 'เร่งด่วนเย็น (17.00 - 19.00 น.)', 17, 19))
+BMA_REUSE = {'decision': 'D-06', 'decidedOn': '2026-12-05', 'evidence': 'Owner-stated',
+             'th': 'แหล่งไม่ระบุเงื่อนไขการใช้ซ้ำ · ใช้ตามการตัดสินของเจ้าของเดโม 5 ธ.ค. 2569 · เอาออกเมื่อหน่วยงานขอ'}
+THAI_MONTH_ABBR = {'ม.ค.': 1, 'ก.พ.': 2, 'มี.ค.': 3, 'เม.ย.': 4, 'พ.ค.': 5, 'มิ.ย.': 6, 'ก.ค.': 7, 'ส.ค.': 8, 'ก.ย.': 9, 'ต.ค.': 10, 'พ.ย.': 11, 'ธ.ค.': 12}
+THAI_MONTH_FULL = ('มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม')
+# Bangkok's province box with a margin (lat, lat, lon, lon): a coordinate outside it is not read as a point.
+BKK_BOX = (13.4, 14.1, 100.2, 101.0)
 PATTAYA_SOURCE_ID = 'SRC-ROAD-PATTAYA-EVIDENCE-20261204'
 PATTAYA_OSM_SOURCE_ID = 'SRC-ROAD-OSM-PATTAYA-20261124'
 # The evidence rows that name the maintainer: Pattaya City or its สำนักช่าง (the unit of the city's own documents).
@@ -495,6 +517,74 @@ def pattaya_monthly(path, check):
         out.append(row)
     years = sorted({y for x in by.values() for y in x['years']})
     return {'rows': out, 'zeros': zeros, 'years': years}
+
+
+def bma_intersections(path, month, check):
+    """T-34: one monthly file of BMA intersection counts → one row per intersection and its survey day."""
+    name = Path(path).name
+    ws = openpyxl.load_workbook(path, data_only=True).worksheets[0]  # a merged cell's value sits in its first cell
+    rows = list(ws.iter_rows(values_only=True))
+    year, mon = int(month[:4]), int(month[5:])
+    check(clean(rows[0][0]) == f'ปริมาณจราจรบริเวณทางแยกในเขตกรุงเทพมหานคร ประจำเดือน{THAI_MONTH_FULL[mon - 1]} {year + 543}',
+          f'{name}: the title names {month} (พ.ศ. {year + 543})')
+    head3, head4 = [clean(v) for v in rows[2][:13]], [clean(v) for v in rows[3][:13]]
+    classes = [c['sourceColumn'] for c in VEHICLE_CLASSES['sources']['bma']['columns']]
+    totals = [VEHICLE_CLASSES['sources']['bma']['total'], 'แต่ละถนน', 'รวมทั้งแยก']
+    what = f'vehicle classes: {name} has the {len(classes)} classes of the contract and no other, then {", ".join(totals)}'
+    if not check(head3[:5] == ['ลำดับที่', 'วัน / เดือน / ปี', 'ถนน/ซอย', 'ช่วงเวลา', 'ประเภทรถ (คัน)'] and head3[10] == 'ปริมาณรวม (คัน)'
+                 and head4[4:10] == classes and head4[10:13] == totals, what):
+        sys.exit(f'{what} — header {head3} / {head4} (scripts/vehicle-classes.json)')
+    labels = [d[1] for d in BMA_DAYPARTS]
+    out, cur, app, bad = [], None, None, []
+    for i, r in enumerate(rows[4:], start=5):
+        r = list(r) + [None] * 14
+        if all(v is None for v in r[:14]):
+            continue
+        if r[0] is not None:
+            m = re.match(r'^(.*?)\s*\((\d{1,2})\s*([ก-๙.]+?)\s*(\d{2}|\d{4})\)\s*$', str(r[1] or '').strip(), re.S)
+            day = None
+            if m and THAI_MONTH_ABBR.get(m.group(3)):
+                be = int(m.group(4)) + (2500 if len(m.group(4)) == 2 else 0)
+                day = date(be - 543, THAI_MONTH_ABBR[m.group(3)], int(m.group(2)))
+            if not day or (day.year, day.month) != (year, mon):
+                bad.append(f'row {i}: survey date {r[1]!r}')
+            text = ' '.join(str(r[13] or '').split())
+            ll = [float(x) for x in re.findall(r'-?\d+(?:\.\d+)?', text)]
+            point = len(ll) == 2 and BKK_BOX[0] < ll[0] < BKK_BOX[1] and BKK_BOX[2] < ll[1] < BKK_BOX[3]
+            cur = {'id': f'{year}{mon:02d}-{int(r[0]):02d}', 'no': int(r[0]), 'name': ' '.join((m.group(1) if m else str(r[1])).split()),
+                   'date': day.isoformat() if day else None, 'weekday': day.weekday() if day else None,
+                   'lat': round(ll[0], 6) if point else None, 'lon': round(ll[1], 6) if point else None,
+                   **({} if point else {'coordText': text}), 'total': r[12], 'approaches': []}
+            out.append(cur)
+            app = None
+        if cur is None:
+            bad.append(f'row {i}: a row before the first intersection')
+            continue
+        if r[2] is not None:
+            app = {'name': ' '.join(str(r[2]).split()), 'counts': [], '_total': r[11]}
+            cur['approaches'].append(app)
+        if app is None or r[3] is None:
+            bad.append(f'row {i}: a row with no ถนน/ซอย or ช่วงเวลา')
+            continue
+        values, k = r[4:10], len(app['counts'])
+        if k >= 3 or clean(r[3]) != labels[k]:
+            bad.append(f'row {i}: daypart {r[3]!r} out of order')
+        if not all(isinstance(v, int) and v >= 0 for v in values) or sum(values) != r[10]:
+            bad.append(f'row {i}: classes {values} do not add up to {totals[0]} {r[10]}')
+        app['counts'].append([int(v) if isinstance(v, int) else None for v in values])
+    for x in out:
+        for a in x['approaches']:
+            if len(a['counts']) != 3:
+                bad.append(f'{x["id"]} {a["name"]}: {len(a["counts"])} dayparts, not 3')
+            elif sum(sum(c) for c in a['counts']) != a['_total']:
+                bad.append(f'{x["id"]} {a["name"]}: dayparts do not add up to แต่ละถนน {a["_total"]}')
+        if sum(a['_total'] or 0 for a in x['approaches']) != x['total']:
+            bad.append(f'{x["id"]}: roads do not add up to รวมทั้งแยก {x["total"]}')
+        for a in x['approaches']:
+            del a['_total']
+    check(not bad, f'{name}: every survey date in {month}, every road has the three dayparts in order, the classes add up to '
+                   f'{totals[0]}, the dayparts to แต่ละถนน and the roads to รวมทั้งแยก' + (f' — {bad[:5]}' if bad else ''))
+    return out
 
 
 def main():
@@ -1766,6 +1856,43 @@ def main():
                              'unit': 'คันต่อเดือน', 'boundary': 'ทางแยกในเมืองพัทยาที่ตารางนับ', 'years': ptm['years'],
                              'intersections': len(ptm['rows']), 'values': 744, 'notCounted': {**PATTAYA_NOT_COUNTED, 'zeros': ptm['zeros']}},
                     'rows': ptm['rows']},
+    })
+    # T-34: BMA intersection counts per survey day, read when the reader opens them (data/bma-intersections.json).
+    bmi_src = traffic_sources.get(BMA_INTERSECTION_TITLE, {})
+    check(bool(bmi_src), f'29_TRAFFIC_SOURCES lists {BMA_INTERSECTION_TITLE}')
+    bmi_rows, bmi_files = [], []
+    for month, fname, expected, download, count in BMA_INTERSECTIONS:
+        digest = sha256_file(raw_dir / fname)
+        check(digest == expected, f'{fname} SHA-256 equals Pattaya_Road_SHA256_20261204.txt ({expected[:12]}…)')
+        got = bma_intersections(raw_dir / fname, month, check)
+        check(len(got) == count, f'{fname}: {len(got)} intersections ({count} in 29_TRAFFIC_SOURCES and the attached index)')
+        bmi_rows += got
+        bmi_files.append({'month': month, 'file': fname, 'sha256': digest, 'download': download, 'intersections': len(got),
+                          'points': sum(1 for x in got if x['lat'] is not None)})
+        raw_meta[f'bma_intersections_{month}'] = {'file': fname, 'sha256': digest, 'sourceId': '29_TRAFFIC_SOURCES', 'checkedAgainstSheet': True}
+    latest = BMA_INTERSECTIONS[-1]
+    check(clean(bmi_src.get('download_url')) == latest[3] and int(num(bmi_src.get('record_count')) or -1) == latest[4],
+          f'29_TRAFFIC_SOURCES {BMA_INTERSECTION_TITLE}: download_url is the latest file and record_count = {latest[4]}')
+    check(len({x['id'] for x in bmi_rows}) == len(bmi_rows), 'BMA intersections: one id per intersection and survey day')
+    for x in bmi_rows:
+        if x['lat'] is None:
+            report['warnings'].append(f'BMA intersection {x["id"]} {x["name"]}: coordinate “{x["coordText"]}” does not read as a point in Bangkok (no pin)')
+    sizes['bma-intersections.json'] = write_json('bma-intersections.json', {
+        'meta': {'plan': 'docs/traffic-plan/plan.json (T-34)',
+                 'source': {'id': '29_TRAFFIC_SOURCES', 'title': clean(bmi_src.get('title')), 'provider': clean(bmi_src.get('provider')),
+                            'url': public_url(bmi_src.get('source_url')), 'license': clean(bmi_src.get('license')),
+                            'unit': clean(bmi_src.get('unit')), 'checked': iso(bmi_src.get('checked_on'))},
+                 'reuse': BMA_REUSE, 'files': bmi_files,
+                 'dayparts': [{'id': d[0], 'label': d[1], 'from': d[2], 'to': d[3]} for d in BMA_DAYPARTS],
+                 'classes': [{'column': c['sourceColumn'], 'level1': c['level1'], 'level2': c['level2'], 'fit': c['fit'], **({'note': c['note']} if c.get('note') else {})}
+                             for c in VEHICLE_CLASSES['sources']['bma']['columns']],
+                 'total': VEHICLE_CLASSES['sources']['bma']['total'], 'motorcycle': None, 'note': VEHICLE_CLASSES['sources']['bma']['note'],
+                 'unit': 'คัน', 'boundary': 'ทางแยกในเขตกรุงเทพมหานครที่ สจส. สำรวจในเดือนนั้น ไม่ใช่ทุกแยก',
+                 'row': '{id: <YYYYMM>-<ลำดับที่>, no, name, date (the survey day), weekday (Monday 0), lat, lon (null when the file’s '
+                        'coordinate does not read as a point in Bangkok: coordText), total (รวมทั้งแยก), approaches: [{name (ถนน/ซอย), '
+                        'counts: three dayparts × the six classes in meta.classes order}]}',
+                 'intersections': len(bmi_rows), 'points': sum(1 for x in bmi_rows if x['lat'] is not None)},
+        'rows': bmi_rows,
     })
     if not BMA_MAP_PUBLISHED:
         # 0.4.2: a path a release removes is still answered for days by Cloudflare Pages from an earlier deployment
