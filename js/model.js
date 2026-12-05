@@ -33,6 +33,7 @@ export const KIND = Object.freeze({
   drr: {th: 'กรมทางหลวงชนบท', short: 'ทช.', en: 'Department of Rural Roads', period: 'ปีงบ 2569', unitTh: 'สาย', unitEn: 'lines'},
   exat: {th: 'การทางพิเศษแห่งประเทศไทย', short: 'กทพ.', en: 'Expressway Authority of Thailand', period: 'บัญชีระบบทางพิเศษ', unitTh: 'ระบบ', unitEn: 'systems'},
   bma: {th: 'กรุงเทพมหานคร', short: 'กทม.', en: 'Bangkok Metropolitan Administration', period: 'แผนที่ถนน กทม. ตรวจ 4 ธ.ค. 2569', unitTh: 'แนว', unitEn: 'lines'},
+  lao: {th: 'ถนนในทะเบียนเทศบาล', short: 'เทศบาล', en: 'Municipal register road', period: 'ทะเบียนของเทศบาล · แนวจาก OpenStreetMap ตามชื่อ', unitTh: 'สาย', unitEn: 'roads'},
   pty: {th: 'ถนนในหลักฐานเมืองพัทยา', short: 'พัทยา', en: 'Pattaya City evidence', period: 'เอกสารเมืองพัทยา ตรวจ 4 ธ.ค. 2569 · แนวจาก OpenStreetMap', unitTh: 'สาย', unitEn: 'roads'},
 });
 
@@ -40,7 +41,7 @@ export const KIND = Object.freeze({
 export const SERIES = Object.freeze(['doh', 'drr', 'exat']);
 
 /** Kind of a record from its observation id. */
-export const kindOf = id => (/^ROADOBS:DOH:/.test(id) ? 'doh' : /^ROADOBS:DRR:/.test(id) ? 'drr' : /^ROADOBS:EXAT:/.test(id) ? 'exat' : /^BMAMAP:/.test(id) ? 'bma' : /^PTYOSM:/.test(id) ? 'pty' : '');
+export const kindOf = id => (/^ROADOBS:DOH:/.test(id) ? 'doh' : /^ROADOBS:DRR:/.test(id) ? 'drr' : /^ROADOBS:EXAT:/.test(id) ? 'exat' : /^BMAMAP:/.test(id) ? 'bma' : /^PTYOSM:/.test(id) ? 'pty' : /^LAOOSM:/.test(id) ? 'lao' : '');
 
 /** A road name for grouping (scripts/build-data.py name_key, the same steps): no spaces, ถ./ซ. spelled out, no leading ถนน. */
 export const nameKey = name => String(name || '').replace(/\s+/g, '').replace(/ถ\./g, 'ถนน').replace(/ซ\./g, 'ซอย').replace(/[()]/g, '').replace(/^ถนน/, '');
@@ -82,6 +83,10 @@ export function decodeSections(raw) {
       surface: look('sf', row), mapType: look('rt', row), registryNames: Number.isFinite(row[idx.rn]) ? row[idx.rn] : 0,
       // Pattaya City (0.3.0): the evidence rows of the road (indices into meta.pattaya.evidence) and its OSM ways.
       evidence: Array.isArray(row[idx.ev]) ? row[idx.ev] : [], osmWays: Number.isFinite(row[idx.om]) ? row[idx.om] : 0,
+      // Municipal register roads drawn from OSM by name (0.4.0 pilot): the OSM names matched, exact or one letter apart,
+      // and the drawn length inside the municipality (the register's own length stays lengthKm).
+      osmNames: idx.on >= 0 ? row[idx.on] || '' : '', matchMethod: idx.mm >= 0 ? row[idx.mm] || '' : '',
+      drawnKm: idx.gl >= 0 && Number.isFinite(row[idx.gl]) ? row[idx.gl] : null,
     };
     if (kind === 'bma' && !s.routeCode) s.routeCode = nameKey(s.name);
     s.routeId = routeKeyOf(s);
@@ -100,8 +105,9 @@ export function buildRoutes(sections, names = {}) {
         : s.kind === 'drr' ? (s.routeCode ? `ทางหลวงชนบท ${s.routeCode}` : s.name)
           : s.kind === 'bma' ? (names[s.routeId] || s.name || 'ถนนไม่ระบุชื่อในแผนที่')
             : s.kind === 'pty' ? s.name
+              : s.kind === 'lao' ? (names[s.routeId] || `ถนนในทะเบียน${s.unit}`)
             : (names[s.routeId] || s.name);
-      const short = s.kind === 'doh' ? (s.routeCode ? `ทล.${n}` : s.name) : s.kind === 'drr' ? (s.routeCode || s.name) : name.replace(/^ทางพิเศษ/, 'ทางพิเศษ');
+      const short = s.kind === 'doh' ? (s.routeCode ? `ทล.${n}` : s.name) : s.kind === 'drr' ? (s.routeCode || s.name) : s.kind === 'lao' ? s.unit : name.replace(/^ทางพิเศษ/, 'ทางพิเศษ');
       r = {id: s.routeId, kind: s.kind, code: s.routeCode, number: n, name, short, full: s.kind === 'doh' ? (names[s.routeId] || '') : s.kind === 'drr' ? s.name : '',
         agencyId: s.agencyId, sections: [], types: new Map(), provinces: new Map(), lengthKm: 0, lengthComplete: true, aadt: []};
       routes.set(s.routeId, r);
@@ -140,6 +146,7 @@ export function filterSections(sections, f = {}, {routeById = new Map()} = {}) {
   return sections.filter(s => {
     if (f.type && s.typeId !== f.type) return false;
     if (f.agency && s.agencyId !== f.agency) return false;
+    if (f.kind && s.kind !== f.kind) return false;
     if (province && !s.provinceCodes.includes(province) && s.surveyProvince !== province) return false;
     if (f.route && s.routeId !== f.route) return false;
     if (!q) return true;
@@ -152,7 +159,7 @@ export function filterSections(sections, f = {}, {routeById = new Map()} = {}) {
 
 /** Counts for the tiles and the legend. */
 export function summarize(sections) {
-  const routes = new Set(), provinces = new Set(), byKind = {doh: 0, drr: 0, exat: 0, bma: 0, pty: 0}, byType = new Map();
+  const routes = new Set(), provinces = new Set(), byKind = {doh: 0, drr: 0, exat: 0, bma: 0, pty: 0, lao: 0}, byType = new Map();
   for (const s of sections) {
     routes.add(s.routeId);
     if (s.provinceCode) provinces.add(s.provinceCode);

@@ -1,5 +1,5 @@
 {
- "built": "2026-12-05T02:18:17Z",
+ "built": "2026-12-05T02:51:19Z",
  "checks": [
   {
    "check": "02_ROAD_RECORDS rows (28676) equal the README count (28676)",
@@ -258,6 +258,38 @@
    "ok": true
   },
   {
+   "check": "municipal-pilot-boundaries-20261205.geojson SHA-256 is the pilot input (47dfd18c0134…)",
+   "ok": true
+  },
+  {
+   "check": "municipal-osm-ways-20261205.json SHA-256 is the pilot input (6a6cb238f069…)",
+   "ok": true
+  },
+  {
+   "check": "municipal-osm-ways-20261205.json was extracted inside the pilot outlines",
+   "ok": true
+  },
+  {
+   "check": "pilot outlines and ways cover the four municipalities",
+   "ok": true
+  },
+  {
+   "check": "03120102: every register row is drawn or held for a stated reason",
+   "ok": true
+  },
+  {
+   "check": "03400102: every register row is drawn or held for a stated reason",
+   "ok": true
+  },
+  {
+   "check": "04440102: every register row is drawn or held for a stated reason",
+   "ok": true
+  },
+  {
+   "check": "03830102: every register row is drawn or held for a stated reason",
+   "ok": true
+  },
+  {
    "check": "29_TRAFFIC_SOURCES lists the two EXAT tables",
    "ok": true
   },
@@ -398,15 +430,11 @@
    "ok": true
   },
   {
-   "check": "drr: every 26_TRAFFIC_PRIORITY row on a drawn record (99) comes out of the full table with the same value on the same record (99)",
-   "ok": true
-  },
-  {
    "check": "every DOH station is on a line, unmapped or held",
    "ok": true
   },
   {
-   "check": "DRR: 3236 rows kept + 195 held = 07_SOURCES source_record_count (3431)",
+   "check": "DRR: 3261 rows kept + 570 held = 07_SOURCES source_record_count (3831)",
    "ok": true
   },
   {
@@ -458,12 +486,17 @@
    "ok": true
   },
   {
+   "check": "lines-lao.json carries no Drive/Docs link or local path",
+   "ok": true
+  },
+  {
    "check": "agency-logos.json carries no Drive/Docs link or local path",
    "ok": true
   }
  ],
  "warnings": [
   "Road_DOH_2568_lines.geojson.gz has no 16_NETWORK_FILES row; SHA-256 recorded 0229ee2a13555ba0b1fd61699dec2bee5bbbb2d3e5129336fb2aad9edd2af0a6",
+  "2570_traffic_aadt_drr.csv: fetched from the agency by this project (not the research team copy); SHA-256 f1d826bb0b28d8893565d0a5440dfb81765149a10297af8abe41ebb2fbc97e8b",
   "BMA map lines withheld since 2026-12-05 (owner): SRC-ROAD-BMA-CPUD-MAP-20261204 not read, data/lines-bma.json not written"
  ],
  "master": {
@@ -476,7 +509,8 @@
   "doh": 52915.7,
   "exat": 698.9,
   "drr": 51199.4,
-  "pty": 39.7
+  "pty": 39.7,
+  "lao": 270.3
  },
  "bma": {},
  "pattaya": {
@@ -504,6 +538,83 @@
    "chaiyaphruek": 0.0
   }
  },
+ "laoPilot": [
+  {
+   "dla": "03120102",
+   "agency": "AGENCY:TH:DLA:3120102",
+   "name": "เทศบาลนคร นนทบุรี",
+   "province": "NBI",
+   "rows": 520,
+   "drawn": 158,
+   "near": 26,
+   "held": {
+    "noOsmWay": 305,
+    "lengthDiffers": 28,
+    "twoPlaces": 3,
+    "nameTwiceInRegister": 24,
+    "alongAgencyLine": 1,
+    "nationalNetworkReview": 1
+   },
+   "osmNamedWays": 1774
+  },
+  {
+   "dla": "03400102",
+   "agency": "AGENCY:TH:KHON-KAEN-CITY",
+   "name": "เทศบาลนคร ขอนแก่น",
+   "province": "KKN",
+   "rows": 438,
+   "drawn": 257,
+   "near": 12,
+   "held": {
+    "nationalNetworkReview": 4,
+    "lengthDiffers": 23,
+    "noOsmWay": 146,
+    "nameTwiceInRegister": 4,
+    "twoPlaces": 4
+   },
+   "osmNamedWays": 1427
+  },
+  {
+   "dla": "04440102",
+   "agency": "AGENCY:TH:MKM-MAHASARAKHAM",
+   "name": "เทศบาลเมือง มหาสารคาม",
+   "province": "MKM",
+   "rows": 347,
+   "drawn": 7,
+   "near": 0,
+   "held": {
+    "noOsmWay": 334,
+    "alongAgencyLine": 1,
+    "nameTwiceInRegister": 4,
+    "lengthDiffers": 1
+   },
+   "osmNamedWays": 68
+  },
+  {
+   "dla": "03830102",
+   "agency": "AGENCY:TH:DLA:3830102",
+   "name": "เทศบาลนคร ภูเก็ต",
+   "province": "PKT",
+   "rows": 297,
+   "drawn": 195,
+   "near": 12,
+   "held": {
+    "noOsmWay": 70,
+    "lengthDiffers": 31,
+    "twoPlaces": 1
+   },
+   "osmNamedWays": 653
+  }
+ ],
+ "drrPrevious": {
+  "year": 2569,
+  "sourceId": "SRC-ROAD-DRR-AADT2569-20261204",
+  "routes": 3236,
+  "both": 3232,
+  "same": 3130,
+  "onlyNew": 29,
+  "onlyPrevious": 4
+ },
  "picks": {
   "doh": {
    "rows": 100,
@@ -514,8 +625,24 @@
   "drr": {
    "rows": 100,
    "matched": 99,
-   "sameValueSameRecord": 99,
-   "differ": []
+   "sameValueSameRecord": 96,
+   "differ": [
+    {
+     "id": "ROADOBS:DRR:GIS2569:118744",
+     "v": 31192,
+     "full": 62384
+    },
+    {
+     "id": "ROADOBS:DRR:GIS2569:118115",
+     "v": 13840,
+     "full": 27680
+    },
+    {
+     "id": "ROADOBS:DRR:GIS2569:117984",
+     "v": 11223,
+     "full": 22446
+    }
+   ]
   }
  },
  "exat": {
@@ -542,16 +669,17 @@
   ]
  },
  "sizes": {
-  "road.json": 2919591,
+  "road.json": 3120795,
   "lines-doh.json": 501299,
   "lines-drr.json": 673372,
   "lines-exat.json": 27833,
   "lines-pty.json": 2656,
+  "lines-lao.json": 25207,
   "agency-logos.json": 1931
  },
  "counts": {
-  "sections": 6794,
-  "routes": 5190,
+  "sections": 7411,
+  "routes": 5194,
   "types": {
    "motorway": [
     39,
@@ -575,7 +703,7 @@
    ],
    "local_highway": [
     15744,
-    6
+    623
    ],
    "other_public_road": [
     1,
@@ -588,20 +716,21 @@
   },
   "traffic": {
    "doh": 2181,
-   "drr": 3236,
+   "drr": 3261,
    "exat": 7
   },
   "trafficDrawn": {
    "doh": 2172,
-   "drr": 3232,
+   "drr": 3257,
    "exat": 7
   },
   "trafficExcluded": {
    "doh": {},
    "drr": {
-    "totalMismatch": 95,
-    "codeFormat": 10,
-    "duplicateConflict": 89,
+    "noCount": 472,
+    "totalMismatch": 1,
+    "codeFormat": 13,
+    "duplicateConflict": 83,
     "duplicateSame": 1
    },
    "exat": {}
@@ -650,6 +779,12 @@
    "checkedAgainstSheet": true
   },
   "drr_aadt": {
+   "file": "2570_traffic_aadt_drr.csv",
+   "sha256": "f1d826bb0b28d8893565d0a5440dfb81765149a10297af8abe41ebb2fbc97e8b",
+   "sourceId": "SRC-ROAD-DRR-AADT2570-20261205",
+   "checkedAgainstSheet": false
+  },
+  "drr_aadt_prev": {
    "file": "drr-aadt-2569.csv",
    "sha256": "5d7cfbbeaec87095a832fa08d07d66ef209a4ddc8d5a08cdbfbc58a54ef29246",
    "sourceId": "SRC-ROAD-DRR-AADT2569-20261204",
@@ -686,6 +821,21 @@
    "boundary": {
     "file": "Pattaya_Road_NSO_SurveyBoundary_20261204.geojson",
     "sha256": "ce2b53dea1049658f026df43c8ae3657090ce12410c4cd4f8584e91b4007a5a1"
+   }
+  },
+  "lao": {
+   "file": "municipal-osm-ways-20261205.json",
+   "sha256": "6a6cb238f0697a2c58d2ff99e7be61673a7941a2654ade1046673609862ba34d",
+   "sourceId": "SRC-ROAD-OSM-LAO-PILOT-20261124",
+   "checkedAgainstSheet": false,
+   "osm": {
+    "file": "thailand-261124.osm.pbf",
+    "sha256": "62b496bf2383ddd266cfcd3456cd03064db1887399f2a4c869bbf953bfd12d24",
+    "timestamp": "2026-11-24T21:21:23Z"
+   },
+   "boundary": {
+    "file": "municipal-pilot-boundaries-20261205.geojson",
+    "sha256": "47dfd18c0134b43d86c456a2a4b143aa91d0116d563eb4e58075097ac69cf6b3"
    }
   }
  }

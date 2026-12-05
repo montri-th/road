@@ -64,7 +64,7 @@ const routeLabel = (s, route) => {
 /* ---------- Overview ---------- */
 
 export function renderOverview({insight, series = 'doh', seriesMeta = {}, summary, agencies = [], logos = {}, types = [], typeCounts = new Map(), provinces = [],
-  status = [], focusMode = 'auto', asOf = '', provinceName = '', counts = {}, routeById = new Map(), fillFor = () => null, filtered = false, pattaya = null, bma = null} = {}) {
+  status = [], focusMode = 'auto', asOf = '', provinceName = '', counts = {}, routeById = new Map(), fillFor = () => null, filtered = false, pattaya = null, bma = null, lao = null} = {}) {
   const meta = seriesMeta[series] || {};
   let aha;
   if (!summary.sections) {
@@ -103,6 +103,7 @@ export function renderOverview({insight, series = 'doh', seriesMeta = {}, summar
     ${metricTile(summary.byKind.exat, 'ทางพิเศษ', 'exat')}
     ${summary.byKind.bma ? metricTile(summary.byKind.bma, 'แนวถนน กทม.', 'bma') : ''}
     ${summary.byKind.pty ? metricTile(summary.byKind.pty, 'ถนนพัทยา', 'pty') : ''}
+    ${summary.byKind.lao ? metricTile(summary.byKind.lao, 'ถนนเทศบาล (นำร่อง)', 'lao') : ''}
     ${metricTile(summary.provinces, 'จังหวัด', 'province')}
   </section>`;
   const maxRecords = Math.max(1, ...agencies.map(a => a.records));
@@ -111,7 +112,7 @@ export function renderOverview({insight, series = 'doh', seriesMeta = {}, summar
     <ol class="agency-list">${agencies.map(a => {
       const logo = logos[a.logo];
       const pct = Math.max(2, Math.round((a.records / maxRecords) * 100));
-      const sub = a.kind === 'group' ? `${num(a.authorities || 0)} หน่วยงาน${a.logoFallback ? ' · ตราแทน' : ''}`
+      const sub = a.kind === 'group' ? `${num(a.authorities || 0)} หน่วยงาน${a.logoFallback ? ' · ตราแทน' : ''}${a.drawn ? ` · แนวจาก OSM ${num(a.drawn)} (นำร่อง)` : ''}`
         : a.kind === 'evidence' ? `ไม่มีทะเบียนเปิด · หลักฐานงานถนน ${num(a.evidence || 0)} สาย · บนแผนที่ ${num(a.drawn || 0)}`
           : a.id === 'AGENCY:TH:BMA' && bma?.published === false ? 'แนวจากแผนที่ กทม. ยังไม่แสดง · รอการอนุญาตจากหน่วยงาน'
           : a.id === 'AGENCY:TH:BMA' && a.drawn ? `ทะเบียน ${num(a.records)} · แผนที่ กทม. ${num(a.drawn)} แนว`
@@ -135,7 +136,7 @@ export function renderOverview({insight, series = 'doh', seriesMeta = {}, summar
     <div class="section-heading"><h3 id="province-title">จังหวัด</h3><span class="hint">${num(provinces.length)} จังหวัด · ตอนและสายบนแผนที่</span></div>
     <ul class="province-list">${provinces.slice(0, 20).map(p => `<li><button type="button" class="province-row" data-action="select-province" data-id="${esc(p.code)}" aria-label="${esc(p.name)} ${num(p.stations)} ตอนและสาย กดเพื่อดูจังหวัด"><i class="province-frame" aria-hidden="true"></i><span class="province-name">${esc(p.name)}</span><span class="province-count data-number">${num(p.stations)}<small>${num(p.lines)} สายทาง</small></span></button></li>`).join('')}</ul>
   </section>` : '';
-  return `${aha}${metrics}${pattaya ? renderPattayaBlock(pattaya) : ''}${filtered ? '' : agencyList}${typeList}${upcoming}${provinceList}<p class="hint panel-foot">CityMETER Road · ข้อมูล ${esc(thaiDate(asOf))}</p>`;
+  return `${aha}${metrics}${pattaya ? renderPattayaBlock(pattaya) : ''}${lao ? renderLaoBlock(lao) : ''}${filtered ? '' : agencyList}${typeList}${upcoming}${provinceList}<p class="hint panel-foot">CityMETER Road · ข้อมูล ${esc(thaiDate(asOf))}</p>`;
 }
 
 /* ---------- Pattaya City (0.3.0) ---------- */
@@ -178,7 +179,7 @@ function renderPattayaRoad(d, {types = new Map(), pattaya = {}} = {}) {
         ${Number.isFinite(s.lengthKm) ? `<dt>ความยาว</dt><dd><span class="data-number">${dec(s.lengthKm)}</span> กม. <span class="hint">โดยประมาณตามรายงาน GIS ของเมืองพัทยา</span></dd>` : ''}
         ${s.fromRef || s.toRef ? `<dt>จาก – ถึง</dt><dd>${esc(s.fromRef || '…')} – ${esc(s.toRef || '…')}</dd>` : ''}
         ${s.surface ? `<dt>ผิวจราจร</dt><dd>${esc(s.surface)} <span class="hint">ตามเอกสาร</span></dd>` : ''}
-        <dt>แนวบนแผนที่</dt><dd>OpenStreetMap <span class="data-number">${num(s.osmWays)}</span> เส้นที่ชื่อตรงกัน<br><span class="hint">ตัดตามเขตสำรวจ สสช. (ไม่ใช่แนวเขตตามกฎหมาย) · ข้อมูล OSM ${esc(String(line.timestamp || '').slice(0, 10))} · ${esc(line.attribution || '© OpenStreetMap contributors')}</span></dd>
+        <dt>แนวบนแผนที่</dt><dd>OpenStreetMap <span class="data-number">${num(s.osmWays)}</span> เส้นที่ชื่อตรงกัน<br><span class="hint">ตัดตามเขตสำรวจ สสช. (ไม่ใช่แนวเขตตามกฎหมาย) · ข้อมูล OSM ${esc(thaiDate(String(line.timestamp || '').slice(0, 10)))} · ${esc(line.attribution || '© OpenStreetMap contributors')}</span></dd>
         <dt>จังหวัด</dt><dd>${d.provinces.length ? d.provinces.map(x => `<button type="button" class="link-button" data-action="select-province" data-id="${esc(x.code)}">${esc(x.th)}</button>`).join(' · ') : 'ไม่ระบุ'}</dd>
       </dl>
       <h3 class="subhead">หลักฐาน <span class="data-number">${num(rows.length)}</span></h3>
@@ -186,6 +187,53 @@ function renderPattayaRoad(d, {types = new Map(), pattaya = {}} = {}) {
       <p class="hint record-id" translate="no">${esc(s.id)}</p>
     </section>
     <section id="section-reports" class="panel-section" aria-labelledby="section-reports-title" hidden></section>`;
+}
+
+/* ---------- Municipal register road drawn from OSM (0.4.0 pilot) ---------- */
+
+function renderLaoRoad(d, {types = new Map(), logos = {}, agencies = new Map(), lao = {}} = {}) {
+  const s = d.section;
+  const type = types.get(s.typeId);
+  const agency = agencies.get(s.agencyId);
+  const logo = logos[agency?.logo];
+  const line = lao.line || {};
+  const near = s.matchMethod === 'near';
+  return `<section class="detail-head station">
+      <button type="button" class="btn quiet back" data-action="back">กลับ</button>
+      <p class="eyebrow">ถนนในทะเบียนเทศบาล · ${esc(d.province?.th || '')}</p>
+      <h2>${typeSwatch(type)} ${esc(s.name)}</h2>
+      <p class="store-status"><span class="status-pill tone-neutral">${esc(type?.th || '')}</span><span class="status-pill tone-neutral">แนวจาก OpenStreetMap</span></p>
+      <section class="volume-card is-empty" aria-label="ปริมาณจราจร"><p class="eyebrow">ปริมาณจราจร</p><p class="hint">ยังไม่มีตัวเลขปริมาณจราจรของถนนในทะเบียนเทศบาลในชุดนี้</p></section>
+      <dl class="facts">
+        <dt>ผู้ดูแลตามทะเบียน</dt><dd>${logo ? logoMark(logo, {height: 22, fallback: agency?.logoFallback}) : ''}${esc(s.unit || agency?.th || '')}</dd>
+        ${Number.isFinite(s.lengthKm) ? `<dt>ความยาวตามทะเบียน</dt><dd><span class="data-number">${dec(s.lengthKm)}</span> กม.</dd>` : ''}
+        ${s.fromRef || s.toRef ? `<dt>จาก – ถึง</dt><dd>${esc(s.fromRef || '…')} – ${esc(s.toRef || '…')}</dd>` : ''}
+        ${s.surface ? `<dt>ผิวจราจร</dt><dd>${esc(s.surface)} <span class="hint">ตามทะเบียน</span></dd>` : ''}
+        <dt>แนวบนแผนที่</dt><dd>OpenStreetMap <span class="data-number">${num(s.osmWays)}</span> เส้นที่ชื่อตรงกัน${Number.isFinite(s.drawnKm) ? `<br><span class="hint">ยาว ${dec(s.drawnKm)} กม. ในเขตเทศบาล</span>` : ''}<br>
+          <span class="hint">${near ? 'ชื่อใน OSM สะกดต่างจากทะเบียนหนึ่งตัวอักษร: ' : 'ชื่อใน OSM: '}${esc(s.osmNames)}</span><br>
+          <span class="hint">จับคู่ด้วยชื่อในเขตเทศบาล ไม่ใช่แนวของหน่วยงาน · ข้อมูล OSM ${esc(thaiDate(String(line.timestamp || '').slice(0, 10)))} · ${esc(line.attribution || '© OpenStreetMap contributors')}</span></dd>
+        ${d.source ? `<dt>แหล่ง</dt><dd>${esc(d.source.title)}${d.source.period ? ` <span class="hint">${esc(d.source.period)}</span>` : ''}</dd>` : ''}
+        <dt>จังหวัด</dt><dd>${d.provinces.length ? d.provinces.map(x => `<button type="button" class="link-button" data-action="select-province" data-id="${esc(x.code)}">${esc(x.th)}</button>`).join(' · ') : 'ไม่ระบุ'}</dd>
+      </dl>
+      <p class="hint record-id" translate="no">${esc(s.id)}</p>
+    </section>
+    <section id="section-reports" class="panel-section" aria-labelledby="section-reports-title" hidden></section>`;
+}
+
+/** The pilot in the overview when the reader filters on the municipal register roads: drawn and held per municipality. */
+const LAO_HELD = {noOsmWay: 'ไม่มีทางชื่อนี้ใน OSM', lengthDiffers: 'ความยาวต่างจากทะเบียนมาก', nameTwiceInRegister: 'ชื่อซ้ำในทะเบียน',
+  twoPlaces: 'ชื่อนี้อยู่หลายที่', alongAgencyLine: 'ทับแนวของหน่วยงานอื่น', nationalNetworkReview: 'ทีมวิจัยให้ตรวจทับโครงข่ายหลัก', noName: 'ไม่มีชื่อ'};
+function renderLaoBlock(lao) {
+  const rows = (lao?.pilot || []).map(x => {
+    const held = Object.entries(x.held || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${LAO_HELD[k] || k} ${num(v)}`).join(' · ');
+    return `<li><span class="agency-name">${esc(x.name.replace(/\s+/g, ''))}<small>วาดได้ ${num(x.drawn)} จาก ${num(x.rows)} สาย${x.near ? ` (ชื่อสะกดต่าง ${num(x.near)})` : ''} · ${esc(held)}</small></span>
+      <span class="rank-value data-number">${num(Math.round((x.drawn / Math.max(1, x.rows)) * 100))}%</span></li>`;
+  }).join('');
+  return `<section class="panel-section" aria-labelledby="lao-title">
+    <div class="section-heading"><h3 id="lao-title">ถนนในทะเบียนเทศบาล · นำร่อง</h3><span class="hint">แนวจาก OpenStreetMap ตามชื่อ</span></div>
+    <ol class="agency-list">${rows}</ol>
+    <p class="hint">${esc(lao?.line?.rule || '')}</p>
+  </section>`;
 }
 
 /* ---------- Route ---------- */
@@ -239,6 +287,7 @@ export function renderSection(d, ctx = {}) {
   if (!d) return '';
   if (d.section.kind === 'bma') return renderBmaLine(d, ctx);
   if (d.section.kind === 'pty') return renderPattayaRoad(d, ctx);
+  if (d.section.kind === 'lao') return renderLaoRoad(d, ctx);
   const {types = new Map(), logos = {}, agencies = new Map(), fillFor = () => null} = ctx;
   const s = d.section;
   const type = types.get(s.typeId);

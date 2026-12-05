@@ -27,16 +27,16 @@
  * opening a route or a record adds one browser history entry (the back button goes up a level).
  */
 import {registerDataNames} from './lang.js';
-import {decodeSections, buildRoutes, filterSections, summarize, lutIndex, lutValue, provinceByCode, PROVINCE_LIST, highwayNumber, countNearLine, SERIES} from './model.js';
+import {decodeSections, buildRoutes, filterSections, summarize, lutIndex, lutValue, provinceByCode, PROVINCE_LIST, highwayNumber, countNearLine, SERIES, thaiDate} from './model.js';
 import {decodePolyline} from './polyline.js';
 import {computeInsight, agencyRanking, buildRouteProfile, buildSectionDetail} from './profile-model.js';
 import {renderOverview, renderRoute, renderSection, renderFilterChips, typeSwatch, link, esc, num, dec} from './panel.js';
 import {renderInsightChart} from './charts.js';
 import {loadMapLibrary, loadThree} from './vendors.js';
 import {installStationPins} from './pins.js';
-import {installRoadLines, installReportLayer, installAreaLabels, REPORT_KINDS} from './map-layers.js';
+import {installRoadLines, installReportLayer, installAreaLabels, installOsmContext, REPORT_KINDS, ROAD_LAYERS, OSM_HIT, OSM_CLASS} from './map-layers.js';
 import {installProvinceLayers} from './provinces.js';
-import {buildMapStyle, basemapPalette, TILEJSON_URL, MASSING_BEFORE} from './map-style.js';
+import {buildMapStyle, basemapPalette, TILEJSON_URL, MASSING_BEFORE, SOURCE_ID} from './map-style.js';
 import {installMassing} from './massing.js';
 import {installScene} from './scene.js';
 import {presetFor, applyPreset, fitPitched} from './camera.js';
@@ -48,8 +48,8 @@ import {FAMILIES, inkFor} from './scales.js';
 
 const $ = id => document.getElementById(id);
 const FIELDS = ['search', 'type', 'agency', 'province'];
-const AGENCY_OF = Object.freeze({doh: 'AGENCY:TH:DOH', drr: 'AGENCY:TH:DRR', exat: 'AGENCY:TH:EXAT', bma: 'AGENCY:TH:BMA', pty: 'AGENCY:TH:PATTAYA'});
-const AGENCY_LABEL = Object.freeze({doh: 'กรมทางหลวง', drr: 'กรมทางหลวงชนบท', exat: 'การทางพิเศษแห่งประเทศไทย', bma: 'กรุงเทพมหานคร', pty: 'เมืองพัทยา'});
+const AGENCY_OF = Object.freeze({doh: 'AGENCY:TH:DOH', drr: 'AGENCY:TH:DRR', exat: 'AGENCY:TH:EXAT', bma: 'AGENCY:TH:BMA', pty: 'AGENCY:TH:PATTAYA', lao: ''});
+const AGENCY_LABEL = Object.freeze({doh: 'กรมทางหลวง', drr: 'กรมทางหลวงชนบท', exat: 'การทางพิเศษแห่งประเทศไทย', bma: 'กรุงเทพมหานคร', pty: 'เมืองพัทยา', lao: 'ถนนในทะเบียนเทศบาล (นำร่อง)'});
 /** Bars and pins: the busiest records of the series in the scope (plus every record of an open route). */
 const MARK_LIMIT = 150;
 /** The chart lists the busiest rows of the scope; the table and the lines carry the rest. */
@@ -78,13 +78,16 @@ const state = {
   focusMode: 'auto', panel: {mode: 'overview', id: ''}, history: [],
   map: null, loaded: false, mapTheme: '', initialCameraDone: false, tileTemplate: '', lastPreset: '',
   view3d: true, layers: Object.fromEntries(REPORT_IDS.map(k => [k, false])), reports: {},
+  // Roads of OpenStreetMap as quiet context (0.4.0), on unless the address says `noosm`.
+  osmRoads: true,
   pins: null, lines: null, reportLayer: null, provinceLayers: null, provinceLabels: null, provinceModel: null, massing: null, scene: null, THREE: null,
   ready: false,
 };
 
 /* ---------- helpers ---------- */
 const values = () => ({search: $('search').value.trim(), type: $('type').value, agency: $('agency').value, province: $('province').value});
-const filterOf = f => ({search: f.search, type: f.type, agency: AGENCY_OF[f.agency] || '', province: f.province});
+// The municipal register roads (0.4.0 pilot) are several agencies: that choice filters on the kind of record.
+const filterOf = f => ({search: f.search, type: f.type, agency: AGENCY_OF[f.agency] || '', kind: f.agency === 'lao' ? 'lao' : '', province: f.province});
 const theme = () => document.documentElement.dataset.theme;
 const announce = text => { $('announcement').textContent = text; };
 const activeFilterCount = f => FIELDS.filter(k => f[k]).length;
@@ -119,6 +122,7 @@ function sectionLabel(s) {
   if (s.kind === 'drr') return s.routeCode ? `${s.routeCode} ${s.name}` : s.name;
   if (s.kind === 'bma') return [s.name || 'ถนนไม่ระบุชื่อ', s.bmaDistrict ? `เขต${s.bmaDistrict}` : ''].filter(Boolean).join(' · ');
   if (s.kind === 'pty') return `${s.name} · พัทยา`;
+  if (s.kind === 'lao') return `${s.name} · ${s.unit}`;
   return state.routeById.get(s.routeId)?.name || s.name;
 }
 
@@ -146,7 +150,7 @@ function saveURL() {
   if (state.focusMode === 'none') p.set('focus', 'all');
   if (state.view !== 'traffic') p.set('view', state.view);
   if (!state.view3d) p.set('view3d', '0');
-  const on = REPORT_IDS.filter(k => state.layers[k]);
+  const on = [...REPORT_IDS.filter(k => state.layers[k]), ...(state.osmRoads ? [] : ['noosm'])];
   if (on.length) p.set('layers', on.join(','));
   nav.commit(p);
 }
@@ -298,7 +302,7 @@ function provinceRows() {
 
 function panelContext() {
   return {types: state.typeById, logos: state.logos, agencies: state.agencyById, fillFor, series: state.series, seriesMeta: state.seriesMeta,
-    pattaya: state.data.meta.pattaya || {}};
+    pattaya: state.data.meta.pattaya || {}, lao: state.data.meta.lao || {}};
 }
 
 function renderPanel() {
@@ -323,6 +327,8 @@ function renderPanel() {
       // Pattaya City (0.3.0): what is known and the roads with no line yet, when the reader filters on the city.
       pattaya: values().agency === 'pty' ? state.data.meta.pattaya : null,
       bma: state.data.meta.bma || null,
+      // Municipal register pilot (0.4.0): per municipality, drawn and held, when the reader filters on it.
+      lao: values().agency === 'lao' ? state.data.meta.lao : null,
     });
     renderMapAha(insight);
   } else {
@@ -461,7 +467,8 @@ function renderLegend() {
   for (const e of document.querySelectorAll(".legend-bar, .legend-traffic-line")) e.style.background = FAMILIES.activity.lut[30];
   $('legend-ramp').parentElement.title = `สีตามค่าในชุดนี้ (LDS activity 41 ระดับ สเกลลอการิทึม) จาก ${num(meta.min)} ถึง ${num(meta.max)} ${unitOf()} · ${num(meta.rows)} อันดับของ${meta.label} · สีเดียวกันทั้งสองธีม`;
   const inScope = new Set(state.scope.map(s => s.typeId));
-  $('type-items').innerHTML = state.data.types.filter(t => inScope.has(t.id)).map(t => `<span>${typeSwatch(t, {wide: true})}${esc(t.th)}</span>`).join('');
+  $('type-items').innerHTML = state.data.types.filter(t => inScope.has(t.id)).map(t => `<span>${typeSwatch(t, {wide: true})}${esc(t.th)}</span>`).join('')
+    + (state.osmRoads ? `<span><i class="osm-swatch" aria-hidden="true"></i>ถนนใน OSM · ยังไม่ทราบผู้ดูแล</span>` : '');
   const on = REPORT_IDS.filter(k => state.layers[k]);
   $('legend-reports').hidden = !on.length;
   $('legend-reports').innerHTML = on.map(k => `<span><i class="report-sym is-${k}" aria-hidden="true"></i>${esc(REPORT_KINDS[k].th)}</span>`).join('') + (on.length ? '<span class="hint">รายงาน 30 วัน (iTIC)</span>' : '');
@@ -723,6 +730,9 @@ function installSpatialLayers() {
   const palette = basemapPalette(theme());
   state.provinceLayers = state.provinces?.features?.length ? installProvinceLayers(map, state.provinces, {fill: false, outlineBefore: MASSING_BEFORE}) : null;
   refreshFeatureColors();
+  // OSM roads as context (0.4.0) under the agencies' lines: the basemap's own tiles, nothing more to download.
+  state.osm = installOsmContext(map, {sourceId: SOURCE_ID, beforeId: MASSING_BEFORE, visible: state.osmRoads});
+  if (!state.osmClickBound) { map.on('click', OSM_HIT, showOsmPopup); state.osmClickBound = true; }  // once: a theme change re-installs the layer, not the handler
   state.lines = state.features.length ? installRoadLines(map, state.features, {
     beforeId: MASSING_BEFORE,
     onSelect: sid => { const s = state.sections[sid]; if (s) selectSection(s.id, {fromMap: true}); },
@@ -798,6 +808,15 @@ function refreshReportLayer() {
 }
 
 async function toggleLayer(kind, on = !state.layers[kind]) {
+  if (kind === 'osm') {
+    state.osmRoads = !state.osmRoads;
+    state.osm?.setVisible(state.osmRoads);
+    renderModeMenu();
+    renderLegend();
+    saveURL();
+    announce(state.osmRoads ? 'แสดงถนนใน OpenStreetMap' : 'ซ่อนถนนใน OpenStreetMap');
+    return;
+  }
   if (!REPORT_KINDS[kind]) return;
   state.layers[kind] = on;
   renderModeMenu();
@@ -827,7 +846,7 @@ const reportNote = k => {
 };
 function renderModeMenu() {
   $('mode-chips').innerHTML = REPORT_IDS.map(k => `<button type="button" class="mode-chip" data-layer="${k}" aria-pressed="${state.layers[k]}" title="${esc(reportNote(k))}"><i class="report-sym is-${k}" aria-hidden="true"></i><span>${esc(REPORT_KINDS[k].th)}</span></button>`).join('');
-  $('mode-list').innerHTML = REPORT_IDS.map(k => `<li><button type="button" class="mode-item" data-layer="${k}" aria-pressed="${state.layers[k]}"><i class="report-sym is-${k}" aria-hidden="true"></i><span class="mode-text"><strong>${esc(REPORT_KINDS[k].th)}</strong><small>${esc(reportNote(k))}</small></span><span class="mode-state" aria-hidden="true">${state.layers[k] ? 'เปิด' : 'ปิด'}</span></button></li>`).join('');
+  $('mode-list').innerHTML = `<li><button type="button" class="mode-item" data-layer="osm" aria-pressed="${state.osmRoads}"><i class="osm-swatch" aria-hidden="true"></i><span class="mode-text"><strong>ถนนใน OpenStreetMap</strong><small>ทุกถนนรถยนต์ แบ่งระดับ C1–C6 แบบ RoadDNA · ยังไม่ทราบผู้ดูแล</small></span><span class="mode-state" aria-hidden="true">${state.osmRoads ? 'เปิด' : 'ปิด'}</span></button></li>` + REPORT_IDS.map(k => `<li><button type="button" class="mode-item" data-layer="${k}" aria-pressed="${state.layers[k]}"><i class="report-sym is-${k}" aria-hidden="true"></i><span class="mode-text"><strong>${esc(REPORT_KINDS[k].th)}</strong><small>${esc(reportNote(k))}</small></span><span class="mode-state" aria-hidden="true">${state.layers[k] ? 'เปิด' : 'ปิด'}</span></button></li>`).join('');
 }
 function setModeMenu(open, {focus = false} = {}) {
   $('mode-menu').hidden = !open;
@@ -845,6 +864,29 @@ function showReportPopup({properties: p, lngLat}) {
   const html = `<div class="ctx-popup"><strong>${esc(kind?.th || 'รายงาน')}</strong>${when ? `<span>เริ่ม ${esc(when)}</span>` : ''}<small>รายงานจาก iTIC ผ่าน Longdo · CityMETER Traffic Incidents · ไม่ใช่เหตุที่ยืนยัน</small></div>`;
   reportPopup?.remove();
   reportPopup = new maplibregl.Popup({closeButton: true, maxWidth: '280px', className: 'ctx-popup-wrap'}).setLngLat(lngLat).setHTML(html).addTo(state.map);
+}
+
+/** RoadDNA's road classes (production web-v3 dataset-roadDna, roadClassDescriptions), short. */
+const OSM_CLASS_TH = Object.freeze({C1: 'ทางด่วน / มอเตอร์เวย์', C2: 'ถนนสายหลักระดับประเทศ', C3: 'ถนนสายหลักระดับภูมิภาค', C4: 'ถนนสายรอง',
+  C5: 'ถนนระดับย่าน', C6: 'ถนนท้องถิ่น / ทางเข้าพื้นที่'});
+/** The OSM tiles' date from the TileJSON tile address (…/planet/20261122_124456_pt/…), or ''. */
+const osmTilesDate = () => { const m = /planet\/(\d{4})(\d{2})(\d{2})_/.exec(state.tileTemplate || ''); return m ? `${m[1]}-${m[2]}-${m[3]}` : ''; };
+function showOsmPopup(e) {
+  const map = state.map;
+  // A bar, or a line of an agency or a register under the pointer, is the reader's target: its own click opens it.
+  if (e.originalEvent?.__citymeterSceneHandled) return;
+  if (map.getLayer(ROAD_LAYERS.hit) && map.queryRenderedFeatures(e.point, {layers: [ROAD_LAYERS.hit]}).length) return;
+  const f = e.features?.[0];
+  if (!f) return;
+  const level = OSM_CLASS[f.properties.class] || 'C6';
+  const box = [[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]];
+  const labels = ['road-name-major', 'road-name-minor'].filter(id => map.getLayer(id));
+  const named = labels.length ? map.queryRenderedFeatures(box, {layers: labels}).find(x => x.properties['name:th'] || x.properties.name) : null;
+  const name = named ? named.properties['name:th'] || named.properties.name : '';
+  const date = osmTilesDate();
+  const html = `<div class="ctx-popup"><strong>${esc(name || 'ถนนใน OpenStreetMap')}</strong><span>ระดับ ${esc(level)} · ${esc(OSM_CLASS_TH[level])}</span><small>ยังไม่ทราบผู้ดูแล · ยังจับคู่กับทะเบียนของหน่วยงานไม่ได้ · OpenStreetMap ผ่าน OpenFreeMap${date ? ` ข้อมูล ${esc(thaiDate(date))}` : ''}</small></div>`;
+  reportPopup?.remove();
+  reportPopup = new maplibregl.Popup({closeButton: true, maxWidth: '280px', className: 'ctx-popup-wrap'}).setLngLat(e.lngLat).setHTML(html).addTo(map);
 }
 
 /** The record panel's “reports near this line” block: counts within NEAR_M of the drawn line, by kind. */
@@ -989,6 +1031,7 @@ function restoreFromURL() {
   state.view3d = p.get('view3d') !== '0';
   const listed = (p.get('layers') || '').split(',');
   for (const k of REPORT_IDS) state.layers[k] = listed.includes(k);
+  state.osmRoads = !listed.includes('noosm');
   state.routeId = state.routeById.has(p.get('route')) ? p.get('route') : '';
   if (state.routeId) state.panel = {mode: 'route', id: state.routeId};
   if (p.get('section') && state.sectionById.has(p.get('section'))) state.panel = {mode: 'section', id: p.get('section')};
@@ -1122,6 +1165,7 @@ const PARTIAL = {
   'data/lines-drr.json': ['แนวสายทางหลวงชนบท', 'แผนที่ไม่แสดงแนวทางหลวงชนบท ตัวเลขในแผงและตารางยังครบ', 'Department of Rural Roads lines', 'The map shows no rural highway lines; the panel and the table are complete'],
   'data/lines-exat.json': ['แนวทางพิเศษ', 'แผนที่ไม่แสดงแนวทางพิเศษ', 'Expressway lines', 'The map shows no expressway lines'],
   'data/lines-bma.json': ['แนวถนนในแผนที่ กทม.', 'แผนที่ไม่แสดงแนวถนนของกรุงเทพมหานคร ตัวเลขในแผงและตารางยังครบ', 'Bangkok road map lines', 'The map shows no Bangkok (BMA) road lines; the panel and the table are complete'],
+  'data/lines-lao.json': ['แนวถนนในทะเบียนเทศบาล', 'แผนที่ไม่แสดงแนวถนนในทะเบียนเทศบาล (นำร่อง 4 แห่ง)', 'Municipal register road lines', 'The map shows no municipal register road lines (pilot of four)'],
   'data/lines-pty.json': ['แนวถนนพัทยา', 'แผนที่ไม่แสดงแนวถนนในหลักฐานเมืองพัทยา', 'Pattaya road lines', 'The map shows no Pattaya City road lines'],
   'data/agency-logos.json': ['ตราหน่วยงาน', 'หน่วยงานแสดงด้วยชื่ออย่างเดียว ไม่มีตรา', 'Agency marks', 'Agencies are shown by name only, without marks'],
 };
@@ -1135,14 +1179,14 @@ async function init() {
   try {
     // The BMA map's lines (data/lines-bma.json) are withheld since 0.3.2 (owner 2026-12-05, “เอาลง”: no reuse terms
     // on the map portal); the build writes the file again only with a recorded permission (BMA_MAP_PUBLISHED).
-    const resources = ['data/road.json', 'data/lines-doh.json', 'data/lines-drr.json', 'data/lines-exat.json', 'data/provinces.geojson', 'data/agency-logos.json', 'data/lines-pty.json'];
+    const resources = ['data/road.json', 'data/lines-doh.json', 'data/lines-drr.json', 'data/lines-exat.json', 'data/provinces.geojson', 'data/agency-logos.json', 'data/lines-pty.json', 'data/lines-lao.json'];
     const results = await Promise.allSettled(resources.map(fetchJSON));
     if (results[0].status === 'rejected') throw results[0].reason;
     state.data = results[0].value;
     // A file that did not load is said on the page (citymeter-shell 0.6.0).
     resources.forEach((r, i) => { if (results[i].status === 'rejected') { partial(r); console.warn('Optional dataset unavailable', r, results[i].reason); } });
     indexData();
-    for (const i of [1, 2, 3, 6]) if (results[i].status === 'fulfilled') addLines(results[i].value);
+    for (const i of [1, 2, 3, 6, 7]) if (results[i].status === 'fulfilled') addLines(results[i].value);
     buildFeatures();
     const provinces = results[4].status === 'fulfilled' ? results[4].value : null;
     state.provinces = provinces?.type === 'FeatureCollection' && Array.isArray(provinces.features) ? provinces : {type: 'FeatureCollection', features: []};
