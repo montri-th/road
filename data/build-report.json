@@ -1,5 +1,5 @@
 {
- "built": "2026-12-05T02:51:19Z",
+ "built": "2026-12-05T04:28:36Z",
  "checks": [
   {
    "check": "02_ROAD_RECORDS rows (28676) equal the README count (28676)",
@@ -290,6 +290,54 @@
    "ok": true
   },
   {
+   "check": "osm-context-c1c5-20261205.json SHA-256 is the context input (820ea31f60dd…)",
+   "ok": true
+  },
+  {
+   "check": "osm-context-c1c5-20261205.json was measured against the doh lines this build draws",
+   "ok": true
+  },
+  {
+   "check": "osm-context-c1c5-20261205.json was measured against the drr lines this build draws",
+   "ok": true
+  },
+  {
+   "check": "osm-context-c1c5-20261205.json was measured against the exat lines this build draws",
+   "ok": true
+  },
+  {
+   "check": "the grey context, the municipal lines and the Pattaya lines come from one OSM extract",
+   "ok": true
+  },
+  {
+   "check": "OSM C1: every way is along an agency line or kept",
+   "ok": true
+  },
+  {
+   "check": "OSM C2: every way is along an agency line or kept",
+   "ok": true
+  },
+  {
+   "check": "OSM C3: every way is along an agency line or kept",
+   "ok": true
+  },
+  {
+   "check": "OSM C4: every way is along an agency line or kept",
+   "ok": true
+  },
+  {
+   "check": "OSM C5: every way is along an agency line or kept",
+   "ok": true
+  },
+  {
+   "check": "every grey context way is counted by class",
+   "ok": true
+  },
+  {
+   "check": "no way drawn as a register road is also grey context",
+   "ok": true
+  },
+  {
    "check": "29_TRAFFIC_SOURCES lists the two EXAT tables",
    "ok": true
   },
@@ -490,6 +538,10 @@
    "ok": true
   },
   {
+   "check": "lines-osm.json carries no Drive/Docs link or local path",
+   "ok": true
+  },
+  {
    "check": "agency-logos.json carries no Drive/Docs link or local path",
    "ok": true
   }
@@ -606,6 +658,58 @@
    "osmNamedWays": 653
   }
  ],
+ "osmContext": {
+  "C1": {
+   "osmWays": 5060,
+   "osmKm": 2303.6,
+   "alongWays": 4157,
+   "alongKm": 2032.1,
+   "keptWays": 903,
+   "keptKm": 271.6,
+   "usedWays": 0,
+   "shownWays": 903
+  },
+  "C2": {
+   "osmWays": 30771,
+   "osmKm": 22297.7,
+   "alongWays": 27896,
+   "alongKm": 20826.8,
+   "keptWays": 2875,
+   "keptKm": 1470.8,
+   "usedWays": 0,
+   "shownWays": 2875
+  },
+  "C3": {
+   "osmWays": 28581,
+   "osmKm": 19379.1,
+   "alongWays": 21713,
+   "alongKm": 17452.6,
+   "keptWays": 6868,
+   "keptKm": 1926.5,
+   "usedWays": 52,
+   "shownWays": 6816
+  },
+  "C4": {
+   "osmWays": 40175,
+   "osmKm": 44435.6,
+   "alongWays": 28039,
+   "alongKm": 39046.7,
+   "keptWays": 12136,
+   "keptKm": 5388.9,
+   "usedWays": 196,
+   "shownWays": 11940
+  },
+  "C5": {
+   "osmWays": 41679,
+   "osmKm": 77976.1,
+   "alongWays": 17677,
+   "alongKm": 43493.7,
+   "keptWays": 24002,
+   "keptKm": 34482.4,
+   "usedWays": 219,
+   "shownWays": 23783
+  }
+ },
  "drrPrevious": {
   "year": 2569,
   "sourceId": "SRC-ROAD-DRR-AADT2569-20261204",
@@ -669,12 +773,13 @@
   ]
  },
  "sizes": {
-  "road.json": 3120795,
+  "road.json": 3122586,
   "lines-doh.json": 501299,
   "lines-drr.json": 673372,
   "lines-exat.json": 27833,
   "lines-pty.json": 2656,
   "lines-lao.json": 25207,
+  "lines-osm.json": 3328241,
   "agency-logos.json": 1931
  },
  "counts": {
