@@ -445,7 +445,7 @@ const metres = v => (Number.isFinite(v) ? `${dec(v)} ม.` : '');
 /** A source value shown only when the source writes a word (the BMA map also holds codes such as “D” or “2,1”). */
 const word = v => (/[ก-๙]/.test(v || '') ? v : '');
 
-function renderBmaLine(d, {types = new Map(), logos = {}, agencies = new Map()} = {}) {
+function renderBmaLine(d, {types = new Map(), logos = {}, agencies = new Map(), bma = null} = {}) {
   const s = d.section;
   const type = types.get(s.typeId);
   const agency = agencies.get(s.agencyId);
@@ -470,11 +470,22 @@ function renderBmaLine(d, {types = new Map(), logos = {}, agencies = new Map()} 
         <dt>จังหวัด</dt><dd>${d.provinces.length ? `${d.provinces.map(x => `<button type="button" class="link-button" data-action="select-province" data-id="${esc(x.code)}">${esc(x.th)}</button>`).join(' · ')}<br><span class="hint">จังหวัดที่แนวอยู่ (คำนวณเพื่อแสดงผล)</span>` : 'ไม่ระบุ'}</dd>
         <dt>แหล่ง</dt><dd>${d.source ? `${esc(String(d.source.title || '').split(' — ')[0])}<br><span class="hint">${esc(d.source.provider || '')}</span>` : esc(s.sourceId)}</dd>
         <dt>ตรวจเมื่อ</dt><dd>${esc(thaiDate(s.checkedOn)) || '—'}</dd>
+        ${bmaRights(bma)}
       </dl>
       <p class="links">${d.source?.url ? link(d.source.url, 'เปิดแหล่งข้อมูล') : ''}</p>
       <p class="hint record-id" translate="no">${esc(s.id)}</p>
     </section>
     <section id="section-reports" class="panel-section" aria-labelledby="section-reports-title" hidden></section>`;
+}
+
+/** The terms the BMA map's lines are shown on (`meta.bma.rights`, 0.5.1): the portal states none; the demo owner's
+ * decision (2026-12-05 23:32: open data, used without asking); removed if the agency asks. Empty without the record. */
+function bmaRights(bma) {
+  const r = bma?.rights;
+  if (!r) return '';
+  const basis = [r.decidedOn ? `ใช้ตามการตัดสินของเจ้าของเดโม ${thaiDate(r.decidedOn)}` : '', r.removeOnRequest ? 'เอาออกเมื่อหน่วยงานขอ' : '']
+    .filter(Boolean).join(' · ');
+  return `<dt>เงื่อนไขการใช้</dt><dd>หน้าแหล่งไม่ระบุเงื่อนไขการใช้ซ้ำ${basis ? `<br><span class="hint">${esc(basis)}</span>` : ''}</dd>`;
 }
 
 /* ---------- Active filter chips ---------- */

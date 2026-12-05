@@ -148,7 +148,7 @@ BMA_PRIVATE = {'ส่วนบุคคล'}
 # (DATA_METHOD.md §11). The withheld branch stays for that case.
 BMA_MAP_PUBLISHED = True
 BMA_MAP_RIGHTS = {'terms': 'the map portal states no reuse terms', 'basis': 'owner decision 2026-12-05 23:32: open data, used without asking',
-                  'removeOnRequest': True, 'withheld': '2026-12-05 09:10 – 0.5.0 (0.3.2–0.4.2)'}
+                  'decidedOn': '2026-12-05', 'removeOnRequest': True, 'withheld': '2026-12-05 09:10 – 0.5.0 (0.3.2–0.4.2)'}
 BMA_MAP_WITHHELD = {'on': '2026-12-05', 'by': 'owner', 'reason': 'หน้าแผนที่ไม่ระบุเงื่อนไขการใช้ซ้ำ · รอคำตอบจากหน่วยงานเจ้าของแผนที่',
                     'reasonEn': 'the map portal states no reuse terms; waiting for the agency that owns the map'}
 # Vehicle classes (traffic plan T-01): the contract keyed by each source's own column names, written from

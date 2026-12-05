@@ -103,6 +103,7 @@ test('grain: one drawn record per source observation, unique ids, sources never 
     // 0.5.0 (owner 2026-12-05 23:32): used as open data without asking; the record of that decision travels with the data.
     assert.match(data.meta.bma.rights.basis, /owner decision 2026-12-05 23:32/);
     assert.equal(data.meta.bma.rights.removeOnRequest, true);
+    assert.match(data.meta.bma.rights.decidedOn, /^\d{4}-\d{2}-\d{2}$/, 'the date the panel shows with the terms (0.5.1)');
     assert.ok(data.meta.sources.some(x => x.id === 'SRC-ROAD-BMA-CPUD-MAP-20261204'), 'the BMA map is named as a source of the page');
     assert.equal(data.meta.bma.drawn + Object.values(data.meta.bma.held).reduce((a, b) => a + b, 0), data.meta.geometry.bma.features, 'every BMA map feature drawn or held for a stated reason');
   } else {
