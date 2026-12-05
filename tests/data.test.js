@@ -15,10 +15,69 @@ const sections = decodeSections(data.sections);
 const FORBIDDEN = /docs\.google\.com|drive\.google\.com|googleusercontent|script\.google\.com|\/home\/|\/Users\/|\/mnt\/|chatgpt-projects|file:\/\//i;
 
 test('published files carry no private links or local paths', () => {
-  for (const name of ['road.json', 'lines-doh.json', 'lines-drr.json', 'lines-exat.json', ...(data.meta.bma.published ? ['lines-bma.json'] : []), 'lines-pty.json', 'lines-lao.json', 'lines-osm.json', 'agency-logos.json', 'build-report.json', 'provinces.geojson']) {
+  for (const name of ['road.json', 'lines-doh.json', 'lines-drr.json', 'lines-exat.json', ...(data.meta.bma.published ? ['lines-bma.json'] : []), 'lines-pty.json', 'lines-lao.json', 'lines-osm.json', 'agency-logos.json', 'build-report.json', 'provinces.geojson', 'traffic-classes.json']) {
     assert.ok(!FORBIDDEN.test(readFileSync(new URL(`../data/${name}`, import.meta.url), 'utf8')), name);
   }
   for (const file of ['../index.html', '../js/app.js', '../js/panel.js']) assert.ok(!FORBIDDEN.test(readFileSync(new URL(file, import.meta.url), 'utf8')), file);
+});
+
+// Rows read straight from the agencies' files (doh-aadt-2568.csv, 2570_traffic_aadt_drr.csv, the EXAT table of
+// FY2568), in the contract's column order; DOH ends with its own “% ของยานยนต์หนัก”. Zeros here are the sources' zeros.
+const CLASS_SAMPLES = {
+  doh: [
+    {r: '0007', s: '0103', kmPoint: '17+000', v: 262343, values: [81485, 48871, 0, 4804, 1921, 57842, 31205, 21634, 3852, 10729, 0, 0, 28.74]},
+    {r: '0001', s: '0603', kmPoint: '254+000', v: 7031, values: [2278, 672, 13, 8, 7, 3597, 76, 97, 195, 88, 3040, 1, 6.31]},
+    {r: '0009', s: '0302', kmPoint: '78+099', v: 79570, values: [14827, 4946, 4379, 4775, 4681, 7585, 10063, 9627, 9563, 9124, 3447, 144, 59.74]},
+  ],
+  drr: [
+    {r: 'นบ.3021', v: 123759, values: [75051, 46716, 0, 0, 0, 1992, 0, 0, 0, 0, 0, 0]},
+    {r: 'ชย.4048', v: 1623, values: [948, 600, 2, 53, 10, 7, 0, 1, 0, 2, 0, 0]},
+    {r: 'รบ.3142', v: 3568, values: [1501, 1760, 294, 1, 1, 0, 2, 4, 1, 4, 0, 0]},
+  ],
+  exat: [
+    {n: 'ศรีรัช', v: 221867998, values: [218901856, 2768190, 197952]},
+    {n: 'ฉลองรัช', v: 74947873, values: [74229630, 608106, 110137]},
+    {n: 'ศรีรัช-วงแหวนรอบนอกกรุงเทพมหานคร', v: 22829485, values: [22573568, 249503, 6414]},
+  ],
+};
+
+test('vehicle classes of every traffic row (traffic plan T-02): keyed by rank and value, the source’s cells, null never 0', () => {
+  const tc = read('traffic-classes.json');
+  const contract = JSON.parse(readFileSync(new URL('../scripts/vehicle-classes.json', import.meta.url), 'utf8'));
+  assert.equal(tc.meta.contract.version, contract.version);
+  for (const k of ['doh', 'drr', 'exat']) {
+    const rows = tc.rows[k], traffic = data.traffic[k], m = tc.meta.series[k];
+    const classes = contract.sources[k].columns;
+    assert.equal(rows.length, traffic.length, `${k}: one row of classes per traffic row in road.json`);
+    assert.equal(m.rows, rows.length);
+    assert.deepEqual(m.columns, ['rank', 'v', ...classes.map(c => c.sourceColumn), ...(k === 'doh' ? [contract.sources.doh.sourceHeavyPercent] : [])]);
+    for (const key of ['dataset', 'source', 'date', 'boundary', 'unit']) assert.ok(m[key], `${k}: meta.${key}`);
+    rows.forEach((row, i) => {
+      assert.equal(row.length, m.columns.length, `${k} row ${i}`);
+      assert.equal(row[0], traffic[i].rank, `${k} row ${i}: rank`);
+      assert.equal(row[1], traffic[i].v, `${k} row ${i}: value`);
+      for (const cell of row.slice(2)) assert.ok(cell === null || (typeof cell === 'number' && cell >= 0), `${k} rank ${row[0]}: a count or null`);
+      const inside = classes.map((c, j) => (c.inSourceTotal ? row[2 + j] : 0));
+      assert.ok(inside.every(x => x !== null), `${k} rank ${row[0]}: no blank class inside the source total`);
+      assert.equal(inside.reduce((a, b) => a + b, 0), row[1], `${k} rank ${row[0]}: the classes inside the source total add up to the value`);
+    });
+    for (const sample of CLASS_SAMPLES[k]) {
+      const i = traffic.findIndex(x => Object.entries(sample).every(([f, want]) => f === 'values' || x[f] === want));
+      assert.ok(i >= 0, `${k}: sample ${JSON.stringify(sample).slice(0, 60)} is a traffic row`);
+      assert.deepEqual(rows[i].slice(2), sample.values, `${k} rank ${rows[i][0]}: the source’s cells, zeros as zeros`);
+    }
+  }
+  assert.ok(!data.traffic.doh.some(x => 'cls' in x), 'road.json keeps no DOH classes: they load after the first screen');
+});
+
+test('the vehicle-class file is not first-screen data and its absence is said on the page (traffic plan T-02)', () => {
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const resources = app.match(/const resources = \[([^\]]*)\]/)[1];
+  assert.ok(!resources.includes('traffic-classes'), 'not among the files the first screen waits for');
+  const ready = app.indexOf('state.ready = true;'), load = app.indexOf('state.trafficClassesPromise = loadTrafficClasses();');
+  assert.ok(ready > 0 && load > ready, 'fetched once the page is ready');
+  assert.match(app, /'data\/traffic-classes\.json': \['[^']+', '[^']+', '[^']+', '[^']+'\]/, 'a PARTIAL entry in Thai and English');
+  assert.match(app, /partial\('data\/traffic-classes\.json'\)/);
 });
 
 test('the plan and notes under docs/ carry no private links or local paths either (traffic plan T-00)', () => {

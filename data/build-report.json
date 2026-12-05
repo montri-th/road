@@ -1,5 +1,5 @@
 {
- "built": "2026-12-05T15:43:51Z",
+ "built": "2026-12-05T15:48:14Z",
  "checks": [
   {
    "check": "02_ROAD_RECORDS rows (28676) equal the README count (28676)",
@@ -546,6 +546,14 @@
    "ok": true
   },
   {
+   "check": "traffic-classes.json: every row of the three series carries its vehicle classes, and the classes inside the source’s total add up to the row’s value (doh 2181 · drr 3261 · exat 7)",
+   "ok": true
+  },
+  {
+   "check": "traffic-classes.json carries no Drive/Docs link or local path",
+   "ok": true
+  },
+  {
    "check": "lines-bma.json carries no Drive/Docs link or local path",
    "ok": true
   },
@@ -806,6 +814,7 @@
  },
  "sizes": {
   "road.json": 3122586,
+  "traffic-classes.json": 282115,
   "lines-bma.json": 456,
   "lines-doh.json": 501299,
   "lines-drr.json": 673372,

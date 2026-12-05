@@ -81,6 +81,8 @@ const state = {
   // Roads of OpenStreetMap as quiet context (0.4.0), on unless the address says `noosm`.
   osmRoads: true,
   pins: null, lines: null, reportLayer: null, provinceLayers: null, provinceLabels: null, provinceModel: null, massing: null, scene: null, THREE: null,
+  // Vehicle classes per traffic row (traffic plan T-02): loaded after the first screen, null until then or when it fails.
+  trafficClasses: null, trafficClassesPromise: null,
   ready: false,
 };
 
@@ -1191,7 +1193,29 @@ const PARTIAL = {
   'data/lines-pty.json': ['แนวถนนพัทยา', 'แผนที่ไม่แสดงแนวถนนในหลักฐานเมืองพัทยา', 'Pattaya road lines', 'The map shows no Pattaya City road lines'],
   'data/agency-logos.json': ['ตราหน่วยงาน', 'หน่วยงานแสดงด้วยชื่ออย่างเดียว ไม่มีตรา', 'Agency marks', 'Agencies are shown by name only, without marks'],
   'data/lines-osm.json': ['ถนนใน OSM ระดับ C1–C5 ที่ตัดเส้นซ้ำแล้ว', 'เส้นเทาระดับ C1–C5 มาจากแผนที่ฐานแบบเดิม จึงซ้อนกับแนวของหน่วยงานได้', 'OSM roads C1–C5 without duplicates', 'The grey C1–C5 lines come from the basemap as before, so they can overlap the agencies’ lines'],
+  'data/traffic-classes.json': ['ประเภทรถของแต่ละระเบียน', 'ไม่แสดงประเภทรถ ปริมาณจราจรรวมยังครบ', 'Vehicle classes of each record', 'Vehicle classes are not shown; traffic totals are complete'],
 };
+/**
+ * data/traffic-classes.json (traffic plan T-02) → {meta, series: {k: Map(rank → class values)}}. A row is
+ * [rank, v, …class columns]: it is kept only when rank and v equal the same row of road.json traffic[k], so a file
+ * of another build never lends its classes to a row. The columns are meta.series[k].columns; a blank cell is null.
+ */
+function decodeTrafficClasses(raw, traffic) {
+  const series = {};
+  for (const [k, rows] of Object.entries(raw?.rows || {})) {
+    const ref = traffic?.[k] || [];
+    const byRank = new Map();
+    for (const [rank, v, ...cells] of rows || []) if (ref[rank - 1]?.rank === rank && ref[rank - 1]?.v === v) byRank.set(rank, cells);
+    series[k] = byRank;
+  }
+  return {meta: raw?.meta || {}, series};
+}
+/** Not the first screen's data: fetched once the page is ready, said on the page when it fails. */
+function loadTrafficClasses() {
+  return fetchJSON('data/traffic-classes.json')
+    .then(raw => (state.trafficClasses = decodeTrafficClasses(raw, state.data?.traffic)))
+    .catch(e => { partial('data/traffic-classes.json'); console.warn('Optional dataset unavailable', 'data/traffic-classes.json', e); return null; });
+}
 /** data/lines-osm.json (0.4.1) → a FeatureCollection of the grey C1–C5 context; rows [way id, class index, name, name:en, polyline]. */
 function decodeOsmContext(raw) {
   const classes = raw?.meta?.classes || [];
@@ -1240,6 +1264,8 @@ async function init() {
     if (state.panel.mode !== 'overview') openMobilePanel();
     state.ready = true;
     window.dispatchEvent(new CustomEvent('citymeter:ready'));
+    // Vehicle classes per traffic row (traffic plan T-02) wait for the first screen; they are not in `resources`.
+    state.trafficClassesPromise = loadTrafficClasses();
     for (const k of REPORT_IDS) {
       if (!state.layers[k]) continue;
       loadReports(k).then(() => { refreshReportLayer(); renderModeMenu(); renderLegend(); })

@@ -1086,6 +1086,7 @@ def main():
     contract_header('doh', RAW_FILES['doh_aadt'][0], csv_headers[RAW_FILES['doh_aadt'][0]],
                     (*DOH_ID_COLUMNS, doh_vc['total'], doh_vc['sourceHeavyPercent']))
     doh_sum_rows, doh_sum_off = 0, 0
+    doh_cls = {}  # T-02: CSV row → the contract's 12 class columns and the DOH's own heavy share, as the table writes them
     doh_lines = defaultdict(list)
     for s in sections:
         if s['k'] == 'doh':
@@ -1104,6 +1105,7 @@ def main():
         doh_sum_rows += 1
         if any(v is None for v in inside_total) or abs(sum(inside_total) - total) > 0.5:
             doh_sum_off += 1
+        doh_cls[i] = [num(row[col[c]]) for c in VC_COLUMNS['doh']] + [num(row[col[doh_vc['sourceHeavyPercent']]])]
         rr, ss = row[col['ทางหลวงสาย']].strip().zfill(4), row[col['ตอนควบคุม']].strip().zfill(4)
         km_text = row[col['จุดสำรวจ']].strip()
         kmv = chainage_km(km_text)
@@ -1130,9 +1132,10 @@ def main():
         if s['k'] == 'drr' and s['r']:
             drr_routes[s['r']].append(s)
 
-    def parse_drr(name, held):
+    def parse_drr(name, held, cls_out=None):
         """One DRR AADT table → ({code: [row …]}, budget year, data rows). A row is held, never zero: noCount (the table
-        lists the route with no count at all), totalMismatch (the classes do not add up to sum_AADT), codeFormat."""
+        lists the route with no count at all), totalMismatch (the classes do not add up to sum_AADT), codeFormat.
+        cls_out (T-02) receives the 12 classes of every row kept, by CSV row, in the contract's order."""
         col, rows_csv = read_csv(name)
         contract_header('drr', name, csv_headers[name], (*DRR_ID_COLUMNS, VEHICLE_CLASSES['sources']['drr']['total']), fold=True)
         by_code, year, n = defaultdict(list), None, 0
@@ -1154,9 +1157,12 @@ def main():
                 continue
             year = year or int(num(row[col['budget_year']]) or 0)
             by_code[code].append({'v': int(total), 'r': code, 'n': row[col['road_name']].strip(), 'row': i})
+            if cls_out is not None:
+                cls_out[i] = classes
         return by_code, year, n
 
-    by_code, drr_year, drr_source_rows = parse_drr(RAW_FILES['drr_aadt'][0], excluded['drr'])
+    drr_cls = {}
+    by_code, drr_year, drr_source_rows = parse_drr(RAW_FILES['drr_aadt'][0], excluded['drr'], drr_cls)
     prev_by_code, prev_year, prev_rows = parse_drr(RAW_FILES['drr_aadt_prev'][0], Counter())
     drr_kept = sum(len(items) for items in by_code.values())
     check(drr_kept + sum(excluded['drr'].values()) == drr_source_rows,
@@ -1597,6 +1603,37 @@ def main():
         return len(text.encode('utf-8'))
 
     sizes = {'road.json': write_json('road.json', road)}
+    # T-02 (traffic plan): the vehicle classes of every traffic row, in a file of its own that the page loads after its
+    # first screen. A row is [rank, v, the contract's class columns in order (DOH: then its own heavy share)]; rank and v
+    # are the key of the same row in road.json traffic[series], since a row without a line has no record id. A blank
+    # cell of the source stays null; the source's zeros stay zeros.
+    def count_or_null(v):
+        return None if v is None else (int(v) if float(v).is_integer() else v)
+
+    tc_rows = {
+        'doh': [[x['rank'], x['v'], *[count_or_null(v) for v in doh_cls[x['row']]]] for x in series['doh']],
+        'drr': [[x['rank'], x['v'], *[count_or_null(v) for v in drr_cls[x['row']]]] for x in series['drr']],
+        'exat': [[x['rank'], x['v'], *[x['cls'].get(c) for c in VC_COLUMNS['exat']]] for x in series['exat']],
+    }
+
+    def adds_up(k, row):
+        inside = [v for v, c in zip(row[2:2 + len(VC_COLUMNS[k])], VC_COLUMNS[k]) if c in VC_IN_TOTAL[k]]
+        return all(v is not None for v in inside) and abs(sum(inside) - row[1]) <= 0.5
+
+    check(all(len(tc_rows[k]) == len(series[k]) for k in tc_rows) and all(adds_up(k, r) for k in tc_rows for r in tc_rows[k]),
+          'traffic-classes.json: every row of the three series carries its vehicle classes, and the classes inside the '
+          'source’s total add up to the row’s value ('
+          + ' · '.join(f'{k} {len(tc_rows[k])}' for k in tc_rows) + ')')
+    tc_meta = {
+        'contract': {'file': 'scripts/vehicle-classes.json', 'version': VEHICLE_CLASSES['version'], 'plan': 'docs/traffic-plan/plan.json'},
+        'row': '[rank, v, …class columns]: rank and v equal the same row of road.json traffic[series]; a blank source cell is null, never 0',
+        'series': {k: {'dataset': series_meta[k]['title'], 'source': series_meta[k]['provider'], 'sourceId': series_meta[k]['sourceId'],
+                       'date': {'year': series_meta[k]['year'], 'fiscal': series_meta[k]['fiscal'], 'period': series_meta[k].get('period') or ''},
+                       'boundary': series_meta[k]['grain'], 'unit': series_meta[k]['unit'], 'total': VEHICLE_CLASSES['sources'][k]['total'],
+                       'columns': ['rank', 'v', *VC_COLUMNS[k], *([doh_vc['sourceHeavyPercent']] if k == 'doh' else [])],
+                       'rows': len(tc_rows[k])} for k in tc_rows},
+    }
+    sizes['traffic-classes.json'] = write_json('traffic-classes.json', {'meta': tc_meta, 'rows': tc_rows})
     if not BMA_MAP_PUBLISHED:
         # 0.4.2: a path a release removes is still answered for days by Cloudflare Pages from an earlier deployment
         # (found 2026-12-05: HIT, s-maxage=604800, the 0.3.0 lines), so the withheld path holds a placeholder with no
