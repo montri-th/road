@@ -467,7 +467,7 @@ export default {
       m => `${{'ไม่มีทางชื่อนี้ใน OSM': 'no OSM way of the name', 'ความยาวต่างจากทะเบียนมาก': 'length far from the register', 'ชื่อซ้ำในทะเบียน': 'name twice in the register',
         'ชื่อนี้อยู่หลายที่': 'the name in several places', 'ทับแนวของหน่วยงานอื่น': 'along another agency’s line', 'ทีมวิจัยให้ตรวจทับโครงข่ายหลัก': 'flagged for national-network review',
         'ไม่มีชื่อ': 'no name'}[m[1]]} ${m[2]}`],
-    [/^ถนนในทะเบียน(เทศบาล.+)$/, (m, t) => `Register roads of ${t.name(m[1])}`],
+    [/^ถนนในทะเบียน(เทศบาล[^\s·].*)$/, (m, t) => `Register roads of ${t.name(m[1])}`],
     [/^ระดับ (C[1-6])$/, 'Class $1'],
     [/^ไม่วาดเมื่อชื่อซ้ำในทะเบียน ไม่มีทางใน OSM ชื่อนี้ ทางชื่อนี้อยู่ห่างกันเกิน ([\d,]+) ม\. แนวทับแนวของหน่วยงานอื่น หรือความยาวแนวต่างจากทะเบียนเกิน ([\d.]+)–([\d.]+) เท่า$/,
       'not drawn when the register lists the name twice, OSM has no way of the name, ways of the name lie more than $1 m apart, the line runs along another agency’s line, or its length is outside $2–$3 times the register’s'],
