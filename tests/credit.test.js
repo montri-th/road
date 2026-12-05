@@ -15,7 +15,7 @@ registerDictionary({exact: {'กรมทางหลวง': 'Department of Hig
 const data = JSON.parse(readFileSync(new URL('../data/road.json', import.meta.url), 'utf8'));
 
 test('the credit names the BMA map exactly when its lines are drawn', () => {
-  assert.match(roadLinesAttribution({bma: true}), /แผนที่ถนน กทม\. \(สำนักการวางผังและพัฒนาเมือง\)/);
+  assert.match(roadLinesAttribution({bma: true}), / · แผนที่ถนน กทม\. · /);
   assert.doesNotMatch(roadLinesAttribution({bma: false}), /กทม\./);
   assert.equal(roadLinesAttribution(), roadLinesAttribution({bma: false}), 'the default names no withheld source');
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -33,7 +33,7 @@ test('the credit reads in English as a whole, or is listed as missing', () => {
     assert.match(en, /^Road lines: Department of Highways · Department of Rural Roads · EXAT \/ Ministry of Transport · /);
     if (tail === ' |') assert.match(en, / \|$/, 'the separator stays');
   }
-  assert.match(translate(roadLinesAttribution({bma: true})), /BMA road map \(Department of City Planning and Urban Development\)/);
+  assert.match(translate(roadLinesAttribution({bma: true})), / · BMA road map · /);
   assert.equal(translate('แนวถนน: หน่วยงานสมมติ'), null, 'an unknown part leaves the credit on the missing list');
 });
 
