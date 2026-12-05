@@ -3,7 +3,7 @@
 // the publication guard. Not snapshots of UI copy.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { decodeSections, buildRoutes, filterSections } from '../js/model.js';
 import { decodePolyline } from '../js/polyline.js';
@@ -19,6 +19,18 @@ test('published files carry no private links or local paths', () => {
     assert.ok(!FORBIDDEN.test(readFileSync(new URL(`../data/${name}`, import.meta.url), 'utf8')), name);
   }
   for (const file of ['../index.html', '../js/app.js', '../js/panel.js']) assert.ok(!FORBIDDEN.test(readFileSync(new URL(file, import.meta.url), 'utf8')), file);
+});
+
+test('the plan and notes under docs/ carry no private links or local paths either (traffic plan T-00)', () => {
+  const walk = dir => readdirSync(dir).flatMap(name =>
+    statSync(new URL(name, dir)).isDirectory() ? walk(new URL(`${name}/`, dir)) : [new URL(name, dir)]);
+  const files = walk(new URL('../docs/', import.meta.url));
+  assert.ok(files.some(f => f.pathname.endsWith('/docs/traffic-plan/plan.json')), 'the public plan is in docs/traffic-plan/');
+  for (const f of files) assert.ok(!FORBIDDEN.test(readFileSync(f, 'utf8')), f.pathname);
+  // The repository holds the public edition only: no finding read from CityMETER production (facts marked internal).
+  const plan = JSON.parse(readFileSync(new URL('../docs/traffic-plan/plan.json', import.meta.url), 'utf8'));
+  assert.equal(plan.document.edition, 'public');
+  assert.ok(plan.facts.every(f => f.publication === 'public'), 'only public facts');
 });
 
 test('grain: one drawn record per source observation, unique ids, sources never merged (0.3.0; BMA map withheld 0.3.2)', () => {
