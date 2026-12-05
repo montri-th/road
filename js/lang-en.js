@@ -510,7 +510,7 @@ export default {
     // BMA intersections (traffic plan T-34; 0.6.1)
     'ทางแยกที่ สจส. สำรวจ': 'Intersections counted by the BMA traffic department',
     'กำลังโหลด': 'Loading',
-    'ทางแยก: สจส. กรุงเทพมหานคร': 'Intersections: BMA Traffic and Transportation Department',
+    'ทางแยก: สจส. กทม.': 'Intersections: BMA traffic dept.',
     'รวม': 'Total',
     'เร่งด่วนเช้า (7.00 - 9.00 น.)': 'Morning peak (7:00–9:00)',
     'นอกเร่งด่วน (9.00 - 17.00 น.)': 'Off-peak (9:00–17:00)',
@@ -714,7 +714,7 @@ export default {
     // writes the credits into one text node up to the next link, so the node can end in the separator “ |” (0.5.2).
     [/^แนวถนน: (.+?)( \|)?$/, (m, t) => { const r = t.text(m[1]); return r == null ? null : `Road lines: ${r}${m[2] || ''}`; }],
     // The intersections' credit (T-34) may open a text node of the credit and end it before the next link: “… |”.
-    [/^ทางแยก: สจส\. กรุงเทพมหานคร( \|)?$/, m => `Intersections: BMA Traffic and Transportation Department${m[1] || ''}`],
+    [/^ทางแยก: สจส\. กทม\.( \|)?$/, m => `Intersections: BMA traffic dept.${m[1] || ''}`],
     [/^ใช้ตามการตัดสินของเจ้าของเดโม (\d{1,2} \S+ 25\d\d)$/, (m, t) => `Used by the demo owner’s decision of ${t.date(m[1])}`],
     // Filters, chips, announcements
     [/^ล้างตัวกรอง (.+)$/, (m, t) => `Clear filter ${t.text(m[1]) ?? m[1]}`],
@@ -776,7 +776,7 @@ export default {
     // A fact's label starts its row (“source” is the inline word of links elsewhere).
     ['.facts dt', {'แหล่ง': 'Source'}],
     // One intersection's panel names one intersection (the list and the menu name them all).
-    ['.junction .eyebrow', {'ทางแยกที่ สจส. สำรวจ': 'Intersection counted by the BMA traffic department'}],
+    ['.junction .eyebrow', {'ทางแยกที่ สจส. สำรวจ': 'Intersection counted by the BMA traffic department', 'ทางแยกที่ สจส. สำรวจ · กรุงเทพมหานคร': 'Intersection counted by the BMA traffic department · Bangkok'}],
     // The district chips of the speed view carry the bare name (the title says เขต).
     ['.time-districts button', DISTRICT],
     // An agency named like a province reads as the agency in the agency list (the province elsewhere).
