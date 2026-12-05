@@ -448,7 +448,7 @@ export default {
     [/^([\d,]+) ตอนและสาย$/, '$1 records'],
     [/^([\d,]+) สายทาง$/, '$1 routes'],
     [/^([\d,]+) จังหวัด · ตอนและสายบนแผนที่$/, '$1 provinces · records on the map'],
-    [/^([\d,]+) หมุด · ([\d,]+) ตอนและสายบนแผนที่$/, '$1 pins · $2 records on the map'],
+    [/^([\d,]+) หมุด · ([\d,]+) ตอนและสายบนแผนที่$/, (m, t) => `${m[1]} ${t.plural(m[1], 'pin', 'pins')} · ${m[2]} records on the map`],
     [/^พบ ([\d,]+) ตอนและสายบนแผนที่$/, 'Found $1 records on the map'],
     [/^([\d,]+) ระเบียนในชีต$/, '$1 records in the sheet'],
     [/^([\d,]+) หน่วยงาน · ตราแทน · แนวจาก OSM ([\d,]+) \(นำร่อง\)$/, '$1 authorities · stand-in mark · lines from OSM $2 (pilot)'],
@@ -507,8 +507,9 @@ export default {
     [/^เปิดรายงาน(.+) (\d+) วัน$/, (m, t) => `${t.part(m[1]) ?? m[1]} reports of ${m[2]} days on`],
     [/^โหลดรายงาน(.+)จาก CityMETER ไม่สำเร็จ$/, (m, t) => `Could not load ${t.part(m[1]) ?? m[1]} reports from CityMETER`],
     [/^โหลดรายงาน(.+)ไม่สำเร็จ$/, (m, t) => `Could not load ${t.part(m[1]) ?? m[1]} reports`],
-    // The map's credit (0.5.1): every part in English or the whole text stays listed as missing, never half Thai.
-    [/^แนวถนน: (.+)$/, (m, t) => { const r = t.text(m[1]); return r == null ? null : `Road lines: ${r}`; }],
+    // The map's credit (0.5.1): every part in English or the whole text stays listed as missing, never half Thai. MapLibre
+    // writes the credits into one text node up to the next link, so the node can end in the separator “ |” (0.5.2).
+    [/^แนวถนน: (.+?)( \|)?$/, (m, t) => { const r = t.text(m[1]); return r == null ? null : `Road lines: ${r}${m[2] || ''}`; }],
     [/^ใช้ตามการตัดสินของเจ้าของเดโม (\d{1,2} \S+ 25\d\d)$/, (m, t) => `Used by the demo owner’s decision of ${t.date(m[1])}`],
     // Filters, chips, announcements
     [/^ล้างตัวกรอง (.+)$/, (m, t) => `Clear filter ${t.text(m[1]) ?? m[1]}`],

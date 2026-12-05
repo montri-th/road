@@ -1,5 +1,5 @@
 {
- "built": "2026-12-05T17:13:29Z",
+ "built": "2026-12-05T17:27:47Z",
  "checks": [
   {
    "check": "02_ROAD_RECORDS rows (28676) equal the README count (28676)",
@@ -530,7 +530,15 @@
    "ok": true
   },
   {
+   "check": "AGENCY:TH:DOH mark close to 1:1 (224×225; owner 2026-12-06 00:24)",
+   "ok": true
+  },
+  {
    "check": "AGENCY:TH:DRR logo drr.png SHA-256 equals 17_AGENCIES (1208080a595b…)",
+   "ok": true
+  },
+  {
+   "check": "AGENCY:TH:DRR mark close to 1:1 (320×320; owner 2026-12-06 00:24)",
    "ok": true
   },
   {
@@ -538,11 +546,27 @@
    "ok": true
   },
   {
+   "check": "AGENCY:TH:EXAT emblem from exat.svg: 1 lockup group kept, 5 wordmark groups removed, square viewBox",
+   "ok": true
+  },
+  {
+   "check": "AGENCY:TH:EXAT mark close to 1:1 (61.25×61.25; owner 2026-12-06 00:24)",
+   "ok": true
+  },
+  {
    "check": "AGENCY:TH:BMA logo bma.png SHA-256 equals 17_AGENCIES (065890998d62…)",
    "ok": true
   },
   {
+   "check": "AGENCY:TH:BMA mark close to 1:1 (160×158; owner 2026-12-06 00:24)",
+   "ok": true
+  },
+  {
    "check": "AGENCY:TH:DLA logo dla.png SHA-256 equals 17_AGENCIES (8a8174297373…)",
+   "ok": true
+  },
+  {
+   "check": "AGENCY:TH:DLA mark close to 1:1 (320×320; owner 2026-12-06 00:24)",
    "ok": true
   },
   {
@@ -843,7 +867,7 @@
   "lines-pty.json": 2670,
   "lines-lao.json": 25825,
   "lines-osm.json": 2530808,
-  "agency-logos.json": 1931
+  "agency-logos.json": 2095
  },
  "counts": {
   "sections": 18091,
