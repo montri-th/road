@@ -1,6 +1,6 @@
 /**
- * Time patterns read from CityMETER production when the user opens them (traffic plan T-31; owner 2026-12-06 00:57,
- * plan D-04 and D-05 = B: used without waiting for the contract check, removed if the provider asks). Nothing
+ * Time patterns read from CityMETER production when the user opens them (traffic plan T-31 and T-33; owner 2026-12-06
+ * 00:57, plan D-04 and D-05 = B: used without waiting for the contract check, removed if the provider asks). Nothing
  * here is stored in the repository: the page reads, folds with js/temporal.js and draws.
  *
  *  - Accident reports (production Traffic Incidents, iTIC via Longdo): the month index of every year whose twelve
@@ -10,16 +10,30 @@
  *    not a season, so such a year is listed apart and not drawn; and the 7×24 of report counts of the latest such year (bin=HOUR, two requests of
  *    at most 4,416 bins under production's limit of 5,000). Accident reports only (type code 3); trafficjam reports
  *    are no measure of congestion and are never read.
+ *  - Speed drop (production Traffic, TomTom): one district's hourly rows (congestion = % the speed is below free flow,
+ *    averaged over the district's intersections) → a 7×24 of medians over days, public holidays out, and only hours
+ *    averaged over the district's full set of intersections (the count seen most often: the importer added
+ *    intersections in its first days, and an hour of one intersection is not an hour of thirty).
  *
  * Pure apart from the `get` function the caller passes (fetch → JSON).
  */
-import {bangkokParts, foldCounts, monthIndex, NMIN, ZONE_OFFSET_MS} from './temporal.js';
+import {bangkokParts, localParts, foldCounts, foldValues, monthIndex, dateRange, NMIN, ZONE_OFFSET_MS} from './temporal.js';
 
 export const CITYMETER_API = 'https://landometer.com/api/v2/citymeter-v3';
 /** production: type_code 3 = accident (web-v3 dataset-trafficIncident typeCodeMap). */
 export const ACCIDENT_CODE = 3;
-/** The owner's decision to use the incident reports (and TomTom speed) on this page (plan D-04 and D-05). */
+/** The owner's decision to use TomTom speed and the incident reports on this page (plan D-04 and D-05). */
 export const OWNER_DECIDED_ON = '2026-12-06';
+
+/** The districts whose intersections production's TomTom importer polls (CmTrafficImporterRepo), by Thai name. */
+export const SPEED_DISTRICTS = Object.freeze([
+  {key: 'khlongtoei', id: '41d0a732-2b41-48e7-b593-3180c8949089', th: 'คลองเตย'},
+  {key: 'bangrak', id: '8fc70f2c-b096-45d2-baf9-eb1863f870dc', th: 'บางรัก'},
+  {key: 'pathumwan', id: '2405b57b-32bb-4d76-8201-be888a491a64', th: 'ปทุมวัน'},
+  {key: 'ratchathewi', id: 'c6d868d9-3e40-4bf9-8029-fae3c767d411', th: 'ราชเทวี'},
+  {key: 'sathon', id: '20e47711-9b7f-4b7e-8acf-b8110c71e02c', th: 'สาทร'},
+].map(d => Object.freeze(d)));
+export const districtByKey = key => SPEED_DISTRICTS.find(d => d.key === key) || null;
 
 /** A complete year is drawn in the month view only when every month lies within [median ÷ STEADY, median × STEADY]. */
 export const STEADY = 1.5;
@@ -34,6 +48,7 @@ export const monthStartMs = (year, month) => Date.UTC(year, month, 1) - ZONE_OFF
 
 export const seriesUrl = (bin, fromMs, toMs) =>
   `${CITYMETER_API}/trafficIncident/series?level=COUNTRY&from=${fromMs}&to=${toMs}&bin=${bin}&typeCodes=${ACCIDENT_CODE}`;
+export const speedUrl = district => `${CITYMETER_API}/traffic/info/traffic/area/DISTRICT/${district.id}`;
 
 /** The coverage spans in `observed` state, merged where they touch: [[fromMs, toMs], …]. */
 export function observedRanges(coverage) {
@@ -111,4 +126,35 @@ export async function loadAccidentPattern(get, {now = Date.now()} = {}) {
   const answers = (await Promise.all(yearHalves(year).map(([a, b]) => get(seriesUrl('HOUR', a, b))))).map(j => j?.value);
   if (answers.some(a => !Array.isArray(a?.bins))) throw new Error('unexpected answer');
   return {...base, ...accidentGrid(answers)};
+}
+
+/**
+ * One district's hourly rows → the 7×24 of medians (n = days). Holidays out; only hours averaged over the district's
+ * full set of intersections (the count seen most often; ties to the larger); one row per date and hour.
+ */
+export function speedPattern(rows) {
+  const counts = new Map();
+  for (const r of rows || []) if (Number.isFinite(r?.intersectionCount)) counts.set(r.intersectionCount, (counts.get(r.intersectionCount) || 0) + 1);
+  const intersections = [...counts].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? null;
+  const seen = new Set();
+  const used = [];
+  let holidayHours = 0, fewerHours = 0;
+  for (const r of rows || []) {
+    const p = localParts(r?.date, r?.time);
+    if (!p || !Number.isFinite(r.congestion)) continue;
+    if (r.isHoliday) { holidayHours += 1; continue; }
+    if (r.intersectionCount !== intersections) { fewerHours += 1; continue; }
+    const key = `${r.date} ${p.hour}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    used.push({date: r.date, parts: p, value: r.congestion});
+  }
+  const grid = foldValues(used, {partsOf: r => r.parts, valueOf: r => r.value, nMin: NMIN.tomtomDays});
+  return {grid, intersections, range: dateRange(used), days: new Set(used.map(r => r.date)).size, hours: used.length, holidayHours, fewerHours};
+}
+
+export async function loadSpeedPattern(get, district) {
+  const rows = (await get(speedUrl(district)))?.value?.rows;
+  if (!Array.isArray(rows)) throw new Error('unexpected answer');
+  return {district, ...speedPattern(rows)};
 }

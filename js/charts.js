@@ -6,7 +6,7 @@
  *               themes. The other series is a switch, never bars on the same axis (two agencies count differently).
  *  - agencies : source observations per responsible-agency group (LDS `count` classes) — records, not lengths.
  *  - length   : the official network lengths one source reports per category for one year (OTP, km; LDS `count`).
- *  - time     : time patterns read from CityMETER production when opened (js/time-chart.js, traffic plan T-31).
+ *  - time     : time patterns read from CityMETER production when opened (js/time-chart.js, traffic plan T-31, T-33).
  *
  * Every mark is a real <button> (keyboard and screen readers get the same actions). Clicks emit {type, id}.
  */

@@ -37,6 +37,9 @@ const road = (text, tools) => {
   return tools.text(s) ?? tools.name(s);
 };
 
+/** The Bangkok districts whose TomTom speed production keeps (traffic plan T-33), as the BMA romanises them. */
+const DISTRICT = {'คลองเตย': 'Khlong Toei', 'บางรัก': 'Bang Rak', 'ปทุมวัน': 'Pathum Wan', 'ราชเทวี': 'Ratchathewi', 'สาทร': 'Sathon'};
+const DISTRICT_RE = '(คลองเตย|บางรัก|ปทุมวัน|ราชเทวี|สาทร)';
 const WEEKDAY = {'จ.': 'Mon', 'อ.': 'Tue', 'พ.': 'Wed', 'พฤ.': 'Thu', 'ศ.': 'Fri', 'ส.': 'Sat', 'อา.': 'Sun'};
 
 export default {
@@ -418,9 +421,19 @@ export default {
     'เรียงตามสัดส่วนรถหนัก': 'Ranked by heavy-vehicle share',
     'เรียงตามสัดส่วนจักรยานยนต์': 'Ranked by motorcycle share',
     'เรียงตามปริมาณรถ': 'Ranked by volume',
-    // Time patterns (traffic plan T-31; 0.6.0)
+    // Time patterns (traffic plan T-31, T-33; 0.6.0)
     'ช่วงเวลา': 'Time of day',
     'รูปแบบตามวันและชั่วโมง': 'Patterns by day and hour',
+    'เลือกข้อมูลตามเวลา': 'Choose the time data',
+    'รายงานอุบัติเหตุ': 'Accident reports',
+    'ความเร็วลดลง (กทม.)': 'Speed drop (Bangkok)',
+    'เลือกเขต': 'Choose a district',
+    // The district names are exact entries: the BMA map's data registers them to stay Thai, and an exact entry wins.
+    'เขตคลองเตย': 'Khlong Toei District',
+    'เขตบางรัก': 'Bang Rak District',
+    'เขตปทุมวัน': 'Pathum Wan District',
+    'เขตราชเทวี': 'Ratchathewi District',
+    'เขตสาทร': 'Sathon District',
     'กำลังอ่านรายงานอุบัติเหตุจาก CityMETER': 'Reading accident reports from CityMETER',
     'อ่านรายงานอุบัติเหตุจาก CityMETER ไม่สำเร็จในขณะนี้ ส่วนอื่นของหน้ายังใช้ได้': 'Accident reports could not be read from CityMETER right now; the rest of the page still works.',
     'ลองอีกครั้ง': 'Try again',
@@ -456,7 +469,15 @@ export default {
     'อ่านจาก CityMETER production เมื่อเปิด': 'read from CityMETER production when opened',
     'เอาออกเมื่อผู้ให้ข้อมูลขอ': 'removed if the provider asks',
     'รูปแบบตามช่วงเวลาเชิงคุณภาพ ไม่ใช่จำนวนคนหรือรถ': 'A qualitative pattern by time of day, not a count of people or vehicles',
+    'ความเร็วลดลงจากตอนถนนว่าง (TomTom) ไม่ใช่จำนวนรถ': 'Speed drop from free flow (TomTom), not a vehicle count',
+    'มัธยฐานของวันในแต่ละช่อง': 'median of the days in each cell',
+    'เท่าตอนถนนว่าง': 'at free flow',
     'รายงานเฉลี่ยต่อช่องชั่วโมงของช่วงนั้น ตลอดปี': 'average reports per hour cell of the period, over the year',
+    'มัธยฐานของช่องชั่วโมงในช่วงนั้น ไม่นับช่องที่ข้อมูลน้อย': 'median of the period’s hour cells, cells with few data left out',
+    'ไม่รวมวันหยุดราชการ': 'public holidays left out',
+    'ชั่วโมงที่ช้าที่สุด': 'Slowest hour',
+    'ชั่วโมงที่ใกล้ถนนว่างที่สุด': 'Hour closest to free flow',
+    'ร้อยละที่ความเร็วต่ำกว่าตอนถนนว่าง': '% the speed is below free flow',
     'รายงานอุบัติเหตุทั้งประเทศ': 'Accident reports, all Thailand',
     'อ่านรายงานอุบัติเหตุตามวันและชั่วโมงแล้ว': 'Accident reports by day and hour are read',
     'อ่านรายงานอุบัติเหตุจาก CityMETER ไม่สำเร็จ': 'Accident reports could not be read from CityMETER',
@@ -466,7 +487,15 @@ export default {
     'กราฟ': 'Chart',
   },
   patterns: [
-    // Time patterns (traffic plan T-31; 0.6.0)
+    // Time patterns (traffic plan T-31, T-33; 0.6.0)
+    [new RegExp(`^ความเร็วลดลง เขต${DISTRICT_RE}$`), m => `Speed drop, ${DISTRICT[m[1]]} District`],
+    [new RegExp(`^กำลังอ่านความเร็วของเขต${DISTRICT_RE}จาก CityMETER$`), m => `Reading the speed of ${DISTRICT[m[1]]} District from CityMETER`],
+    [new RegExp(`^อ่านความเร็วของเขต${DISTRICT_RE}จาก CityMETER ไม่สำเร็จในขณะนี้ ส่วนอื่นของหน้ายังใช้ได้$`), m => `The speed of ${DISTRICT[m[1]]} District could not be read from CityMETER right now; the rest of the page still works.`],
+    [new RegExp(`^ยังไม่มีข้อมูลความเร็วของเขต${DISTRICT_RE}$`), m => `No speed data for ${DISTRICT[m[1]]} District yet`],
+    [new RegExp(`^อ่านความเร็วของเขต${DISTRICT_RE}แล้ว$`), m => `The speed of ${DISTRICT[m[1]]} District is read`],
+    [new RegExp(`^อ่านความเร็วของเขต${DISTRICT_RE}ไม่สำเร็จ$`), m => `The speed of ${DISTRICT[m[1]]} District could not be read`],
+    [new RegExp(`^ความเร็วลดลงจากตอนถนนว่าง เขต${DISTRICT_RE} ตามวันและชั่วโมง$`), m => `Speed drop from free flow, ${DISTRICT[m[1]]} District, by weekday and hour`],
+    [new RegExp(`^ความเร็วลดลงจากตอนถนนว่าง เขต${DISTRICT_RE} ตามช่วงเวลาและวัน \\(มัธยฐาน\\)$`), m => `Speed drop from free flow, ${DISTRICT[m[1]]} District, by time of day and weekday (median)`],
     [/^(จ\.|อ\.|พ\.|พฤ\.|ศ\.|ส\.|อา\.) (\d{2})\.00 น\.$/, m => `${WEEKDAY[m[1]]} ${m[2]}:00`],
     [/^(\d{2})\.00 น\.$/, '$1:00'],
     [/^(\d{2})\.00–(\d{2})\.59 น\.$/, '$1:00–$2:59'],
@@ -479,6 +508,10 @@ export default {
     [/^(สูงสุด|ต่ำสุด) (\S+)$/, (m, t) => `${m[1] === 'สูงสุด' ? 'highest' : 'lowest'} ${t.date(m[2])}`],
     [/^(สูงกว่า|ต่ำกว่า)เดือนเฉลี่ย ([\d,]+)%$/, m => `${m[2]}% ${m[1] === 'สูงกว่า' ? 'above' : 'below'} the average month`],
     [/^(สูงกว่า|ต่ำกว่า) ([\d,]+)%$/, m => `${m[2]}% ${m[1] === 'สูงกว่า' ? 'above' : 'below'}`],
+    [/^ต่ำกว่าตอนถนนว่าง ([\d,]+)%$/, '$1% below free flow'],
+    [/^ค่าเฉลี่ยของ ([\d,]+) แยกในเขต$/, (m, t) => `average of ${m[1]} ${t.plural(m[1], 'intersection', 'intersections')} in the district`],
+    [/^ไม่นับ ([\d,]+) ชั่วโมงที่วัดไม่ครบทุกแยก$/, (m, t) => `${m[1]} ${t.plural(m[1], 'hour', 'hours')} measured at fewer intersections left out`],
+    [/^ไม่นับวันหยุดราชการ ([\d,]+) ชั่วโมง$/, (m, t) => `${m[1]} public-holiday ${t.plural(m[1], 'hour', 'hours')} left out`],
     [/^ยังไม่โหลดเข้าระบบ (\d{1,2} \S+ 25\d\d) – (\d{1,2} \S+ 25\d\d)$/, (m, t) => `not loaded yet ${t.date(m[1])} – ${t.date(m[2])}`],
     [/^ข้อมูลสดบางส่วน ตั้งแต่ (\d{1,2} \S+ 25\d\d)$/, (m, t) => `partial live feed from ${t.date(m[1])}`],
     [/^ไม่มีข้อมูล ก่อน (\d{1,2} \S+ 25\d\d)$/, (m, t) => `no data before ${t.date(m[1])}`],
@@ -635,6 +668,8 @@ export default {
   contexts: [
     // Weekday headers of the time grids and the daypart table (0.6.0): “พ.” alone is Wednesday there only.
     ['.time-grid th, .time-table th', WEEKDAY],
+    // The district chips of the speed view carry the bare name (the title says เขต).
+    ['.time-districts button', DISTRICT],
     // An agency named like a province reads as the agency in the agency list (the province elsewhere).
     ['.agency-name, .operator-name span', {'กรุงเทพมหานคร': 'Bangkok Metropolitan Administration'}],
     // The metric tile labels under their numbers, and the route panel's unit.

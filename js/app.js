@@ -32,7 +32,7 @@ import {decodePolyline} from './polyline.js';
 import {computeInsight, agencyRanking, buildRouteProfile, buildSectionDetail} from './profile-model.js';
 import {renderOverview, renderRoute, renderSection, renderFilterChips, typeSwatch, link, esc, num, dec} from './panel.js';
 import {renderInsightChart} from './charts.js';
-import {loadAccidentPattern} from './time-patterns.js';
+import {loadAccidentPattern, loadSpeedPattern, SPEED_DISTRICTS, districtByKey} from './time-patterns.js';
 import {rankByShare, quantile, hasMotorcycle, sharesFor, pct} from './mix.js';
 import {loadMapLibrary, loadThree} from './vendors.js';
 import {installStationPins} from './pins.js';
@@ -87,8 +87,9 @@ const state = {
   pins: null, lines: null, reportLayer: null, provinceLayers: null, provinceLabels: null, provinceModel: null, massing: null, scene: null, THREE: null,
   // Vehicle classes per traffic row (traffic plan T-02): loaded after the first screen, null until then or when it fails.
   trafficClasses: null, trafficClassesPromise: null, trafficClassesFailed: false,
-  // Time patterns (traffic plan T-31), read from production when the time view is first shown.
-  time: {accidents: {status: 'idle'}},
+  // Time patterns (traffic plan T-31, T-33), read from production when the time view is first shown. `source` is ''
+  // until the reader picks one: the Bangkok view then opens on the speed drop, any other view on accident reports.
+  time: {source: '', district: SPEED_DISTRICTS[0].key, accidents: {status: 'idle'}, speed: {}},
   ready: false,
 };
 
@@ -142,7 +143,7 @@ function sectionLabel(s) {
 // production links carry no `d`.
 const nav = createNavigator(createCodec({
   dataset: 'road', levels: ['P'], place: {province: 'province'},
-  items: {section: 'section'}, networks: {route: 'route'}, filters: ['q', 'type', 'agency', 'series', 'layers', 'rank'],
+  items: {section: 'section'}, networks: {route: 'route'}, filters: ['q', 'type', 'agency', 'series', 'layers', 'rank', 'time'],
   rename: {focus: 'focus', view: 'view', view3d: 'v3d'},
 }), {onPop: restoreFromHistory});
 
@@ -158,6 +159,7 @@ function saveURL() {
   if (state.rankBy !== 'volume') p.set('rank', state.rankBy);
   if (state.focusMode === 'none') p.set('focus', 'all');
   if (state.view !== 'traffic') p.set('view', state.view);
+  if (state.view === 'time' && state.time.source) p.set('time', state.time.source === 'speed' ? state.time.district : 'accidents');
   if (!state.view3d) p.set('view3d', '0');
   const on = [...REPORT_IDS.filter(k => state.layers[k]), ...(state.osmRoads ? [] : ['noosm'])];
   if (on.length) p.set('layers', on.join(','));
@@ -549,22 +551,42 @@ function chartTrafficRows() {
   }
   return out;
 }
-/* ---------- time patterns (traffic plan T-31: production, read when opened) ---------- */
+/* ---------- time patterns (traffic plan T-31, T-33: production, read when opened) ---------- */
+/** The Bangkok view opens on the speed drop of some of its districts; any other view on the country's accident reports. */
+const timeSource = () => state.time.source || ($('province').value === 'BKK' ? 'speed' : 'accidents');
 function loadTimeData() {
-  if (state.time.accidents.status !== 'idle') return;
-  state.time.accidents = {status: 'loading'};
-  loadAccidentPattern(fetchJSON)
-    .then(data => { state.time.accidents = {status: 'ready', data}; announce('อ่านรายงานอุบัติเหตุตามวันและชั่วโมงแล้ว'); },
-      e => { console.warn('Accident reports by time unavailable', e); state.time.accidents = {status: 'error'}; announce('อ่านรายงานอุบัติเหตุจาก CityMETER ไม่สำเร็จ'); })
-    .finally(() => { if (state.view === 'time') drawChart(); });
+  const settle = () => { if (state.view === 'time') drawChart(); };
+  if (timeSource() === 'accidents') {
+    if (state.time.accidents.status !== 'idle') return;
+    state.time.accidents = {status: 'loading'};
+    loadAccidentPattern(fetchJSON)
+      .then(data => { state.time.accidents = {status: 'ready', data}; announce('อ่านรายงานอุบัติเหตุตามวันและชั่วโมงแล้ว'); },
+        e => { console.warn('Accident reports by time unavailable', e); state.time.accidents = {status: 'error'}; announce('อ่านรายงานอุบัติเหตุจาก CityMETER ไม่สำเร็จ'); })
+      .finally(settle);
+    return;
+  }
+  const key = state.time.district, district = districtByKey(key);
+  if (!district || (state.time.speed[key] && state.time.speed[key].status !== 'idle')) return;
+  state.time.speed[key] = {status: 'loading'};
+  loadSpeedPattern(fetchJSON, district)
+    .then(data => { state.time.speed[key] = {status: 'ready', data}; announce(`อ่านความเร็วของเขต${district.th}แล้ว`); },
+      e => { console.warn(`Speed drop of ${key} unavailable`, e); state.time.speed[key] = {status: 'error'}; announce(`อ่านความเร็วของเขต${district.th}ไม่สำเร็จ`); })
+    .finally(settle);
 }
 function onTimeSelect(selection) {
-  if (selection.type === 'time-retry') state.time.accidents = {status: 'idle'};
+  if (selection.type === 'time-source') state.time.source = selection.id === 'speed' ? 'speed' : 'accidents';
+  if (selection.type === 'time-district' && districtByKey(selection.id)) { state.time.source = 'speed'; state.time.district = selection.id; }
+  if (selection.type === 'time-retry') {
+    if (timeSource() === 'accidents') state.time.accidents = {status: 'idle'};
+    else state.time.speed[state.time.district] = {status: 'idle'};
+  }
+  saveURL();
   drawChart();
 }
 /** Open the chart tray on the time view (from the road reports menu: T-31's way in from the reports layer). */
-function openTimeView() {
+function openTimeView(source) {
   state.view = 'time';
+  state.time.source = source;
   setModeMenu(false);
   closeMobilePanel();
   saveURL();
@@ -586,10 +608,14 @@ function drawChart() {
   $('chart').setAttribute('aria-labelledby', 'tab-' + state.view);
   showActiveTab();
   if (state.view === 'time') {
-    $('chart-scope').textContent = 'รายงานอุบัติเหตุทั้งประเทศ';
+    const source = timeSource(), district = districtByKey(state.time.district) || SPEED_DISTRICTS[0];
+    $('chart-scope').textContent = source === 'speed' ? `ความเร็วลดลง เขต${district.th}` : 'รายงานอุบัติเหตุทั้งประเทศ';
     if ($('insight-content').hidden) return;
     loadTimeData();
-    chartDispose = renderInsightChart({elementId: 'chart', view: 'time', theme: theme(), time: {accidents: state.time.accidents}}, onTimeSelect);
+    chartDispose = renderInsightChart({
+      elementId: 'chart', view: 'time', theme: theme(),
+      time: {source, district: district.key, accidents: state.time.accidents, speed: state.time.speed[district.key] || {status: 'idle'}},
+    }, onTimeSelect);
     return;
   }
   const ranking = shareRanking(chartTrafficRows());
@@ -1174,6 +1200,9 @@ function restoreFromURL() {
   state.series = SERIES_IDS.includes(p.get('series')) ? p.get('series') : 'doh';
   state.rankBy = RANKS.includes(p.get('rank')) ? p.get('rank') : 'volume';
   if (VIEWS.includes(p.get('view'))) state.view = p.get('view');
+  const t = p.get('time');
+  state.time.source = t === 'accidents' ? 'accidents' : districtByKey(t) ? 'speed' : '';
+  if (districtByKey(t)) state.time.district = t;
   state.focusMode = p.get('focus') === 'all' ? 'none' : 'auto';
   state.view3d = p.get('view3d') !== '0';
   const listed = (p.get('layers') || '').split(',');
@@ -1189,6 +1218,7 @@ function restoreFromHistory() {
   const shown = {...state.layers};
   for (const f of FIELDS) $(f).value = '';
   Object.assign(state, {view: 'traffic', focusMode: 'auto', panel: {mode: 'overview', id: ''}, history: [], routeId: ''});
+  state.time.source = '';
   restoreFromURL();
   $('toggle-3d').setAttribute('aria-pressed', String(state.view3d));
   renderModeMenu();
@@ -1225,7 +1255,7 @@ function wireEvents() {
   $('close-modes').onclick = () => setModeMenu(false, {focus: true});
   $('mode-list').addEventListener('click', e => {
     const t = e.target.closest('[data-time-open]');
-    if (t) { openTimeView(); return; }
+    if (t) { openTimeView(t.dataset.timeOpen); return; }
     const b = e.target.closest('[data-layer]');
     if (b) toggleLayer(b.dataset.layer);
   });

@@ -1,12 +1,12 @@
-// Time patterns read from production when opened (traffic plan T-31). Every answer here is synthetic: no result of
-// CityMETER production is stored in this repository (T-31 acceptance, checked by the last test).
+// Time patterns read from production when opened (traffic plan T-31, T-33). Every answer here is synthetic: no result
+// of CityMETER production is stored in this repository (T-31 and T-33 acceptance, checked by the last test).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  observedRanges, isObserved, gaps, seriesMonths, yearHalves, accidentGrid, loadAccidentPattern, monthStartMs,
-  ACCIDENT_CODE, CITYMETER_API, steadyYear, STEADY,
+  observedRanges, isObserved, gaps, seriesMonths, yearHalves, accidentGrid, loadAccidentPattern, speedPattern,
+  loadSpeedPattern, monthStartMs, SPEED_DISTRICTS, districtByKey, ACCIDENT_CODE, CITYMETER_API, steadyYear, STEADY,
 } from '../js/time-patterns.js';
 import { bangkokParts } from '../js/temporal.js';
 import { REPORT_KINDS } from '../js/map-layers.js';
@@ -116,8 +116,50 @@ test('accident grid: an hour outside the observed coverage is not covered and ad
   assert.equal(r.grid[2][0].state, 'measured');
 });
 
+test('speed drop: medians over days, holidays out, only hours of the full set of intersections', () => {
+  const rows = [];
+  // 2025-06-02 is a Monday. 24 Mondays at 08:00 averaged over 30 intersections: 10, 20, … → median of 24 values.
+  for (let w = 0; w < 24; w++) {
+    const d = new Date(Date.UTC(2025, 5, 2 + 7 * w)).toISOString().slice(0, 10);
+    rows.push({date: d, time: '08:00:00', congestion: 10 + w, intersectionCount: 30, isHoliday: false});
+    rows.push({date: d, time: '09:02:30', congestion: 5, intersectionCount: 30, isHoliday: false});
+  }
+  rows.push({date: '2025-06-02', time: '08:00:00', congestion: 99, intersectionCount: 30, isHoliday: false}); // the same date and hour twice
+  rows.push({date: '2025-06-09', time: '10:00:00', congestion: 80, intersectionCount: 4, isHoliday: false}); // the first days: 4 intersections
+  rows.push({date: '2025-08-12', time: '08:00:00', congestion: 70, intersectionCount: 30, isHoliday: true}); // a public holiday (a Tuesday)
+  const r = speedPattern(rows);
+  assert.equal(r.intersections, 30);
+  assert.deepEqual(r.grid[0][8], {n: 24, value: 21.5, state: 'measured'}, 'the duplicate row is not a second day');
+  assert.equal(r.grid[0][9].n, 24, '09:02 is the 09 hour');
+  assert.equal(r.grid[0][10].state, 'notCovered', 'an hour of 4 intersections is left out');
+  assert.equal(r.grid[1][8].state, 'notCovered', 'a holiday is left out');
+  assert.equal(r.holidayHours, 1);
+  assert.equal(r.fewerHours, 1);
+  assert.equal(r.days, 24);
+  assert.deepEqual(r.range, {first: '2025-06-02', last: new Date(Date.UTC(2025, 5, 2 + 7 * 23)).toISOString().slice(0, 10)});
+  const thin = speedPattern(rows.slice(0, 10));
+  assert.equal(thin.grid[0][8].state, 'thin', 'fewer than 20 days');
+});
+
+test('speed drop reads one district from production’s area endpoint', async () => {
+  const seen = [];
+  const r = await loadSpeedPattern(async url => { seen.push(url); return {value: {rows: [{date: '2025-06-02', time: '08:00:00', congestion: 30, intersectionCount: 9, isHoliday: false}]}}; }, districtByKey('sathon'));
+  assert.deepEqual(seen, [`${CITYMETER_API}/traffic/info/traffic/area/DISTRICT/20e47711-9b7f-4b7e-8acf-b8110c71e02c`]);
+  assert.equal(r.district.th, 'สาทร');
+  assert.equal(r.grid[0][8].value, 30);
+  await assert.rejects(loadSpeedPattern(async () => ({value: {}}), SPEED_DISTRICTS[0]));
+});
+
 test('the accident code is the reports layer’s', () => {
   assert.equal(ACCIDENT_CODE, REPORT_KINDS.accident.code);
+});
+
+test('districts: the importer’s five, unique keys and ids', () => {
+  assert.equal(SPEED_DISTRICTS.length, 5);
+  assert.equal(new Set(SPEED_DISTRICTS.map(d => d.key)).size, 5);
+  assert.equal(new Set(SPEED_DISTRICTS.map(d => d.id)).size, 5);
+  assert.ok(SPEED_DISTRICTS.every(d => /^[0-9a-f-]{36}$/.test(d.id) && /^[ก-๙]+$/.test(d.th)));
+  assert.equal(districtByKey('nowhere'), null);
 });
 
 test('no answer of production is stored in the repository', () => {
