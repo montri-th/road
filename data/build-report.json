@@ -1,5 +1,5 @@
 {
- "built": "2026-12-05T04:42:05Z",
+ "built": "2026-12-05T15:43:51Z",
  "checks": [
   {
    "check": "02_ROAD_RECORDS rows (28676) equal the README count (28676)",
@@ -338,6 +338,26 @@
    "ok": true
   },
   {
+   "check": "vehicle classes: doh-aadt-2568.csv has the 12 class columns of the contract and no other class",
+   "ok": true
+  },
+  {
+   "check": "vehicle classes: DOH 2568 — the 10 classes inside “รวม” add up to it on every row with a total (2739); motorcycles and bicycles stay outside it",
+   "ok": true
+  },
+  {
+   "check": "vehicle classes: 2570_traffic_aadt_drr.csv has the 12 class columns of the contract and no other class",
+   "ok": true
+  },
+  {
+   "check": "vehicle classes: drr-aadt-2569.csv has the 12 class columns of the contract and no other class",
+   "ok": true
+  },
+  {
+   "check": "vehicle classes: DRR FY2570 — the 12 classes of the contract add up to sum_AADT on every row kept (3345); a row that does not is held (1 “ยอดคลาด”), never corrected",
+   "ok": true
+  },
+  {
    "check": "29_TRAFFIC_SOURCES lists the two EXAT tables",
    "ok": true
   },
@@ -347,6 +367,10 @@
   },
   {
    "check": "EXAT by plaza: 129 rows = 29_TRAFFIC_SOURCES record_count",
+   "ok": true
+  },
+  {
+   "check": "vehicle classes: Traffic_EXAT_RouteByVehicleFY2568_20261204.json has the 3 classes of the contract and no other",
    "ok": true
   },
   {
@@ -431,6 +455,10 @@
   },
   {
    "check": "EXAT by vehicle class row 21 is fiscal year 2568",
+   "ok": true
+  },
+  {
+   "check": "vehicle classes: EXAT FY2568 — every expressway lists the 3 classes of the contract, and its value is their sum (7 expressways)",
    "ok": true
   },
   {
