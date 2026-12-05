@@ -322,6 +322,7 @@ function renderPanel() {
       filtered: activeFilterCount(values()) > 0,
       // Pattaya City (0.3.0): what is known and the roads with no line yet, when the reader filters on the city.
       pattaya: values().agency === 'pty' ? state.data.meta.pattaya : null,
+      bma: state.data.meta.bma || null,
     });
     renderMapAha(insight);
   } else {
@@ -969,7 +970,8 @@ function fillOptions() {
   const add = (id, items) => { const s = $(id); for (const [v, label] of items) { const o = document.createElement('option'); o.value = v; o.textContent = label; s.append(o); } };
   const drawnTypes = new Set(state.sections.map(s => s.typeId));
   add('type', state.data.types.filter(t => drawnTypes.has(t.id)).map(t => [t.id, t.th]));
-  add('agency', Object.entries(AGENCY_LABEL));
+  // An agency whose lines are withheld (the BMA map since 0.3.2) is not offered as a filter that can only come back empty.
+  add('agency', Object.entries(AGENCY_LABEL).filter(([k]) => k !== 'bma' || state.data.meta.bma?.published !== false));
   const codes = new Set(state.sections.flatMap(s => [...s.provinceCodes, s.surveyProvince]).filter(Boolean));
   add('province', PROVINCE_LIST.filter(p => codes.has(p.code)).sort((a, b) => a.th.localeCompare(b.th, 'th')).map(p => [p.code, p.th]));
 }
@@ -1131,14 +1133,16 @@ function partial(key) {
 
 async function init() {
   try {
-    const resources = ['data/road.json', 'data/lines-doh.json', 'data/lines-drr.json', 'data/lines-exat.json', 'data/provinces.geojson', 'data/agency-logos.json', 'data/lines-bma.json', 'data/lines-pty.json'];
+    // The BMA map's lines (data/lines-bma.json) are withheld since 0.3.2 (owner 2026-12-05, “เอาลง”: no reuse terms
+    // on the map portal); the build writes the file again only with a recorded permission (BMA_MAP_PUBLISHED).
+    const resources = ['data/road.json', 'data/lines-doh.json', 'data/lines-drr.json', 'data/lines-exat.json', 'data/provinces.geojson', 'data/agency-logos.json', 'data/lines-pty.json'];
     const results = await Promise.allSettled(resources.map(fetchJSON));
     if (results[0].status === 'rejected') throw results[0].reason;
     state.data = results[0].value;
     // A file that did not load is said on the page (citymeter-shell 0.6.0).
     resources.forEach((r, i) => { if (results[i].status === 'rejected') { partial(r); console.warn('Optional dataset unavailable', r, results[i].reason); } });
     indexData();
-    for (const i of [1, 2, 3, 6, 7]) if (results[i].status === 'fulfilled') addLines(results[i].value);
+    for (const i of [1, 2, 3, 6]) if (results[i].status === 'fulfilled') addLines(results[i].value);
     buildFeatures();
     const provinces = results[4].status === 'fulfilled' ? results[4].value : null;
     state.provinces = provinces?.type === 'FeatureCollection' && Array.isArray(provinces.features) ? provinces : {type: 'FeatureCollection', features: []};

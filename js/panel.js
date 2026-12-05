@@ -64,7 +64,7 @@ const routeLabel = (s, route) => {
 /* ---------- Overview ---------- */
 
 export function renderOverview({insight, series = 'doh', seriesMeta = {}, summary, agencies = [], logos = {}, types = [], typeCounts = new Map(), provinces = [],
-  status = [], focusMode = 'auto', asOf = '', provinceName = '', counts = {}, routeById = new Map(), fillFor = () => null, filtered = false, pattaya = null} = {}) {
+  status = [], focusMode = 'auto', asOf = '', provinceName = '', counts = {}, routeById = new Map(), fillFor = () => null, filtered = false, pattaya = null, bma = null} = {}) {
   const meta = seriesMeta[series] || {};
   let aha;
   if (!summary.sections) {
@@ -113,6 +113,7 @@ export function renderOverview({insight, series = 'doh', seriesMeta = {}, summar
       const pct = Math.max(2, Math.round((a.records / maxRecords) * 100));
       const sub = a.kind === 'group' ? `${num(a.authorities || 0)} หน่วยงาน${a.logoFallback ? ' · ตราแทน' : ''}`
         : a.kind === 'evidence' ? `ไม่มีทะเบียนเปิด · หลักฐานงานถนน ${num(a.evidence || 0)} สาย · บนแผนที่ ${num(a.drawn || 0)}`
+          : a.id === 'AGENCY:TH:BMA' && bma?.published === false ? 'แนวจากแผนที่ กทม. ยังไม่แสดง · รอการอนุญาตจากหน่วยงาน'
           : a.id === 'AGENCY:TH:BMA' && a.drawn ? `ทะเบียน ${num(a.records)} · แผนที่ กทม. ${num(a.drawn)} แนว`
             : a.drawn ? `บนแผนที่ ${num(a.drawn)}` : 'ยังไม่มีแนวบนแผนที่';
       return `<li class="agency-row${a.kind === 'none' ? ' is-none' : ''}"><span class="agency-mark">${logo ? logoMark(logo, {height: 28, fallback: a.logoFallback}) : `<i class="agency-blank" aria-hidden="true"></i>`}</span>

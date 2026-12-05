@@ -15,20 +15,29 @@ const sections = decodeSections(data.sections);
 const FORBIDDEN = /docs\.google\.com|drive\.google\.com|googleusercontent|script\.google\.com|\/home\/|\/Users\/|\/mnt\/|chatgpt-projects|file:\/\//i;
 
 test('published files carry no private links or local paths', () => {
-  for (const name of ['road.json', 'lines-doh.json', 'lines-drr.json', 'lines-exat.json', 'lines-bma.json', 'lines-pty.json', 'agency-logos.json', 'build-report.json', 'provinces.geojson']) {
+  for (const name of ['road.json', 'lines-doh.json', 'lines-drr.json', 'lines-exat.json', ...(data.meta.bma.published ? ['lines-bma.json'] : []), 'lines-pty.json', 'agency-logos.json', 'build-report.json', 'provinces.geojson']) {
     assert.ok(!FORBIDDEN.test(readFileSync(new URL(`../data/${name}`, import.meta.url), 'utf8')), name);
   }
   for (const file of ['../index.html', '../js/app.js', '../js/panel.js']) assert.ok(!FORBIDDEN.test(readFileSync(new URL(file, import.meta.url), 'utf8')), file);
 });
 
-test('grain: one drawn record per source observation, unique ids, five sources never merged (0.3.0)', () => {
+test('grain: one drawn record per source observation, unique ids, sources never merged (0.3.0; BMA map withheld 0.3.2)', () => {
   assert.equal(new Set(sections.map(s => s.id)).size, sections.length);
   const by = k => sections.filter(s => s.kind === k).length;
   assert.equal(by('doh'), data.meta.geometry.doh.features, 'DOH FY2568 control sections drawn');
   assert.equal(by('drr'), data.meta.geometry.drr.features, 'DRR FY2569 lines drawn');
   assert.equal(by('exat'), 8, 'eight EXAT systems');
-  assert.equal(by('bma'), data.meta.bma.drawn, 'one record per line of the BMA map layers สำนักการโยธา and สำนักงานเขต');
-  assert.equal(data.meta.bma.drawn + Object.values(data.meta.bma.held).reduce((a, b) => a + b, 0), data.meta.geometry.bma.features, 'every BMA map feature drawn or held for a stated reason');
+  if (data.meta.bma.published) {
+    assert.equal(by('bma'), data.meta.bma.drawn, 'one record per line of the BMA map layers สำนักการโยธา and สำนักงานเขต');
+    assert.equal(data.meta.bma.drawn + Object.values(data.meta.bma.held).reduce((a, b) => a + b, 0), data.meta.geometry.bma.features, 'every BMA map feature drawn or held for a stated reason');
+  } else {
+    // 0.3.2 (owner 2026-12-05, “เอาลง”): the BMA map states no reuse terms, so none of its lines is published.
+    assert.equal(by('bma'), 0, 'no BMA map line while the map is withheld');
+    assert.equal(data.meta.geometry.bma, undefined, 'no BMA map file described');
+    assert.ok(!existsSync(new URL('../data/lines-bma.json', import.meta.url)), 'the withheld line file is not in the published folder');
+    assert.ok(!data.meta.sources.some(x => x.id === data.meta.bma.sourceId), 'the withheld map is not listed as a source of the page');
+    assert.match(data.meta.bma.withheld.on, /^\d{4}-\d{2}-\d{2}$/);
+  }
   assert.equal(by('pty'), data.meta.pattaya.counts.drawn, 'one record per Pattaya road with a line');
   assert.equal(by('doh') + by('drr') + by('exat'), data.meta.counts.drawn, 'register records with a line: the BMA map and the Pattaya lines are not register records');
   assert.equal(by('doh') + by('drr') + by('exat') + by('bma') + by('pty'), sections.length);
@@ -48,7 +57,7 @@ test('every drawn record has a type, an agency, a halfway point inside Thailand 
 });
 
 test('line files: every row points at a record of its own source and decodes inside Thailand', () => {
-  const kinds = {'lines-doh.json': 'doh', 'lines-drr.json': 'drr', 'lines-exat.json': 'exat', 'lines-bma.json': 'bma', 'lines-pty.json': 'pty'};
+  const kinds = {'lines-doh.json': 'doh', 'lines-drr.json': 'drr', 'lines-exat.json': 'exat', ...(data.meta.bma.published ? {'lines-bma.json': 'bma'} : {}), 'lines-pty.json': 'pty'};
   let total = 0;
   for (const [file, kind] of Object.entries(kinds)) {
     const lines = read(file);
@@ -135,7 +144,7 @@ test('a record belongs to every province its drawn line passes, its halfway prov
     assert.equal(new Set(x.provinceCodes).size, x.provinceCodes.length, `${x.id}: no province twice`);
   }
   const multi = sections.filter(x => x.provinceCodes.length > 1);
-  assert.equal(multi.length, 533, 'snapshot 2026-12-04 (0.3.0): 533 of 17,474 drawn records pass more than one province');
+  assert.equal(multi.length, 522, 'snapshot 2026-12-05 (0.3.2, BMA map withheld): 522 of 6,794 drawn records pass more than one province');
   const hwy7 = sections.find(x => x.id === 'ROADOBS:DOH:CL2568:36efda8a40cc001e62ef');
   assert.deepEqual(hwy7.provinceCodes, ['SPK', 'BKK'], 'ทล.7 ตอน 0103 runs longest in Samut Prakan and passes Bangkok');
   assert.ok(filterSections(sections, {province: 'BKK'}).some(x => x.id === hwy7.id), 'Bangkok’s view has it by its line');
