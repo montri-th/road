@@ -13,6 +13,7 @@
  * Missing is never zero; a value comes with its unit, year and source or not at all.
  */
 import {KIND, SERIES, provinceByCode, thaiDate, highwayNumber} from './model.js';
+import {sharesFor, groupsOf, pct, GROUP_TH} from './mix.js';
 
 const NUMBER = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 0});
 const DECIMAL = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 1});
@@ -238,7 +239,7 @@ function renderLaoBlock(lao) {
 
 /* ---------- Route ---------- */
 
-export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Map(), fillFor = () => null, series = 'doh', seriesMeta = {}} = {}) {
+export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Map(), fillFor = () => null, series = 'doh', seriesMeta = {}, mix = {}} = {}) {
   if (!p) return '';
   const r = p.route;
   const type = types.get(r.typeId);
@@ -253,7 +254,7 @@ export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Ma
       <span class="station-text"><strong>${esc(s.name || 'ถนนไม่ระบุชื่อ')}</strong><span>${(r.kind === 'bma'
         ? [s.bmaDistrict ? `เขต${esc(s.bmaDistrict)}` : '', s.fromRef || s.toRef ? `${esc(s.fromRef || '…')} – ${esc(s.toRef || '…')}` : '', Number.isFinite(s.lengthKm) ? `${dec(s.lengthKm * 1000)} ม.` : '']
         : [s.fromRef && s.toRef ? `กม. ${esc(s.fromRef)}–${esc(s.toRef)}` : '', Number.isFinite(s.lengthKm) ? `${dec(s.lengthKm)} กม.` : '', s.provinceCode ? esc(provinceByCode(s.provinceCode)?.th || '') : '']).filter(Boolean).join(' · ')}</span></span>
-      ${t ? `<span class="row-volume">${volumeChip(c?.fill, c?.ink)}<span class="data-number">${num(t.v)}</span></span>` : ''}</button></li>`;
+      ${t ? `<span class="row-volume">${volumeChip(c?.fill, c?.ink)}<span class="data-number">${num(t.v)}</span>${miniMix(t, mix)}</span>` : ''}</button></li>`;
   }).join('');
   const status = p.status.length ? `<section class="panel-section"><div class="section-heading"><h3>ประกาศล่าสุด</h3><span class="hint">ตามแหล่ง ไม่ใช่การเดินรถสด</span></div>
     <ul class="status-list">${p.status.map(s => `<li class="status-row tone-${esc(s.tone)}"><i class="status-dot" aria-hidden="true"></i><span class="status-text"><strong>${esc(s.road)}</strong><span>${esc(s.th)}${s.from ? ` · มีผล ${esc(thaiDate(s.from))}` : s.published ? ` · ประกาศ ${esc(thaiDate(s.published))}` : ''}</span></span>${link(s.url, 'แหล่ง')}</li>`).join('')}</ul></section>` : '';
@@ -274,6 +275,77 @@ export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Ma
     </section>
     ${status}
     <section class="panel-section"><div class="section-heading"><h3>${esc(unit)}</h3><span class="hint">${num(p.sections.length)}${r.kind === 'doh' ? ' · เรียงตามรหัสตอน' : ''}</span></div><ol class="outlet-list">${rows}</ol></section>`;
+}
+
+/* ---------- Vehicle mix (traffic plan T-10) ---------- */
+
+/**
+ * The mix of one record in one series: a bar of light · heavy · other (shares of the source total without motorcycles),
+ * the same numbers in words beside it (never colour alone), motorcycles apart, and the source's own columns.
+ * `mix` = {state: 'loading' | 'ready' | 'failed', info: meta.series of data/traffic-classes.json, cellsFor(series, rank),
+ * ink: {light, heavy}} from js/app.js. Light vehicles take the neutral mid surface, heavy vehicles --series-5-fill, “other”
+ * a hatch (no new colour); a label sits on a segment only when it fits, in the ink inkFor() gives for that fill.
+ */
+function mixBlock(t, row, mix = {}) {
+  if (mix.state === 'loading') return '<p class="hint mix-wait">กำลังโหลดประเภทรถ</p>';
+  const info = mix.info?.[t.series];
+  if (mix.state !== 'ready' || !info) return '';
+  const cells = mix.cellsFor?.(t.series, t.rank) || null;
+  const m = cells ? sharesFor(info, {v: t.v, cells}) : null;
+  const unit = info.unit || 'คัน/วัน';
+  const source = mixSource(info, row);
+  if (!m || !m.composition) {
+    return `<div class="mix is-empty"><p class="mix-title"><span>ประเภทรถ</span></p><p class="hint">ไม่มีข้อมูลประเภทรถ</p>${m ? mixDetail(m, info, unit, source, t.series) : ''}</div>`;
+  }
+  const groups = groupsOf(info);
+  const ink = mix.ink || {};
+  const segs = groups.map(g => {
+    const share = m.composition[g].share;
+    const w = Math.max(0, Math.min(100, share * 100));
+    return w > 0 ? `<span class="mix-seg is-${g}" style="width:${w.toFixed(2)}%${ink[g] ? `;color:${esc(ink[g])}` : ''}">${w >= 18 ? `<span class="data-number">${esc(pct(share))}</span>` : ''}</span>` : '';
+  }).join('');
+  const legend = groups.map(g => `<li><i class="mix-swatch is-${g}" aria-hidden="true"></i><span class="mix-name">${esc(GROUP_TH[g])}</span><b class="data-number">${esc(pct(m.composition[g].share))}</b><small><span class="data-number">${num(m.composition[g].count)}</span> <span>${esc(unit)}</span></small></li>`).join('');
+  const moto = m.motorcycle.state === 'value'
+    ? `<p class="mix-moto"><span class="mix-name">จักรยานยนต์</span> <b class="data-number">${esc(pct(m.motorcycle.share))}</b> <small><span>ของรถทุกประเภทที่แหล่งนับ</span> · <span class="data-number">${num(m.motorcycle.count)}</span> <span>${esc(unit)}</span></small></p>`
+    : `<p class="mix-moto hint">${m.motorcycle.state === 'none' ? 'ตารางไม่มีประเภทจักรยานยนต์' : 'ไม่มีข้อมูลจักรยานยนต์'}</p>`;
+  const own = Number.isFinite(m.sourceHeavy)
+    ? `<p class="hint mix-own"><span>ตาราง ทล. ระบุยานยนต์หนัก</span> <span class="data-number">${esc(dec(m.sourceHeavy))}%</span> · <span>ทล. คิดจากฐานที่ไม่อยู่ในตาราง จึงแสดงแยกจากค่าที่คำนวณ</span></p>` : '';
+  return `<div class="mix" role="group" aria-label="ประเภทรถ">
+      <p class="mix-title"><span>ประเภทรถ</span> <span class="hint">สัดส่วนไม่รวมจักรยานยนต์</span></p>
+      <div class="mix-bar" aria-hidden="true">${segs}</div>
+      <ul class="mix-legend">${legend}</ul>
+      ${moto}${own}
+      ${m.mismatch ? '<p class="hint">ยอดแยกประเภทของแถวนี้ไม่เท่ายอดรวมของแหล่ง</p>' : ''}
+      ${mixDetail(m, info, unit, source, t.series)}
+    </div>`;
+}
+
+/** Where the numbers come from: dataset · source · year · boundary (DOH: the km point of the survey station). */
+function mixSource(info, row = {}) {
+  const year = `${info.date?.fiscal ? 'ปีงบประมาณ' : 'ปี'} ${info.date?.year ?? ''}`;
+  return [info.dataset, info.source, year, info.boundary, row.kmPoint ? `จุดสำรวจ กม. ${row.kmPoint}` : ''].filter(Boolean);
+}
+
+/** The source's own columns, as the source names them (kept Thai: translate="no"), with the group each one joins. */
+function mixDetail(m, info, unit, source, series) {
+  const rows = m.detail.map(d => `<tr><td translate="no" lang="th">${esc(d.column)}</td><td>${esc(GROUP_TH[d.level1] || d.level1)}</td><td class="data-number">${d.value == null ? '—' : num(d.value)}</td></tr>`).join('');
+  return `<details class="mix-detail"><summary>รายละเอียดตามแหล่ง</summary>
+      <p class="hint mix-source">${source.map(x => `<span>${esc(x)}</span>`).join(' · ')}</p>
+      <table class="mix-table"><thead><tr><th scope="col">คอลัมน์ของแหล่ง</th><th scope="col">กลุ่ม</th><th scope="col">${esc(unit)}</th></tr></thead><tbody>${rows}</tbody></table>
+      ${series === 'drr' ? '<p class="hint">ความหมายของรหัสอ่านจากระบบจำแนกตามเพลา (ARX) เพราะแค็ตตาล็อกของ ทช. ไม่ได้ให้ไว้ จึงเป็นค่าใกล้เคียง</p>' : ''}
+      <p class="hint"><span>ยอดรวมของแหล่ง</span>: <span translate="no" lang="th">${esc(info.total || '')}</span> · <span>กลุ่มตามสัญญาประเภทรถ (DATA_METHOD §5.1)</span> · <span>ไม่เทียบข้ามชุด</span></p>
+    </details>`;
+}
+
+/** A record's heavy share in a route list: a small bar and the number, never a route total (shares stay per record). */
+function miniMix(t, mix = {}) {
+  if (!t || mix.state !== 'ready') return '';
+  const info = mix.info?.[t.series];
+  const cells = info ? mix.cellsFor?.(t.series, t.rank) : null;
+  const m = cells ? sharesFor(info, {v: t.v, cells}) : null;
+  if (!m?.composition) return '';
+  const share = m.composition.heavy.share;
+  return `<span class="mini-mix"><span class="mini-bar" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, share * 100)).toFixed(1)}%"></i></span><small><span>หนัก</span> <span class="data-number">${esc(pct(share))}</span></small></span>`;
 }
 
 /* ---------- Section (one record) ---------- */
@@ -304,6 +376,7 @@ export function renderSection(d, ctx = {}) {
       <p class="volume-number">${volumeChip(c?.fill, c?.ink)}<strong class="data-number">${num(t.v)}</strong><span>${esc(unitOf(m))}</span></p>
       <p class="volume-meta">อันดับ <strong class="data-number">${num(t.rank)}</strong> จาก ${num(m.rows || 100)} ในชุดนี้${row.kmPoint ? ` · จุดสำรวจ กม. ${esc(row.kmPoint)}` : ''}${row.provinceTable ? ` · ${esc(provinceByCode(row.provinceTable)?.th || row.provinceTable)}` : ''}${row.st > 1 ? ` · ยอดสูงสุดจาก ${num(row.st)} จุดสำรวจในแนวนี้` : ''}${row.ids?.length > 1 ? ` · ยอดรายสาย ใช้กับทั้ง ${num(row.ids.length)} แนวของสายนี้` : ''}</p>
       <p class="hint">${esc(m.grain || '')} · ${esc(m.scope || '')}${m.url ? ` · ${link(m.url, 'แหล่ง')}` : ''}</p>
+      ${mixBlock(t, row, ctx.mix)}
     </section>`;
   }).join('');
   const route = d.route;
