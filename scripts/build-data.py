@@ -145,8 +145,17 @@ BMA_PRIVATE = {'ส่วนบุคคล'}
 BMA_MAP_PUBLISHED = False
 BMA_MAP_WITHHELD = {'on': '2026-12-05', 'by': 'owner', 'reason': 'หน้าแผนที่ไม่ระบุเงื่อนไขการใช้ซ้ำ · รอคำตอบจากหน่วยงานเจ้าของแผนที่',
                     'reasonEn': 'the map portal states no reuse terms; waiting for the agency that owns the map'}
+# Vehicle classes (traffic plan T-01): the contract keyed by each source's own column names, written from
+# docs/traffic-plan/plan.json (dataContracts.vehicleClasses) and never typed here. The build stops when a table's
+# header and the contract differ, and fails when the classes do not add up the way the contract says.
+VEHICLE_CLASSES = json.loads((ROOT / 'scripts' / 'vehicle-classes.json').read_text(encoding='utf-8'))
+VC_COLUMNS = {k: [c['sourceColumn'] for c in v['columns']] for k, v in VEHICLE_CLASSES['sources'].items()}
+VC_IN_TOTAL = {k: [c['sourceColumn'] for c in v['columns'] if c['inSourceTotal']] for k, v in VEHICLE_CLASSES['sources'].items()}
+# Columns of the agencies' tables that are not vehicle classes: any other column of a header must be in the contract.
+DOH_ID_COLUMNS = ('ทางหลวงสาย', 'ตอนควบคุม', 'ชื่อสายทาง', 'จุดสำรวจ', 'แขวงทางหลวง', 'จังหวัด')
+DRR_ID_COLUMNS = ('budget_year', 'road_code', 'road_name')
 # DRR AADT: the vehicle classes that add up to sum_AADT (a row whose total differs is held, “ยอดคลาด”).
-DRR_CLASSES = ['MC', 'SV', 'SVT', 'TB2', 'TB3', 'T4', 'ART3', 'ART4', 'ART5', 'ART6', 'BD', 'DRT']
+DRR_CLASSES = VC_COLUMNS['drr']
 DRR_CODE = re.compile(r'^[ก-๙]{1,3}\.\d{4}$')
 # Agency marks (17_AGENCIES): file in --logos, the agency it belongs to, its role.
 LOGO_FILES = {
@@ -1048,17 +1057,35 @@ def main():
                                'id': clean(t.get('รหัสระเบียนถนน')) or '', '_scope': clean(t.get('ขอบเขตยอดรถ')) or '', '_note': clean(t.get('หมายเหตุ')) or ''})
     excluded = {'doh': Counter(), 'drr': Counter()}
 
+    csv_headers = {}
+
     def read_csv(name):
         text = (raw_dir / name).read_text(encoding='utf-8-sig')
         rows = list(csv.reader(io.StringIO(text)))
         header = [h.strip() for h in rows[0]]
+        csv_headers[name] = header
         col = {h: i for i, h in enumerate(header)}
         for i, h in enumerate(header):
             col.setdefault(h.upper(), i)  # the FY2570 table writes the vehicle classes in lower case (mc, sv, …)
         return col, rows[1:]
 
+    def contract_header(key, name, header, others, fold=False):
+        """T-01: stop when a table's header and the vehicle-class contract differ (a class renamed, missing or new)."""
+        norm = (lambda h: h.upper()) if fold else (lambda h: h)
+        have = {norm(h) for h in header}
+        missing = [c for c in VC_COLUMNS[key] if norm(c) not in have]
+        known = {norm(c) for c in (*VC_COLUMNS[key], *others)}
+        unknown = [h for h in header if h and norm(h) not in known]
+        what = f'vehicle classes: {name} has the {len(VC_COLUMNS[key])} class columns of the contract and no other class'
+        if not check(not missing and not unknown, what):
+            sys.exit(f'{what} — missing {missing}, not in the contract {unknown} (scripts/vehicle-classes.json)')
+
     # DOH 2568
     col, rows_csv = read_csv(RAW_FILES['doh_aadt'][0])
+    doh_vc = VEHICLE_CLASSES['sources']['doh']
+    contract_header('doh', RAW_FILES['doh_aadt'][0], csv_headers[RAW_FILES['doh_aadt'][0]],
+                    (*DOH_ID_COLUMNS, doh_vc['total'], doh_vc['sourceHeavyPercent']))
+    doh_sum_rows, doh_sum_off = 0, 0
     doh_lines = defaultdict(list)
     for s in sections:
         if s['k'] == 'doh':
@@ -1073,6 +1100,10 @@ def main():
         if total is None or total <= 0:
             excluded['doh']['totalMissing'] += 1
             continue
+        inside_total = [num(row[col[c]]) for c in VC_IN_TOTAL['doh']]
+        doh_sum_rows += 1
+        if any(v is None for v in inside_total) or abs(sum(inside_total) - total) > 0.5:
+            doh_sum_off += 1
         rr, ss = row[col['ทางหลวงสาย']].strip().zfill(4), row[col['ตอนควบคุม']].strip().zfill(4)
         km_text = row[col['จุดสำรวจ']].strip()
         kmv = chainage_km(km_text)
@@ -1090,6 +1121,8 @@ def main():
                 cur['st'] += 1
         else:
             unmapped.append({**st, 'm': 'n' if not cand else 'o'})
+    check(doh_sum_off == 0, f'vehicle classes: DOH 2568 — the {len(VC_IN_TOTAL["doh"])} classes inside “{doh_vc["total"]}” add up to it '
+                            f'on every row with a total ({doh_sum_rows}); motorcycles and bicycles stay outside it')
     doh_rows = [{**x, 'id': sid} for sid, x in best.items()] + [{**x, 'id': ''} for x in unmapped]
     # DRR (0.4.0: the FY2570 table; the FY2569 table is parsed by the same rules for the comparison)
     drr_routes = defaultdict(list)
@@ -1101,6 +1134,7 @@ def main():
         """One DRR AADT table → ({code: [row …]}, budget year, data rows). A row is held, never zero: noCount (the table
         lists the route with no count at all), totalMismatch (the classes do not add up to sum_AADT), codeFormat."""
         col, rows_csv = read_csv(name)
+        contract_header('drr', name, csv_headers[name], (*DRR_ID_COLUMNS, VEHICLE_CLASSES['sources']['drr']['total']), fold=True)
         by_code, year, n = defaultdict(list), None, 0
         for i, row in enumerate(rows_csv, start=2):
             if not any(c.strip() for c in row):
@@ -1124,6 +1158,11 @@ def main():
 
     by_code, drr_year, drr_source_rows = parse_drr(RAW_FILES['drr_aadt'][0], excluded['drr'])
     prev_by_code, prev_year, prev_rows = parse_drr(RAW_FILES['drr_aadt_prev'][0], Counter())
+    drr_kept = sum(len(items) for items in by_code.values())
+    check(drr_kept + sum(excluded['drr'].values()) == drr_source_rows,
+          f'vehicle classes: DRR FY{drr_year} — the {len(DRR_CLASSES)} classes of the contract add up to '
+          f'{VEHICLE_CLASSES["sources"]["drr"]["total"]} on every row kept ({drr_kept}); a row that does not is held '
+          f'({excluded["drr"]["totalMismatch"]} “ยอดคลาด”), never corrected')
     drr_rows = []
     for code, items in by_code.items():
         if len({x['v'] for x in items}) > 1:
@@ -1163,10 +1202,17 @@ def main():
           f'EXAT by vehicle class: {len(exat_raw.get("result", []))} rows = 29_TRAFFIC_SOURCES record_count')
     check(plaza_raw.get('resultCode') == 0 and len(plaza_raw.get('result', [])) == int(num(plaza_src.get('record_count')) or -1),
           f'EXAT by plaza: {len(plaza_raw.get("result", []))} rows = 29_TRAFFIC_SOURCES record_count')
+    exat_types = sorted({x.get('car_type') for x in exat_raw.get('result', [])}, key=str)
+    what = f'vehicle classes: {ATTACHED["exat_route"][0]} has the {len(VC_COLUMNS["exat"])} classes of the contract and no other'
+    if not check(set(exat_types) == set(VC_COLUMNS['exat']), what):
+        sys.exit(f'{what} — the table has {exat_types} (scripts/vehicle-classes.json)')
     by_route = defaultdict(dict)
     for x in exat_raw['result']:
         check(str(x.get('year')) == '2568', f'EXAT by vehicle class row {x.get("_id")} is fiscal year 2568')
         by_route[x['highway_name']][x['car_type']] = int(x['traffic'])
+    check(all(set(classes) == set(VC_COLUMNS['exat']) for classes in by_route.values()),
+          f'vehicle classes: EXAT FY2568 — every expressway lists the {len(VC_COLUMNS["exat"])} classes of the contract, '
+          f'and its value is their sum ({len(by_route)} expressways)')
     plaza_sum, plaza_n = Counter(), Counter()
     for x in plaza_raw['result']:
         plaza_sum[x['highway_name']] += int(x['traffic'])

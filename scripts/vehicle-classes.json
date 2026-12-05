@@ -1,0 +1,315 @@
+{
+ "version": "1",
+ "level1": [
+  {
+   "id": "light",
+   "th": "รถเล็ก (รถยนต์นั่ง รถตู้ กระบะ รถ 4 ล้อ)",
+   "en": "Light vehicles"
+  },
+  {
+   "id": "heavy",
+   "th": "รถหนัก (รถโดยสารขนาดกลางขึ้นไปและรถบรรทุกขนาดใหญ่)",
+   "en": "Heavy vehicles"
+  },
+  {
+   "id": "other",
+   "th": "อื่น ๆ ตามแหล่ง",
+   "en": "Other (as the source lists)"
+  },
+  {
+   "id": "motorcycle",
+   "th": "จักรยานยนต์",
+   "en": "Motorcycles"
+  },
+  {
+   "id": "outside",
+   "th": "นอกยอดรวมของแหล่ง (ไม่ใช่จักรยานยนต์)",
+   "en": "Outside the source total (not motorcycles)"
+  }
+ ],
+ "headerRule": "ชื่อคอลัมน์ตามแหล่งหลังตัดช่องว่างหัวท้าย (read_csv ใน scripts/build-data.py) ช่องว่างภายในชื่อคงตามไฟล์",
+ "sources": {
+  "doh": {
+   "total": "รวม",
+   "sourceHeavyPercent": "% ของยานยนต์หนัก",
+   "columns": [
+    {
+     "sourceColumn": "รถยนต์นั่ง (ไม่เกิน 7 คน)",
+     "level1": "light",
+     "level2": "car",
+     "fit": "exact",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "รถยนต์นั่ง (เกิน 7 คน)",
+     "level1": "light",
+     "level2": "van",
+     "fit": "exact",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "รถโดยสารขนาดเล็ก",
+     "level1": "light",
+     "level2": "bus_small",
+     "fit": "approx",
+     "inSourceTotal": true,
+     "note": "ค่า % ยานยนต์หนักของ ทล. ใกล้กับชุดที่ไม่รวมประเภทนี้ (F-04) จึงจัดเป็นรถเล็ก"
+    },
+    {
+     "sourceColumn": "รถโดยสารขนาดกลาง",
+     "level1": "heavy",
+     "level2": "bus",
+     "fit": "exact",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "รถโดยสารขนาดใหญ่",
+     "level1": "heavy",
+     "level2": "bus",
+     "fit": "exact",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "รถบรรทุกขนาดเล็ก ( 4 ล้อ)",
+     "level1": "light",
+     "level2": "pickup",
+     "fit": "exact",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "รถบรรทุกขนาด 2 เพลา  (6 ล้อ)",
+     "level1": "heavy",
+     "level2": "truck_rigid",
+     "fit": "exact",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "รถบรรทุกขนาด 3 เพลา (10 ล้อ)",
+     "level1": "heavy",
+     "level2": "truck_rigid",
+     "fit": "exact",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "รถบรรทุกพ่วง (มากกว่า 3 เพลา)",
+     "level1": "heavy",
+     "level2": "truck_trailer",
+     "fit": "exact",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "รถบรรทุกกึ่งพ่วง (มากกว่า 3 เพลา)",
+     "level1": "heavy",
+     "level2": "truck_trailer",
+     "fit": "exact",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "สามล้อเครื่องและจักรยานยนต์",
+     "level1": "motorcycle",
+     "level2": "motorcycle_and_tricycle",
+     "fit": "approx",
+     "inSourceTotal": false,
+     "note": "รวมสามล้อเครื่อง"
+    },
+    {
+     "sourceColumn": "จักรยาน 2 ล้อ และ จักรยาน 3 ล้อ",
+     "level1": "outside",
+     "level2": "bicycle",
+     "fit": "exact",
+     "inSourceTotal": false
+    }
+   ],
+   "shares": {
+    "composition": "light, heavy, other ÷ รวม",
+    "motorcycle": "สามล้อเครื่องและจักรยานยนต์ ÷ (รวม + สามล้อเครื่องและจักรยานยนต์)"
+   }
+  },
+  "drr": {
+   "total": "sum_AADT",
+   "columns": [
+    {
+     "sourceColumn": "MC",
+     "level1": "motorcycle",
+     "level2": null,
+     "fit": "approx",
+     "inSourceTotal": true,
+     "note": "ARX: จักรยานหรือจักรยานยนต์ (F-07)"
+    },
+    {
+     "sourceColumn": "SV",
+     "level1": "light",
+     "level2": null,
+     "fit": "approx",
+     "inSourceTotal": true,
+     "note": "ARX: รถสั้น เก๋ง กระบะ รถตู้เล็ก"
+    },
+    {
+     "sourceColumn": "SVT",
+     "level1": "light",
+     "level2": null,
+     "fit": "approx",
+     "inSourceTotal": true,
+     "note": "ARX: รถสั้นลากพ่วง"
+    },
+    {
+     "sourceColumn": "TB2",
+     "level1": "heavy",
+     "level2": null,
+     "fit": "approx",
+     "inSourceTotal": true,
+     "note": "ARX: รถบรรทุกหรือรถโดยสาร 2 เพลา"
+    },
+    {
+     "sourceColumn": "TB3",
+     "level1": "heavy",
+     "level2": null,
+     "fit": "approx",
+     "inSourceTotal": true,
+     "note": "ARX: รถบรรทุกหรือรถโดยสาร 3 เพลา"
+    },
+    {
+     "sourceColumn": "T4",
+     "level1": "heavy",
+     "level2": null,
+     "fit": "approx",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "ART3",
+     "level1": "heavy",
+     "level2": null,
+     "fit": "approx",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "ART4",
+     "level1": "heavy",
+     "level2": null,
+     "fit": "approx",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "ART5",
+     "level1": "heavy",
+     "level2": null,
+     "fit": "approx",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "ART6",
+     "level1": "heavy",
+     "level2": null,
+     "fit": "approx",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "BD",
+     "level1": "heavy",
+     "level2": null,
+     "fit": "approx",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "DRT",
+     "level1": "heavy",
+     "level2": null,
+     "fit": "approx",
+     "inSourceTotal": true
+    }
+   ],
+   "shares": {
+    "composition": "light, heavy ÷ (sum_AADT − MC)",
+    "motorcycle": "MC ÷ sum_AADT"
+   },
+   "note": "ไฟล์ปีงบ 2570 เขียนรหัสเป็นตัวเล็ก (mc, sv, …) build อ่านแบบไม่สนตัวพิมพ์"
+  },
+  "exat": {
+   "total": "ผลรวม 3 ประเภท (คันต่อปีงบ)",
+   "columns": [
+    {
+     "sourceColumn": "4 ล้อ",
+     "level1": "light",
+     "level2": null,
+     "fit": "approx",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "6-10 ล้อ",
+     "level1": "heavy",
+     "level2": null,
+     "fit": "approx",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "> 10 ล้อ",
+     "level1": "heavy",
+     "level2": null,
+     "fit": "exact",
+     "inSourceTotal": true
+    }
+   ],
+   "shares": {
+    "composition": "light, heavy ÷ ผลรวม 3 ประเภท",
+    "motorcycle": null
+   },
+   "note": "ตารางไม่มีประเภทจักรยานยนต์"
+  },
+  "bma": {
+   "total": "แต่ละช่วงเวลา",
+   "status": "withheld until the agency allows reuse (D-06)",
+   "columns": [
+    {
+     "sourceColumn": "รถยนต์นั่ง",
+     "level1": "light",
+     "level2": "car",
+     "fit": "exact",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "ตู้/ปิคอัพ",
+     "level1": "light",
+     "level2": "van_pickup",
+     "fit": "exact",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "เมล์ใหญ่",
+     "level1": "heavy",
+     "level2": "bus",
+     "fit": "exact",
+     "inSourceTotal": true
+    },
+    {
+     "sourceColumn": "เมล์เล็ก",
+     "level1": "other",
+     "level2": "bus_small",
+     "fit": "approx",
+     "inSourceTotal": true,
+     "note": "แหล่งไม่บอกขนาด จึงไม่จัดเป็นรถเล็กหรือรถหนัก"
+    },
+    {
+     "sourceColumn": "บรรทุก",
+     "level1": "heavy",
+     "level2": "truck",
+     "fit": "approx",
+     "inSourceTotal": true,
+     "note": "แหล่งไม่บอกว่ารวมรถบรรทุกเล็กหรือไม่"
+    },
+    {
+     "sourceColumn": "สามล้อ",
+     "level1": "other",
+     "level2": "three_wheeler",
+     "fit": "exact",
+     "inSourceTotal": true
+    }
+   ],
+   "shares": {
+    "composition": "light, heavy, other ÷ แต่ละช่วงเวลา",
+    "motorcycle": null
+   },
+   "note": "ไม่นับจักรยานยนต์"
+  }
+ },
+ "comparability": "เทียบได้เฉพาะภายในชุดเดียวกัน · สูตร “ส่วนประกอบ (ไม่รวมจักรยานยนต์)” ของทุกชุดใช้รูปแบบเดียวกัน แต่ขอบเขตประเภทรถและวิธีนับต่างกัน จึงเป็นค่าใกล้เคียงเมื่อเทียบข้ามชุด (D-01)"
+}
