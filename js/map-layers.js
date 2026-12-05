@@ -102,12 +102,20 @@ export function featureBounds(feature, LngLatBounds) {
 }
 
 /**
+ * The map's credit for the road lines: every agency whose lines are drawn. The BMA official road map is named whenever
+ * its lines are (`meta.bma.published`; 0.3.0–0.3.1 and from 0.5.1 — 0.5.0 drew them without the name). Pure.
+ */
+export function roadLinesAttribution({bma = false} = {}) {
+  return `แนวถนน: ${['กรมทางหลวง', 'กรมทางหลวงชนบท', 'กทพ./กระทรวงคมนาคม', bma ? 'แผนที่ถนน กทม. (สำนักการวางผังและพัฒนาเมือง)' : '',
+    'ถนนพัทยาและถนนในทะเบียนเทศบาล © OpenStreetMap contributors'].filter(Boolean).join(' · ')}`;
+}
+
+/**
  * features: [{type: 'Feature', id, geometry, properties: {sid, t, k, route, color, vd, vr, fd, fr}}] (js/app.js builds
  * them once from data/lines-*.json). update() changes only filters and paint.
  */
-export function installRoadLines(map, features, {beforeId, onSelect, onHover} = {}) {
-  map.addSource(ROAD_SOURCE, {type: 'geojson', data: {type: 'FeatureCollection', features}, promoteId: 'sid', tolerance: 0.45,
-    attribution: 'แนวถนน: กรมทางหลวง · กรมทางหลวงชนบท · กทพ./กระทรวงคมนาคม · ถนนพัทยาและถนนในทะเบียนเทศบาล © OpenStreetMap contributors'});
+export function installRoadLines(map, features, {beforeId, onSelect, onHover, attribution = roadLinesAttribution()} = {}) {
+  map.addSource(ROAD_SOURCE, {type: 'geojson', data: {type: 'FeatureCollection', features}, promoteId: 'sid', tolerance: 0.45, attribution});
   const quiet = () => cssVar('--scene-line-quiet', '#B4BDB7');
   const halo = () => cssVar('--map-marker-halo', '#FFFFFF');
   const ink = () => cssVar('--map-marker-stroke', '#182327');

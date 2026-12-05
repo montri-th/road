@@ -35,7 +35,7 @@ import {renderInsightChart} from './charts.js';
 import {rankByShare, quantile, hasMotorcycle, sharesFor, pct} from './mix.js';
 import {loadMapLibrary, loadThree} from './vendors.js';
 import {installStationPins} from './pins.js';
-import {installRoadLines, installReportLayer, installAreaLabels, installOsmContext, REPORT_KINDS, ROAD_LAYERS, OSM_HIT, OSM_MAJOR_HIT, OSM_CLASS} from './map-layers.js';
+import {installRoadLines, roadLinesAttribution, installReportLayer, installAreaLabels, installOsmContext, REPORT_KINDS, ROAD_LAYERS, OSM_HIT, OSM_MAJOR_HIT, OSM_CLASS} from './map-layers.js';
 import {installProvinceLayers} from './provinces.js';
 import {buildMapStyle, basemapPalette, TILEJSON_URL, MASSING_BEFORE, SOURCE_ID} from './map-style.js';
 import {installMassing} from './massing.js';
@@ -341,7 +341,7 @@ function rankInfo(ranking) {
 
 function panelContext() {
   return {types: state.typeById, logos: state.logos, agencies: state.agencyById, fillFor, series: state.series, seriesMeta: state.seriesMeta,
-    pattaya: state.data.meta.pattaya || {}, lao: state.data.meta.lao || {}, mix: mixContext()};
+    pattaya: state.data.meta.pattaya || {}, lao: state.data.meta.lao || {}, bma: state.data.meta.bma || null, mix: mixContext()};
 }
 
 function renderPanel() {
@@ -813,6 +813,7 @@ function installSpatialLayers() {
   }
   state.lines = state.features.length ? installRoadLines(map, state.features, {
     beforeId: MASSING_BEFORE,
+    attribution: roadLinesAttribution({bma: state.data.meta.bma?.published === true}),
     onSelect: sid => { const s = state.sections[sid]; if (s) selectSection(s.id, {fromMap: true}); },
     onHover: sid => state.scene?.setHover(state.sections[sid]?.id || ''),
   }) : null;
