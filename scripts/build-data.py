@@ -123,7 +123,8 @@ LAO_OSM_SOURCE_ID = 'SRC-ROAD-OSM-LAO-PILOT-20261124'
 # own extract, without every way that runs along an agency line (measured by scripts/extract-osm-context.py) and every
 # way the build draws as a municipal or Pattaya register road; C6 stays on the basemap tiles (about 3% along an agency
 # line, measured on a 1-in-20 sample of ways on 2026-12-05).
-OSM_CONTEXT = ('osm-context-c1c5-20261205.json', '820ea31f60ddb26be4bd15c799b8fa64eb3f670f859c2ab1abcab0d0d750a8a0')
+# 0.5.0: measured against the BMA map lines too (scripts/extract-osm-context.py --bma), as they are drawn again.
+OSM_CONTEXT = ('osm-context-c1c5-20261206.json', 'b02eae9061325f2aee29a5c32d5bee7e6173635a51287184fe1cd9bacfab97e3')
 OSM_CONTEXT_SOURCE_ID = 'SRC-ROAD-OSM-CONTEXT-20261124'
 OSM_CLASSES = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary')
 LAO_RATIO = (0.5, 2.0)   # drawn length / register length: outside it the OSM road is not the register's road as listed
@@ -138,11 +139,16 @@ EXAT_SYSTEM_OF = {'เฉลิมมหานคร': '1', 'ศรีรัช'
 # BMA's. In layer 1 a line whose ประเภทถนน is “ส่วนบุคคล” (private) is not drawn as a road BMA maintains.
 BMA_LAYERS = {0: 'สำนักการโยธา', 1: 'สำนักงานเขต'}
 BMA_PRIVATE = {'ส่วนบุคคล'}
-# Owner 2026-12-05 (VERBATIM: “เอาลง”): the BMA map portal states no reuse terms, and the research master's rights rule
-# (MCP_SPATIAL_POLICY rights_gate: “geometry redistribution not inferred from public access”) does not let public
-# access stand for permission, so the map's lines stay off the page until the agency answers. Set True again only
-# with a recorded permission (DATA_METHOD.md §11); the page then needs `data/lines-bma.json` back in js/app.js.
-BMA_MAP_PUBLISHED = False
+# 0.3.2–0.4.2 (owner 2026-12-05 09:10, VERBATIM: “เอาลง”): the BMA map portal states no reuse terms, and the research
+# master's rights rule (MCP_SPATIAL_POLICY rights_gate) does not let public access stand for permission, so the lines
+# were off the page while a letter to the agency was drafted.
+# 0.5.0 (owner 2026-12-05 23:32, VERBATIM: “… ถ้าขออนุมัติใช้ข้อมูลเฉยๆคือไม่ต้องขอ ใช้ได้เลย ผมอนุมัติ เพราะเค้าเป็นข้อมูล
+# เปิดอยู่แล้ว …”): the owner holds that the map is open data and approves its use without asking; the letter is not
+# sent. The lines are back with the agency named as their source, and they come off again if the agency asks
+# (DATA_METHOD.md §11). The withheld branch stays for that case.
+BMA_MAP_PUBLISHED = True
+BMA_MAP_RIGHTS = {'terms': 'the map portal states no reuse terms', 'basis': 'owner decision 2026-12-05 23:32: open data, used without asking',
+                  'removeOnRequest': True, 'withheld': '2026-12-05 09:10 – 0.5.0 (0.3.2–0.4.2)'}
 BMA_MAP_WITHHELD = {'on': '2026-12-05', 'by': 'owner', 'reason': 'หน้าแผนที่ไม่ระบุเงื่อนไขการใช้ซ้ำ · รอคำตอบจากหน่วยงานเจ้าของแผนที่',
                     'reasonEn': 'the map portal states no reuse terms; waiting for the agency that owns the map'}
 # Vehicle classes (traffic plan T-01): the contract keyed by each source's own column names, written from
@@ -939,14 +945,16 @@ def main():
     report['laoPilot'] = lao_pilot
 
     # ---------- grey OSM context without duplicates (0.4.1) ----------
-    # Classes C1–C5 of OSM that do not run along a DOH, DRR or EXAT line (scripts/extract-osm-context.py measured every
-    # way against the same three line files this build draws) and are not drawn here as a register road. Context only:
-    # no maintainer, no value, never counted.
+    # Classes C1–C5 of OSM that do not run along a DOH, DRR or EXAT line, or a line of the BMA map when it is drawn
+    # (scripts/extract-osm-context.py measured every way against the same line files this build draws), and are not
+    # drawn here as a register road. Context only: no maintainer, no value, never counted.
     ctx_name, ctx_sha = OSM_CONTEXT
     check(sha256_file(raw_dir / ctx_name) == ctx_sha, f'{ctx_name} SHA-256 is the context input ({ctx_sha[:12]}…)')
     ctx = json.loads((raw_dir / ctx_name).read_text(encoding='utf-8'))
     for k in ('doh', 'drr', 'exat'):
         check(ctx['agencyLines'][k]['sha256'] == line_meta[k]['sha256'], f'{ctx_name} was measured against the {k} lines this build draws')
+    check(not BMA_MAP_PUBLISHED or ctx['agencyLines'].get('bma', {}).get('sha256') == raw_meta['bma']['sha256'],
+          f'{ctx_name} was measured against the BMA map lines this build draws')
     check(ctx['osm']['file'] == lao_ways['osm']['file'] == raw_meta['pty']['osm']['file'],
           'the grey context, the municipal lines and the Pattaya lines come from one OSM extract')
     osm_rows, used_by_class = [], Counter()
@@ -1561,7 +1569,7 @@ def main():
                              'checkedAgainstSheet': False, 'simplifyM': SIMPLIFY_M, 'precision': 5}},
         'bma': ({'published': True, 'drawn': bma_counts['drawn'], 'layers': {'สำนักการโยธา': bma_counts['layer0'], 'สำนักงานเขต': bma_counts['layer1']},
                  'held': {'otherAgencyLayer': bma_counts['otherAgencyLayer'], 'private': bma_counts['private'], 'noGeometry': bma_counts['noGeometry']},
-                 'registryName': bma_counts['registryName'], 'registryRecords': agency_counts.get('AGENCY:TH:BMA', 0)}
+                 'registryName': bma_counts['registryName'], 'registryRecords': agency_counts.get('AGENCY:TH:BMA', 0), 'rights': BMA_MAP_RIGHTS}
                 if BMA_MAP_PUBLISHED else
                 {'published': False, 'drawn': 0, 'withheld': BMA_MAP_WITHHELD, 'sourceId': RAW_FILES['bma'][1],
                  'registryRecords': agency_counts.get('AGENCY:TH:BMA', 0)}),

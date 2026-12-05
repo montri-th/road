@@ -1316,9 +1316,10 @@ function partial(key) {
 
 async function init() {
   try {
-    // The BMA map's lines (data/lines-bma.json) are withheld since 0.3.2 (owner 2026-12-05, “เอาลง”: no reuse terms
-    // on the map portal); the build writes the file again only with a recorded permission (BMA_MAP_PUBLISHED).
-    const resources = ['data/road.json', 'data/lines-doh.json', 'data/lines-drr.json', 'data/lines-exat.json', 'data/provinces.geojson', 'data/agency-logos.json', 'data/lines-pty.json', 'data/lines-lao.json'];
+    // The BMA map's lines (data/lines-bma.json) were withheld in 0.3.2–0.4.2 (owner 2026-12-05 09:10, “เอาลง”) and are
+    // back from 0.5.0 (owner 23:32: open data, used without asking); while withheld the build writes a placeholder
+    // with no line (BMA_MAP_PUBLISHED), which adds nothing to the map.
+    const resources = ['data/road.json', 'data/lines-doh.json', 'data/lines-drr.json', 'data/lines-exat.json', 'data/provinces.geojson', 'data/agency-logos.json', 'data/lines-pty.json', 'data/lines-lao.json', 'data/lines-bma.json'];
     // The grey C1–C5 context (0.4.1) is context, not the page's data: it does not hold up the first screen.
     state.osmMajorPromise = fetchJSON('data/lines-osm.json').then(decodeOsmContext)
       .catch(e => { partial('data/lines-osm.json'); console.warn('Optional dataset unavailable', 'data/lines-osm.json', e); return null; });
@@ -1328,7 +1329,7 @@ async function init() {
     // A file that did not load is said on the page (citymeter-shell 0.6.0).
     resources.forEach((r, i) => { if (results[i].status === 'rejected') { partial(r); console.warn('Optional dataset unavailable', r, results[i].reason); } });
     indexData();
-    for (const i of [1, 2, 3, 6, 7]) if (results[i].status === 'fulfilled') addLines(results[i].value);
+    for (const i of [1, 2, 3, 6, 7, 8]) if (results[i].status === 'fulfilled') addLines(results[i].value);
     buildFeatures();
     const provinces = results[4].status === 'fulfilled' ? results[4].value : null;
     state.provinces = provinces?.type === 'FeatureCollection' && Array.isArray(provinces.features) ? provinces : {type: 'FeatureCollection', features: []};
