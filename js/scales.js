@@ -12,6 +12,9 @@
  *  - `activity` (sequential, activity / usage): ridership and trip counts
  *               where a source reports them (unit and period declared by the
  *               consumer; never inferred).
+ *  - `duration` (sequential, elapsed time): the share by which TomTom's speed
+ *               falls below free flow, a delay measure (traffic plan T-33);
+ *               longer is not called worse.
  *  - `anomaly`  (diverging, below / above a named reference): a month against
  *               the average month of the same year (T-31); the pivot (sample
  *               20) is that average, the sign is not danger.
@@ -36,6 +39,14 @@ export const FAMILIES = Object.freeze({
     lut: Object.freeze(['#F1F5E5', '#EAF3E2', '#E4F1DF', '#DDEFDC', '#D7ECDA', '#D0EAD7', '#C9E8D4', '#C3E6D1', '#BCE4CE', '#B5E2CB', '#AEDFC9', '#A7DDC6', '#A0DBC3', '#99D9C0', '#91D7BD', '#8AD4BB', '#82D2B8', '#7AD0B5', '#72CEB2', '#69CBB0', '#60C9AD', '#5DC4AC', '#59BFAC', '#56BAAB', '#53B5AB', '#4FB0AA', '#4CABA9', '#49A6A8', '#46A1A7', '#439CA7', '#4097A6', '#3D92A5', '#3A8DA4', '#3788A3', '#3483A1', '#317EA0', '#2F799F', '#2C749E', '#2A6F9D', '#276A9B', '#25659A']),
     noData: '#D5DAD6', zeroOutline: '#7D877F',
     scaleVersion: 'b1cf83edb8a7a0ad787c032feae9d65fa3a1674daf419412c7e6db78cddfb485',
+    themePolicy: 'identical-light-values-on-both-themes',
+  }),
+  duration: Object.freeze({
+    scaleId: 'duration', kind: 'sequential', labelTh: 'ระยะเวลา', unit: '%',
+    anchors: ["#EEF2F5", "#98B1A4", "#33433E"],
+    lut: Object.freeze(['#EEF2F5', '#EAEFF1', '#E5EBED', '#E1E8E8', '#DCE5E4', '#D8E1E0', '#D4DEDC', '#CFDBD8', '#CBD8D4', '#C7D4D0', '#C2D1CC', '#BECEC8', '#BACBC4', '#B6C7C0', '#B1C4BC', '#ADC1B8', '#A9BEB4', '#A5BBB0', '#A0B7AC', '#9CB4A8', '#98B1A4', '#93AB9F', '#8DA599', '#889F94', '#829A8E', '#7D9489', '#788E84', '#73887E', '#6D8379', '#687D74', '#63786F', '#5E726A', '#596D65', '#546760', '#4F625B', '#4A5D56', '#465751', '#41524C', '#3C4D47', '#384843', '#33433E']),
+    noData: '#D5DAD6', zeroOutline: '#7D877F',
+    scaleVersion: 'e40f5d7a6b35498988ece1e16db4bb9d497ae063f20096a81cd4b193dc2dafab',
     themePolicy: 'identical-light-values-on-both-themes',
   }),
   anomaly: Object.freeze({

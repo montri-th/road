@@ -1,19 +1,19 @@
 /**
- * Time patterns in the chart tray (traffic plan T-31), read from CityMETER production when opened: a 7×24 grid
+ * Time patterns in the chart tray (traffic plan T-31 and T-33), read from CityMETER production when opened: a 7×24 grid
  * of Monday-first weekdays by Bangkok hours, a daypart table, and for accident reports the month index of every complete
  * year. Plain HTML tables: each cell carries its value as text for screen readers, the summary lines and the daypart
  * table give the same reading without colour, and a tap or a pointer on a cell reads it out.
  *
  * Colours are the exact 41-sample LDS 0.9.7 LUTs, the same HEX on both themes (DATAVIZ-02/03): `count` for report counts
- * (0 → the year's largest cell), `anomaly` for the month index (the pivot, sample 20, is the year's average month;
- * symmetric to the largest deviation shown, never clamped).
+ * (0 → the year's largest cell), `duration` for the speed drop (0 → the district's largest cell), `anomaly` for the month
+ * index (the pivot, sample 20, is the year's average month; symmetric to the largest deviation shown, never clamped).
  * A thin cell (n below the plan's minimum) is an outline without fill; a covered hour with no report is the scale's zero
  * with the zero outline; an hour outside the coverage is no-data, hatched. Theme decides only the no-data fill, the zero
  * outline and the UI ink (STATE_COLORS, theme tokens).
  */
 import {FAMILIES, STATE_COLORS} from './scales.js';
-import {WEEKDAYS_TH, MONTHS_TH, DAYPARTS, NMIN, QUALITATIVE_TH, gridSummary, daypartTable, mean} from './temporal.js';
-import {OWNER_DECIDED_ON, STEADY} from './time-patterns.js';
+import {WEEKDAYS_TH, MONTHS_TH, DAYPARTS, NMIN, QUALITATIVE_TH, gridSummary, daypartTable, median, mean} from './temporal.js';
+import {SPEED_DISTRICTS, OWNER_DECIDED_ON, STEADY, districtByKey} from './time-patterns.js';
 import {thaiDate} from './model.js';
 import {LANG} from './shell/i18n.js';
 
@@ -21,6 +21,7 @@ const NUMBER = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 0});
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const num = n => NUMBER.format(n);
 const num1 = n => new Intl.NumberFormat('th-TH', {maximumFractionDigits: 1}).format(n);
+const pct = n => `${NUMBER.format(Math.round(n))}%`;
 const hh = h => String(h).padStart(2, '0');
 const hourTh = h => `${hh(h)}.00 น.`;
 const whenTh = (w, h) => `${WEEKDAYS_TH[w]} ${hourTh(h)}`;
@@ -32,6 +33,15 @@ const DAYPART_START = new Set(DAYPARTS.slice(1).map(p => p.from));
 const ramp = family => `linear-gradient(90deg, ${family.lut.map((c, i) => `${c} ${(i * 2.5).toFixed(1)}%`).join(', ')})`;
 const bangkokDay = ms => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10);
 
+/** The source switch: accident reports (the whole country) or the speed drop (some Bangkok districts). */
+function sourceSwitch(source) {
+  const b = (id, label) => `<button type="button" class="chip-button" data-time-source="${id}" aria-pressed="${source === id}">${esc(label)}</button>`;
+  return `<div class="metric-switch" role="group" aria-label="เลือกข้อมูลตามเวลา">${b('accidents', 'รายงานอุบัติเหตุ')}${b('speed', 'ความเร็วลดลง (กทม.)')}</div>`;
+}
+function districtSwitch(key) {
+  return `<div class="metric-switch time-districts" role="group" aria-label="เลือกเขต">${SPEED_DISTRICTS.map(d =>
+    `<button type="button" class="chip-button" data-time-district="${d.key}" aria-pressed="${d.key === key}">${esc(d.th)}</button>`).join('')}</div>`;
+}
 const message = (text, retry = false) => `<div class="chart-empty"><p>${esc(text)}</p>${retry ? '<button type="button" class="btn quiet small" data-time-retry>ลองอีกครั้ง</button>' : ''}</div>`;
 
 const READOUT = '<p class="time-readout" aria-live="polite">แตะหรือชี้ช่องเพื่ออ่านค่า</p>';
@@ -142,11 +152,44 @@ function accidentBody(acc, theme) {
     ${tail}`;
 }
 
+/* ---------- speed drop (T-33) ---------- */
+function speedBody(sp, districtKey, theme) {
+  const district = districtByKey(districtKey) || SPEED_DISTRICTS[0];
+  if (!sp || sp.status === 'loading' || sp.status === 'idle') return message(`กำลังอ่านความเร็วของเขต${district.th}จาก CityMETER`);
+  if (sp.status === 'error') return message(`อ่านความเร็วของเขต${district.th}จาก CityMETER ไม่สำเร็จในขณะนี้ ส่วนอื่นของหน้ายังใช้ได้`, true);
+  const d = sp.data;
+  const sumy = gridSummary(d.grid);
+  const family = FAMILIES.duration;
+  const max = sumy.max?.value || 0;
+  const range = d.range ? `${thaiDate(d.range.first)} – ${thaiDate(d.range.last)}` : '';
+  // The data's date range stands on the chart, in the title over the grid (T-33 acceptance).
+  const title = `<p class="time-title"><strong>ความเร็วลดลงจากตอนถนนว่าง (TomTom) ไม่ใช่จำนวนรถ</strong> <span>${esc([`· เขต${district.th}`, range].filter(Boolean).join(' · '))}</span></p>`;
+  const tail = `${sourceLine('Traffic · TomTom')}${qualitative}`;
+  if (!sumy.measured && !sumy.states.thin) return `${title}${message(`ยังไม่มีข้อมูลความเร็วของเขต${district.th}`)}${tail}`;
+  const drop = v => (v < 0.5 ? 'เท่าตอนถนนว่าง' : `ต่ำกว่าตอนถนนว่าง ${pct(v)}`);
+  const say = (c, w, h) => (c.state === 'notCovered' ? `${whenTh(w, h)} · ไม่มีข้อมูล`
+    : `${whenTh(w, h)} · ${drop(c.value)} · ${num(c.n)} วัน${c.state === 'thin' ? ' · ข้อมูลน้อย' : ''}`);
+  const g = grid7x24(d.grid, {caption: `ความเร็วลดลงจากตอนถนนว่าง เขต${district.th} ตามวันและชั่วโมง`, paint: sequentialPaint(family, max, theme, 'value'), say});
+  const extreme = (label, x) => (x ? `<p class="time-summary">${esc(`${label} · ${whenTh(x.weekday, x.hour)} · ${drop(x.value)} · ${num(d.grid[x.weekday][x.hour].n)} วัน`)}</p>` : '');
+  const notes = [d.fewerHours ? `ไม่นับ ${num(d.fewerHours)} ชั่วโมงที่วัดไม่ครบทุกแยก` : '', d.holidayHours ? `ไม่นับวันหยุดราชการ ${num(d.holidayHours)} ชั่วโมง` : ''].filter(Boolean);
+  return `${title}
+    ${g}
+    ${legend(family, ['0%', pct(max / 2), pct(max)], 'ร้อยละที่ความเร็วต่ำกว่าตอนถนนว่าง', sumy.states, {thin: `ข้อมูลน้อย (น้อยกว่า ${NMIN.tomtomDays} วัน)`, theme})}
+    ${extreme('ชั่วโมงที่ช้าที่สุด', sumy.max)}${extreme('ชั่วโมงที่ใกล้ถนนว่างที่สุด', sumy.min)}
+    <p class="chart-caption">${esc([`ค่าเฉลี่ยของ ${num(d.intersections)} แยกในเขต`, 'มัธยฐานของวันในแต่ละช่อง', 'ไม่รวมวันหยุดราชการ'].join(' · '))}</p>
+    <h3 class="time-heading">ตามช่วงเวลา</h3>
+    ${daypartTableHtml(daypartTable(d.grid, {combine: median}), {caption: `ความเร็วลดลงจากตอนถนนว่าง เขต${district.th} ตามช่วงเวลาและวัน (มัธยฐาน)`, note: 'มัธยฐานของช่องชั่วโมงในช่วงนั้น ไม่นับช่องที่ข้อมูลน้อย', fmt: pct})}
+    ${notes.length ? `<p class="chart-caption">${esc(notes.join(' · '))}</p>` : ''}
+    ${tail}`;
+}
+
 /**
- * Wire the retry and the readout. Events: {type: 'time-retry'}. The readout shows a cell's own text (its screen-reader
- * text, already in English on the English page).
+ * Wire the switches, the retry and the readout. Events: {type: 'time-source' | 'time-district' | 'time-retry', id}.
+ * The readout shows a cell's own text (its screen-reader text, already in English on the English page).
  */
 function bind(element, select) {
+  element.querySelectorAll('[data-time-source]').forEach(b => b.addEventListener('click', () => select({type: 'time-source', id: b.dataset.timeSource})));
+  element.querySelectorAll('[data-time-district]').forEach(b => b.addEventListener('click', () => select({type: 'time-district', id: b.dataset.timeDistrict})));
   element.querySelector('[data-time-retry]')?.addEventListener('click', () => select({type: 'time-retry'}));
   element.querySelectorAll('.time-figure').forEach(fig => {
     const out = fig.querySelector('.time-readout');
@@ -157,8 +200,22 @@ function bind(element, select) {
   });
 }
 
-/** Render the time view. model = {accidents: {status, data}} (data from js/time-patterns.js). */
+/**
+ * Render the time view. model = {source: 'accidents' | 'speed', district: key, accidents: {status, data}, speed:
+ * {status, data}} (data from js/time-patterns.js).
+ */
 export function renderTimeView(element, model, select = () => {}, {theme = 'light'} = {}) {
-  element.innerHTML = accidentBody(model.accidents, theme);
+  const source = model.source === 'speed' ? 'speed' : 'accidents';
+  const body = source === 'speed' ? speedBody(model.speed, model.district, theme) : accidentBody(model.accidents, theme);
+  element.innerHTML = `${sourceSwitch(source)}${source === 'speed' ? districtSwitch(model.district) : ''}${body}`;
   bind(element, select);
+  // The district chips scroll sideways on a phone: keep the chosen one in view, measured after the page's English has
+  // replaced the names (a frame later: the translation runs on the mutation, before the next frame).
+  const row = element.querySelector('.time-districts');
+  if (row && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
+    const chosen = row.querySelector('[aria-pressed="true"]');
+    if (!chosen || row.scrollWidth <= row.clientWidth) return;
+    const c = chosen.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (c.left < r.left || c.right > r.right) row.scrollLeft += c.left - r.left - 8;
+  });
 }
