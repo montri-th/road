@@ -17,7 +17,7 @@
  *
  * Pure apart from the `get` function the caller passes (fetch → JSON).
  */
-import {bangkokParts, localParts, foldCounts, foldValues, monthIndex, dateRange, NMIN, ZONE_OFFSET_MS} from './temporal.js';
+import {bangkokParts, localParts, foldCounts, foldValues, monthIndex, dateRange, median, NMIN, ZONE_OFFSET_MS} from './temporal.js';
 
 export const CITYMETER_API = 'https://landometer.com/api/v2/citymeter-v3';
 /** production: type_code 3 = accident (web-v3 dataset-trafficIncident typeCodeMap). */
@@ -158,3 +158,39 @@ export async function loadSpeedPattern(get, district) {
   if (!Array.isArray(rows)) throw new Error('unexpected answer');
   return {district, ...speedPattern(rows)};
 }
+
+/**
+ * T-35: Pattaya City's monthly counts per intersection (data/traffic-monthly.json, built from the city's open table) → per
+ * year, the intersections counted in all twelve months; of those, the steady ones (every month within two-thirds to one
+ * and a half times the intersection's median month: a month far outside it is most likely not counted in full, which the
+ * city does not say either way) get a month index against their own average month, and the median index of each month
+ * across them. A month not counted (the city's zero) is null and never enters a sum.
+ */
+export function monthlySeasonality(set) {
+  const years = [];
+  for (const year of [...(set?.meta?.years || [])].map(Number).sort((a, b) => a - b)) {
+    const steady = [], unsteady = [];
+    let counted = 0, complete = 0;
+    for (const r of set.rows || []) {
+      const values = r.years?.[year];
+      if (!Array.isArray(values) || !values.some(v => Number.isFinite(v))) continue;
+      counted += 1;
+      const one = monthIndex(values.map((value, month) => ({year, month, value}))).years[0];
+      if (!one) continue;
+      complete += 1;
+      if (steadyYear(one)) steady.push({id: r.id, name: r.name, mean: one.mean, months: one.months});
+      else unsteady.push({id: r.id, name: r.name});
+    }
+    steady.sort((a, b) => b.mean - a.mean);
+    const medianIndex = steady.length ? Array.from({length: 12}, (_, m) => median(steady.map(x => x.months[m].index))) : null;
+    years.push({year, rows: (set.rows || []).length, counted, complete, steady, unsteady, medianIndex});
+  }
+  return {meta: set?.meta || {}, years};
+}
+
+export async function loadMonthly(get, url = 'data/traffic-monthly.json') {
+  const json = await get(url);
+  if (!Array.isArray(json?.pattaya?.rows)) throw new Error('unexpected file');
+  return {pattaya: monthlySeasonality(json.pattaya)};
+}
+

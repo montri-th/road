@@ -36,7 +36,7 @@ const bangkokDay = ms => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10);
 /** The source switch: accident reports (the whole country) or the speed drop (some Bangkok districts). */
 function sourceSwitch(source) {
   const b = (id, label) => `<button type="button" class="chip-button" data-time-source="${id}" aria-pressed="${source === id}">${esc(label)}</button>`;
-  return `<div class="metric-switch" role="group" aria-label="เลือกข้อมูลตามเวลา">${b('accidents', 'รายงานอุบัติเหตุ')}${b('speed', 'ความเร็วลดลง (กทม.)')}</div>`;
+  return `<div class="metric-switch time-sources" role="group" aria-label="เลือกข้อมูลตามเวลา">${b('accidents', 'รายงานอุบัติเหตุ')}${b('speed', 'ความเร็วลดลง (กทม.)')}${b('monthly', 'รายเดือน (พัทยา)')}</div>`;
 }
 function districtSwitch(key) {
   return `<div class="metric-switch time-districts" role="group" aria-label="เลือกเขต">${SPEED_DISTRICTS.map(d =>
@@ -183,6 +183,41 @@ function speedBody(sp, districtKey, theme) {
     ${tail}`;
 }
 
+/* ---------- monthly counts at Pattaya City's intersections (T-35) ---------- */
+function monthlyBody(mo, theme) {
+  if (!mo || mo.status === 'loading' || mo.status === 'idle') return message('กำลังอ่านปริมาณรถรายเดือน');
+  if (mo.status === 'error') return message('อ่านไฟล์ปริมาณรถรายเดือนไม่สำเร็จในขณะนี้ ส่วนอื่นของหน้ายังใช้ได้', true);
+  const p = mo.data.pattaya, meta = p.meta || {}, src = meta.source || {};
+  const shown = [...p.years].reverse().find(y => y.steady.length) || null;
+  const title = `<p class="time-title"><strong>ปริมาณรถที่ทางแยกรายเดือน เมืองพัทยา</strong>${shown ? ` <span>${esc(`· ปี ${be(shown.year)} · ${num(shown.steady.length)} แยก`)}</span>` : ''}</p>`;
+  const notCounted = meta.notCounted || {};
+  const zero = `<p class="chart-caption">${esc(`ค่า 0 ในตารางของเมืองพัทยาคือเดือนที่ไม่ได้นับ แสดงเป็น “ไม่ได้นับ” ไม่ใช่ 0 · เจ้าของยืนยัน ${thaiDate(notCounted.decidedOn)} · ยังไม่มีเอกสารของเมืองพัทยาระบุ · เดือนที่นับแล้วก็ยังไม่ยืนยันว่านับเต็มเดือน`)}</p>`;
+  const rule = `<p class="chart-caption">${esc('ใช้เฉพาะแยกที่นับครบ 12 เดือนในปีนั้น และทุกเดือนอยู่ระหว่างสองในสามถึงหนึ่งเท่าครึ่งของเดือนกลางของแยก · แต่ละแยกเทียบกับเดือนเฉลี่ยของตัวเอง ไม่รวมข้ามปี')}</p>`;
+  const years = [...p.years].reverse().map(y => `<p class="chart-caption">${esc([`ปี ${be(y.year)}`, `มีค่า ${num(y.counted)} จาก ${num(y.rows)} แยก`, `นับครบ 12 เดือน ${num(y.complete)} แยก`, `ใช้ ${num(y.steady.length)} แยก`,
+    ...(y.complete && !y.steady.length ? [`ทุกแยกที่นับครบมีเดือนที่ต่างจากเดือนกลางเกิน ${num1(STEADY)} เท่า น่าจะนับไม่เต็มเดือน (การตีความ)`] : [])].join(' · '))}</p>`).join('');
+  const source = `<p class="chart-source">${esc(`ที่มา ${src.provider || 'เมืองพัทยา'} · ${src.title || ''} · ${src.license || ''} · ตรวจ ${thaiDate(src.checked)}`)}</p>`;
+  if (!shown) return `${title}${message('ยังไม่มีแยกที่นับครบ 12 เดือนและใช้ได้')}${years}${zero}${rule}${source}`;
+  const family = FAMILIES.anomaly;
+  const dev = index => (index - 1) * 100;
+  const all = [...shown.steady.flatMap(r => r.months.map(m => dev(m.index))), ...shown.medianIndex.map(dev)];
+  const span = Math.max(1, Math.ceil(Math.max(...all.map(Math.abs))));
+  const say = (d, of) => (Math.abs(d) < 0.5 ? `เท่าเดือนเฉลี่ย${of}` : `${d > 0 ? 'สูงกว่า' : 'ต่ำกว่า'}เดือนเฉลี่ย${of} ${num(Math.round(Math.abs(d)))}%`);
+  const cell = (d, text) => `<td style="background-color:${family.lut[20 + Math.round((20 * d) / span)]}" data-cell><span class="sr-only">${esc(text)}</span></td>`;
+  const medianLabel = `มัธยฐาน ${num(shown.steady.length)} แยก`;
+  const rows = shown.steady.map(r => `<tr><th scope="row" title="${esc(r.name)}">${esc(r.name)}</th>${r.months.map(m =>
+    cell(dev(m.index), `${r.name} · ${MONTHS_TH[m.month]} ${be(shown.year)} · ${num(m.value)} คัน · ${say(dev(m.index), 'ของแยก')}`)).join('')}</tr>`).join('')
+    + `<tr class="is-summary"><th scope="row">มัธยฐาน<span class="sr-only"> ${esc(`${num(shown.steady.length)} แยก`)}</span></th>${shown.medianIndex.map((v, m) => cell(dev(v), `${medianLabel} · ${MONTHS_TH[m]} ${be(shown.year)} · ${say(dev(v), '')}`)).join('')}</tr>`;
+  const order = shown.medianIndex.map((v, m) => ({m, v})).sort((a, b) => b.v - a.v);
+  const top = order[0], low = order.at(-1);
+  return `${title}
+    <div class="time-figure"><table class="time-grid month-grid is-named"><caption class="sr-only">${esc(`ปริมาณรถที่ทางแยกของเมืองพัทยา ปี ${be(shown.year)} แต่ละเดือนเทียบกับเดือนเฉลี่ยของแยกนั้น`)}</caption>
+      <thead><tr><th scope="col"><span class="sr-only">ทางแยก</span></th>${MONTHS_TH.map(m => `<th scope="col">${esc(m)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>${READOUT}</div>
+    ${legend(family, [`ต่ำกว่า ${num(span)}%`, 'เท่าเดือนเฉลี่ย', `สูงกว่า ${num(span)}%`], 'เทียบเดือนเฉลี่ยของแยกนั้นในปีเดียวกัน', {}, {theme})}
+    <p class="time-summary">${esc(`${medianLabel} · สูงสุด ${MONTHS_TH[top.m]} · ${say(dev(top.v), '')}`)}</p>
+    <p class="time-summary">${esc(`${medianLabel} · ต่ำสุด ${MONTHS_TH[low.m]} · ${say(dev(low.v), '')}`)}</p>
+    ${zero}${rule}${years}${source}`;
+}
+
 /**
  * Wire the switches, the retry and the readout. Events: {type: 'time-source' | 'time-district' | 'time-retry', id}.
  * The readout shows a cell's own text (its screen-reader text, already in English on the English page).
@@ -201,21 +236,23 @@ function bind(element, select) {
 }
 
 /**
- * Render the time view. model = {source: 'accidents' | 'speed', district: key, accidents: {status, data}, speed:
- * {status, data}} (data from js/time-patterns.js).
+ * Render the time view. model = {source: 'accidents' | 'speed' | 'monthly', district: key, accidents: {status, data},
+ * speed: {status, data}, monthly: {status, data}} (data from js/time-patterns.js).
  */
 export function renderTimeView(element, model, select = () => {}, {theme = 'light'} = {}) {
-  const source = model.source === 'speed' ? 'speed' : 'accidents';
-  const body = source === 'speed' ? speedBody(model.speed, model.district, theme) : accidentBody(model.accidents, theme);
+  const source = ['speed', 'monthly'].includes(model.source) ? model.source : 'accidents';
+  const body = source === 'speed' ? speedBody(model.speed, model.district, theme)
+    : source === 'monthly' ? monthlyBody(model.monthly, theme) : accidentBody(model.accidents, theme);
   element.innerHTML = `${sourceSwitch(source)}${source === 'speed' ? districtSwitch(model.district) : ''}${body}`;
   bind(element, select);
-  // The district chips scroll sideways on a phone: keep the chosen one in view, measured after the page's English has
-  // replaced the names (a frame later: the translation runs on the mutation, before the next frame).
-  const row = element.querySelector('.time-districts');
-  if (row && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
-    const chosen = row.querySelector('[aria-pressed="true"]');
-    if (!chosen || row.scrollWidth <= row.clientWidth) return;
-    const c = chosen.getBoundingClientRect(), r = row.getBoundingClientRect();
-    if (c.left < r.left || c.right > r.right) row.scrollLeft += c.left - r.left - 8;
+  // The source and district chips scroll sideways on a phone: keep the chosen ones in view, measured after the page's
+  // English has replaced the names (a frame later: the translation runs on the mutation, before the next frame).
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
+    for (const row of element.querySelectorAll('.time-sources, .time-districts')) {
+      const chosen = row.querySelector('[aria-pressed="true"]');
+      if (!chosen || row.scrollWidth <= row.clientWidth) continue;
+      const c = chosen.getBoundingClientRect(), r = row.getBoundingClientRect();
+      if (c.left < r.left || c.right > r.right) row.scrollLeft += c.left - r.left - 8;
+    }
   });
 }
