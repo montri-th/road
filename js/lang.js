@@ -76,3 +76,10 @@ export function registerDataNames(state) {
   for (const k of Object.keys(d.traffic || {})) for (const r of d.traffic[k] || []) add(r.n);
   keepThai([...thai]);
 }
+
+/** Names read after the first screen (the Pattaya intersections of the monthly view, 0.6.1) stay as the source writes them. */
+export function keepThaiNames(list) {
+  if (LANG !== 'en') return;
+  keepThai([...new Set((list || []).filter(v => v && /[ก-๙]/.test(v)))]);
+}
+

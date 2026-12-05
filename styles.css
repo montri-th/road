@@ -506,9 +506,9 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 .chart { flex: 1; min-height: 90px; overflow: auto; padding-right: 4px; }
 .chart-caption { font-size: 12px; color: var(--text-metadata); margin-bottom: 8px; }
 .metric-switch { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
-/* The five district chips stay on one line and scroll sideways on a phone (0.6.0). */
-.metric-switch.time-districts { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
-.metric-switch.time-districts .chip-button { flex: 0 0 auto; }
+/* The source and district chips of the time view stay on one line each and scroll sideways on a phone (0.6.0, 0.6.1). */
+.metric-switch.time-districts, .metric-switch.time-sources { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+.metric-switch.time-districts .chip-button, .metric-switch.time-sources .chip-button { flex: 0 0 auto; }
 .chip-button { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px; font-size: 12px; border-radius: 999px; background: var(--surface-raised); border-color: var(--border-hairline); }
 .chip-button:hover { background: var(--surface-alt); }
 .chip-button[aria-pressed="true"] { border-color: var(--map-selected-stroke); background: var(--surface-alt); font-weight: 600; }
@@ -555,6 +555,13 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 /* table-layout: fixed takes the column widths from the first row: the label column is set on the header row. */
 .time-grid thead th:first-child { width: 36px; }
 .time-grid.month-grid thead th:first-child { width: 42px; }
+/* The Pattaya monthly grid names its rows (intersections): a wider label column, cut with an ellipsis, the full name in its title. */
+.time-grid.month-grid.is-named thead th:first-child { width: 24%; }
+@media (max-width: 480px) { .time-grid.month-grid.is-named thead th:first-child { width: 20%; } }
+/* A month label may run a pixel into the spacing beside it rather than lose a letter (“May” on a phone). */
+.time-grid.month-grid thead th { overflow: visible; }
+.time-grid.is-named tbody th { overflow: hidden; text-overflow: ellipsis; }
+.time-grid tr.is-summary th { font-weight: 600; color: var(--text-primary); }
 .time-grid tbody th { padding: 0 4px 0 0; text-align: left; }
 .time-grid td { height: 18px; padding: 0; border: 0; border-radius: 2px; }
 .time-grid .dp-start { border-left: 3px solid transparent; background-clip: padding-box; }

@@ -103,6 +103,17 @@ ATTACHED = {
     'exat_plaza': ('Traffic_EXAT_PlazaFY2568_20261204.json', 'e3c77babafb2a522f5464b8d14ef8330e42a713da2498b5573a2dade4d77b477'),
 }
 PATTAYA_OSM = 'pattaya-osm-lines-20261204.json'
+# T-35 (traffic plan v1.5): Pattaya City's counts per intersection and month, 2567–2568 (Pattaya Data Platform, Open Data
+# Common), one of the files attached for 29_TRAFFIC_SOURCES (its SHA-256 from Pattaya_Road_SHA256_20261204.txt). A zero is
+# a month not counted (owner 2026-12-06 00:15, VERBATIM “แปลว่าไม่ได้นับ”; plan D-07, F-21): written null with that reason,
+# never 0. Years are CE in the file (2567 → 2024), as js/temporal.js reads them.
+PATTAYA_TRAFFIC = ('Pattaya_Road_TrafficCombined_20261204.csv', 'ae850f9b224ccde1356d6d94e36e92a8be0d6ec6b81727be42bdc85d83bcc255')
+PATTAYA_TRAFFIC_SOURCE = {
+    'id': 'SRC-PTY-TRAFFIC', 'title': 'ชุดข้อมูลปริมาณรถ (รายแยก × เดือน ปี 2567–2568)', 'provider': 'สำนักช่าง เมืองพัทยา · ฝ่ายระบบการจราจร',
+    'url': 'https://data.pattaya.go.th/dataset/112', 'license': 'Open Data Common (ตาม Pattaya Data Platform)', 'checked': '2026-12-04',
+}
+PATTAYA_NOT_COUNTED = {'meaning': 'ไม่ได้นับ', 'evidence': 'Owner-stated', 'decidedOn': '2026-12-06',
+                       'note': 'เจ้าของเดโมยืนยันว่าค่า 0 คือเดือนที่ไม่ได้นับ ยังไม่มีเอกสารของเมืองพัทยาระบุ · เดือนที่นับแล้วก็ยังไม่ยืนยันว่านับเต็มเดือน'}
 PATTAYA_SOURCE_ID = 'SRC-ROAD-PATTAYA-EVIDENCE-20261204'
 PATTAYA_OSM_SOURCE_ID = 'SRC-ROAD-OSM-PATTAYA-20261124'
 # The evidence rows that name the maintainer: Pattaya City or its สำนักช่าง (the unit of the city's own documents).
@@ -456,6 +467,35 @@ def positive(v):
 
 
 # ---------- build ----------
+
+def pattaya_monthly(path, check):
+    """T-35: Pattaya City's monthly counts per intersection → rows with a CE year's twelve months (null = not counted)."""
+    with open(path, encoding='utf-8-sig', newline='') as fh:
+        rows = list(csv.DictReader(fh))
+    check(len(rows) == 744 and all(r['unit'] == 'คัน' for r in rows), f'{PATTAYA_TRAFFIC[0]}: 744 rows, every count in คัน')
+    by, zeros = {}, 0
+    for r in rows:
+        year, month, value = int(r['calendar_year']) - 543, int(r['month_id']), int(r['vehicle_volume'])
+        x = by.setdefault(r['intersection_id'], {'id': r['intersection_id'], 'names': {}, 'years': {}})
+        x['names'].setdefault(year, []).append(clean(r['intersection_name']))
+        months = x['years'].setdefault(year, [False] * 12)
+        check(1 <= month <= 12 and months[month - 1] is False, f'{PATTAYA_TRAFFIC[0]}: one row per intersection, year and month ({r["intersection_id"]} {year}-{month})')
+        zeros += value == 0
+        months[month - 1] = value if value > 0 else None
+    out = []
+    for x in sorted(by.values(), key=lambda x: x['id']):
+        years = sorted(x['years'])
+        check(all(v is not False for y in years for v in x['years'][y]), f'{PATTAYA_TRAFFIC[0]}: intersection {x["id"]} has all twelve months of each year')
+        latest = Counter(x['names'][years[-1]]).most_common(1)[0][0]
+        row = {'id': x['id'], 'name': latest, 'years': {str(y): x['years'][y] for y in years}}
+        # 6505 is named Soi 16 … Soi 27 month by month in 2567 (one name in 2568): the latest year's name stands, the others are kept.
+        others = sorted({n for y in years for n in x['names'][y]} - {latest})
+        if others:
+            row['otherNames'] = others
+        out.append(row)
+    years = sorted({y for x in by.values() for y in x['years']})
+    return {'rows': out, 'zeros': zeros, 'years': years}
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -1712,6 +1752,21 @@ def main():
     }
     assert all([c['column'] for c in tc_meta['series'][k]['classes']] == VC_COLUMNS[k] for k in tc_rows), 'classes follow VC_COLUMNS'
     sizes['traffic-classes.json'] = write_json('traffic-classes.json', {'meta': tc_meta, 'rows': tc_rows})
+    # T-35: monthly counts the page folds into a month index (js/time-patterns.js), read when the time view opens them.
+    pty_path = raw_dir / PATTAYA_TRAFFIC[0]
+    pty_sha = sha256_file(pty_path)
+    check(pty_sha == PATTAYA_TRAFFIC[1], f'{PATTAYA_TRAFFIC[0]} SHA-256 equals Pattaya_Road_SHA256_20261204.txt ({PATTAYA_TRAFFIC[1][:12]}…)')
+    ptm = pattaya_monthly(pty_path, check)
+    check(ptm['zeros'] == 456 and len(ptm['rows']) == 31 and ptm['years'] == [2024, 2025],
+          f'{PATTAYA_TRAFFIC[0]}: 31 intersections, 2567–2568, {ptm["zeros"]} zero months written as not counted (null)')
+    raw_meta['pattaya_traffic'] = {'file': PATTAYA_TRAFFIC[0], 'sha256': pty_sha, 'sourceId': '29_TRAFFIC_SOURCES', 'checkedAgainstSheet': True}
+    sizes['traffic-monthly.json'] = write_json('traffic-monthly.json', {
+        'meta': {'plan': 'docs/traffic-plan/plan.json (T-35)', 'row': '{id, name, years: {CE year: twelve monthly counts, null = not counted}}'},
+        'pattaya': {'meta': {'source': {**PATTAYA_TRAFFIC_SOURCE, 'file': PATTAYA_TRAFFIC[0], 'sha256': pty_sha},
+                             'unit': 'คันต่อเดือน', 'boundary': 'ทางแยกในเมืองพัทยาที่ตารางนับ', 'years': ptm['years'],
+                             'intersections': len(ptm['rows']), 'values': 744, 'notCounted': {**PATTAYA_NOT_COUNTED, 'zeros': ptm['zeros']}},
+                    'rows': ptm['rows']},
+    })
     if not BMA_MAP_PUBLISHED:
         # 0.4.2: a path a release removes is still answered for days by Cloudflare Pages from an earlier deployment
         # (found 2026-12-05: HIT, s-maxage=604800, the 0.3.0 lines), so the withheld path holds a placeholder with no
