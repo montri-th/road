@@ -132,3 +132,43 @@ test('the traffic rows the panel reads by rank are the rows of road.json (T-02 k
     assert.ok(classes.rows[k].every(([rank, v]) => ref[rank - 1].rank === rank && ref[rank - 1].v === v), k);
   }
 });
+
+// ---- T-11: rankings by share inside one series ----
+import { rankByShare, quantile, hasMotorcycle } from '../js/mix.js';
+
+test('quantile: the nearest rank, the lower one', () => {
+  assert.equal(quantile([5, 1, 4, 2, 3, 6, 7, 8, 9, 10], 0.1), 1);
+  assert.equal(quantile([5, 1, 4, 2, 3, 6, 7, 8, 9, 10, 11], 0.1), 2);
+  assert.equal(quantile([3], 0.1), 3);
+  assert.equal(quantile([], 0.1), null);
+  assert.equal(quantile([null, 4, NaN, 2], 0.5), 2);
+});
+
+const ranking = (k, key) => {
+  const rows = road.traffic[k];
+  const byRank = new Map(classes.rows[k].map(r => [r[0], r.slice(2)]));
+  const cut = quantile(rows.map(r => r.v), 0.1);
+  return {cut, total: rows.length, ...rankByShare(rows, {info: info[k], cellsFor: rank => byRank.get(rank) || null, key, cut})};
+};
+
+test('a share ranking is repeatable, sorted, cut at the series’ 10th percentile and counts every row once', () => {
+  for (const k of ['doh', 'drr', 'exat']) {
+    const a = ranking(k, 'heavy'), b = ranking(k, 'heavy');
+    assert.deepEqual(a.rows.map(r => r.rank), b.rows.map(r => r.rank), `${k}: same order twice`);
+    assert.ok(a.rows.every((r, i) => i === 0 || a.rows[i - 1].share > r.share || (a.rows[i - 1].share === r.share && a.rows[i - 1].v >= r.v)), `${k}: highest share first, ties by volume`);
+    assert.ok(a.rows.every(r => r.v >= a.cut), `${k}: nothing below the cut`);
+    assert.equal(a.rows.length + a.missing + a.below, a.total, `${k}: ranked + without classes + below the cut = the series`);
+    assert.ok(a.rows.every(r => r.share >= 0 && r.share <= 1), `${k}: shares in 0–1`);
+  }
+});
+
+test('never across series: a ranking holds only its own series’ rows; EXAT has no motorcycle ranking', () => {
+  const doh = ranking('doh', 'motorcycle');
+  assert.ok(doh.rows.every(r => road.traffic.doh[r.rank - 1] === undefined || road.traffic.doh[r.rank - 1].v === r.v));
+  assert.ok(doh.rows.every(r => !r.id || r.id.startsWith('ROADOBS:DOH:')), 'DOH records only');
+  assert.equal(hasMotorcycle(info.exat), false);
+  const exat = ranking('exat', 'motorcycle');
+  assert.equal(exat.rows.length, 0);
+  assert.equal(exat.missing + exat.below, exat.total);
+  assert.equal(hasMotorcycle(info.drr), true);
+});

@@ -10,6 +10,7 @@
  * Every mark is a real <button> (keyboard and screen readers get the same actions). Clicks emit {type, id}.
  */
 import {buildCountClasses, classify, FAMILIES} from './scales.js';
+import {pct} from './mix.js';
 
 const NUMBER = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 0});
 const DECIMAL = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 1});
@@ -21,11 +22,62 @@ function empty(element, message) {
   element.innerHTML = `<div class="chart-empty"><p>${esc(message)}</p></div>`;
 }
 
-function trafficBars(element, {rows, meta, series, selectedId, fillFor, labelFor}, select) {
+/** The series switcher: one series at a time, never two agencies on one axis. */
+const seriesSwitcher = (meta, series) => `<div class="metric-switch" role="group" aria-label="เลือกชุดปริมาณจราจร">${Object.keys(meta.all || {}).map(k => `<button type="button" class="chip-button" data-series="${k}" aria-pressed="${k === series}">${esc(meta.all[k].label || k)} · ${esc(String(meta.all[k].year || ''))}</button>`).join('')}</div>`;
+
+/** T-11: rank by volume, or by the heavy or motorcycle share inside the chosen series (never across series). */
+const RANK_LABEL = {volume: 'ปริมาณรถ', heavy: 'รถหนักมากที่สุด', motorcycle: 'จักรยานยนต์มากที่สุด'};
+function rankSwitch(rank = {}) {
+  const ready = rank.state === 'ready';
+  const note = rank.state === 'loading' ? '<span class="hint">กำลังโหลดประเภทรถ</span>' : rank.state === 'failed' ? '<span class="hint">ไม่แสดงประเภทรถ</span>' : '';
+  return `<div class="metric-switch" role="group" aria-label="เรียงอันดับตาม">${Object.keys(RANK_LABEL).map(k => `<button type="button" class="chip-button" data-rank="${k}" aria-pressed="${(rank.by || 'volume') === k}"${k !== 'volume' && !ready ? ' disabled' : ''}>${RANK_LABEL[k]}</button>`).join('')}${note}</div>`;
+}
+
+function bindTraffic(element, select) {
+  element.querySelectorAll('[data-section]').forEach(b => b.addEventListener('click', () => { if (b.dataset.section) select({type: 'section', id: b.dataset.section}); }));
+  element.querySelectorAll('[data-series]').forEach(b => b.addEventListener('click', () => select({type: 'series', id: b.dataset.series})));
+  element.querySelectorAll('[data-rank]').forEach(b => b.addEventListener('click', () => { if (!b.disabled) select({type: 'rank', id: b.dataset.rank}); }));
+}
+
+/**
+ * T-11: the records with the highest heavy (or motorcycle) share inside the chosen series, the first 30 of N. Bar length
+ * is the percentage on a fixed 0–100 track (not relative to the top row); one fill, carrying no value of its own; the
+ * low-volume cut and the records without classes are said under the chart.
+ */
+function shareBars(element, {rows, meta, series, selectedId, labelFor, rank}, select) {
+  const word = rank.by === 'heavy' ? 'รถหนัก' : 'จักรยานยนต์';
+  const unit = meta.unit || 'คัน/วัน';
+  const head = `${seriesSwitcher(meta, series)}${rankSwitch(rank)}`;
+  if (rank.by === 'motorcycle' && !rank.has) {
+    element.innerHTML = `${head}<div class="chart-empty"><p>ตารางของชุดนี้ไม่มีประเภทจักรยานยนต์</p></div>`;
+    bindTraffic(element, select); return;
+  }
+  if (!rows.length) {
+    element.innerHTML = `${head}<div class="chart-empty"><p>ไม่มีระเบียนที่มีประเภทรถในตัวกรองนี้</p></div>`;
+    bindTraffic(element, select); return;
+  }
+  const what = rank.by === 'heavy' ? 'สัดส่วนรถหนัก ไม่รวมจักรยานยนต์' : 'สัดส่วนจักรยานยนต์ของรถทุกประเภทที่แหล่งนับ';
+  const fill = rank.by === 'heavy' ? 'var(--series-5-fill)' : 'var(--border-emphasis)';
+  element.innerHTML = `${head}<p class="chart-caption"><span>${esc(meta.label || '')}</span> <span>${meta.fiscal ? 'ปีงบประมาณ' : 'ปี'} ${esc(String(meta.year || ''))}</span> · <span>${what}</span> · <span>${rank.n > rows.length ? `${num(rows.length)} แรกจาก ${num(rank.n)}` : num(rank.n)} อันดับในตัวกรอง</span>${meta.url ? ` · <a class="source-link" href="${esc(meta.url)}" target="_blank" rel="noopener">แหล่ง</a>` : ''}</p>
+    <ol class="chart-bars">${rows.map((r, i) => {
+      const pressed = r.id && r.id === selectedId;
+      const label = labelFor(r);
+      return `<li><button type="button" class="bar-row${pressed ? ' is-selected' : ''}${r.id ? '' : ' is-unmapped'}" data-section="${esc(r.id || '')}" aria-pressed="${Boolean(pressed)}"${r.id ? '' : ' disabled'}
+        aria-label="อันดับ ${i + 1} ${esc(label)}: ${word} ${esc(pct(r.share))}${r.id ? ' กดเพื่อดูช่วงทางนี้' : ' ยังไม่มีแนวเส้นที่จับคู่ได้'}">
+        <span class="bar-rank data-number" aria-hidden="true">${num(i + 1)}</span>
+        <span class="bar-label">${esc(label)}</span>
+        <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:${Math.max(1, Math.min(100, r.share * 100)).toFixed(1)}%;background:${fill}"></span></span>
+        <span class="bar-value" aria-hidden="true"><b class="data-number">${esc(pct(r.share))}</b><small>${word}</small></span></button></li>`;
+    }).join('')}</ol>
+    <p class="chart-legend"><span>ไม่นับระเบียนที่ปริมาณต่ำกว่าเปอร์เซ็นไทล์ที่ 10 ของชุด</span>${Number.isFinite(rank.cut) ? ` <span>(ต่ำกว่า ${num(rank.cut)} ${esc(unit)})</span>` : ''}${rank.missing ? ` · <span>${num(rank.missing)} ระเบียนไม่มีข้อมูลประเภทรถ</span>` : ''} · <span>ความยาวแท่งตามร้อยละ 0–100</span> · <span>เรียงภายในชุดนี้ ไม่เทียบข้ามชุด</span></p>`;
+  bindTraffic(element, select);
+}
+
+function trafficBars(element, {rows, meta, series, selectedId, fillFor, labelFor, rank = {}}, select) {
   if (!rows.length) { empty(element, 'ไม่มีช่วงทางใช้มากของชุดนี้ในตัวกรอง'); return; }
   const max = Math.max(1, ...rows.map(r => r.v));
   const unit = meta.unit || 'คัน/วัน';
-  const switcher = `<div class="metric-switch" role="group" aria-label="เลือกชุดปริมาณจราจร">${Object.keys(meta.all || {}).map(k => `<button type="button" class="chip-button" data-series="${k}" aria-pressed="${k === series}">${esc(meta.all[k].label || k)} · ${esc(String(meta.all[k].year || ''))}</button>`).join('')}</div>`;
+  const switcher = `${seriesSwitcher(meta, series)}${rankSwitch(rank)}`;
   element.innerHTML = `${switcher}<p class="chart-caption">${esc(meta.label || '')} ${meta.fiscal ? 'ปีงบประมาณ' : 'ปี'} ${esc(String(meta.year || ''))} · ${esc(unit)} ตามตาราง · ${meta.total > rows.length ? `${num(rows.length)} แรกจาก ${num(meta.total)}` : num(rows.length)} อันดับในตัวกรอง${meta.url ? ` · <a class="source-link" href="${esc(meta.url)}" target="_blank" rel="noopener">แหล่ง</a>` : ''}</p>
     <ol class="chart-bars">${rows.map(r => {
       const pressed = r.id && r.id === selectedId;
@@ -39,8 +91,7 @@ function trafficBars(element, {rows, meta, series, selectedId, fillFor, labelFor
         <span class="bar-value" aria-hidden="true"><b class="data-number">${num(r.v)}</b><small>${esc(unit)}</small></span></button></li>`;
     }).join('')}</ol>
     <p class="chart-legend">สีตามค่าในชุดนี้ (LDS activity 41 ระดับ สเกลลอการิทึม ค่าต่ำสุด–สูงสุดของ ${num(meta.rows || rows.length)} อันดับ) · ความยาวแท่งตามค่าจริง · ${esc(meta.note || '')}</p>`;
-  element.querySelectorAll('[data-section]').forEach(b => b.addEventListener('click', () => { if (b.dataset.section) select({type: 'section', id: b.dataset.section}); }));
-  element.querySelectorAll('[data-series]').forEach(b => b.addEventListener('click', () => select({type: 'series', id: b.dataset.series})));
+  bindTraffic(element, select);
 }
 
 function agencyBars(element, groups) {
@@ -91,6 +142,7 @@ export function renderInsightChart({elementId, view = 'traffic', traffic = {}, g
   try {
     if (view === 'agencies') agencyBars(element, groups);
     else if (view === 'length') lengthBars(element, measures, measuresMeta);
+    else if (traffic.rank?.by && traffic.rank.by !== 'volume') shareBars(element, traffic, select);
     else trafficBars(element, traffic, select);
   } catch (error) {
     console.error('CityMETER Road chart could not render:', error);
