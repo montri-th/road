@@ -1,0 +1,141 @@
+// Time patterns read from production when opened (traffic plan T-31). Every answer here is synthetic: no result of
+// CityMETER production is stored in this repository (T-31 acceptance, checked by the last test).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  observedRanges, isObserved, gaps, seriesMonths, yearHalves, accidentGrid, loadAccidentPattern, monthStartMs,
+  ACCIDENT_CODE, CITYMETER_API, steadyYear, STEADY,
+} from '../js/time-patterns.js';
+import { bangkokParts } from '../js/temporal.js';
+import { REPORT_KINDS } from '../js/map-layers.js';
+
+const H = 3600e3;
+
+test('coverage: observed spans merge where they touch; a month counts only when all of it is observed', () => {
+  const cov = [{fromMs: 10, toMs: 20, state: 'observed'}, {fromMs: 20, toMs: 30, state: 'observed'}, {fromMs: 30, toMs: 40, state: 'not_loaded'}];
+  assert.deepEqual(observedRanges(cov), [[10, 30]]);
+  assert.equal(isObserved(observedRanges(cov), 12, 30), true);
+  assert.equal(isObserved(observedRanges(cov), 25, 35), false);
+  assert.deepEqual(gaps([...cov, {fromMs: 40, toMs: 50, state: 'partial'}]), [{state: 'not_loaded', fromMs: 30, toMs: 40}, {state: 'partial', fromMs: 40, toMs: 50}]);
+  const aug = monthStartMs(2026, 7), sep = monthStartMs(2026, 8), oct = monthStartMs(2026, 9);
+  const months = seriesMonths({
+    bins: [{startMs: aug, covered: true, counts: {accident: 9}}, {startMs: sep, covered: true, counts: {accident: 4}}],
+    coverage: [{fromMs: aug, toMs: sep, state: 'observed'}, {fromMs: sep, toMs: sep + 20 * 24 * H, state: 'not_loaded'}, {fromMs: sep + 20 * 24 * H, toMs: oct, state: 'partial'}],
+  });
+  assert.deepEqual(months, [{year: 2026, month: 7, observed: true, value: 9}, {year: 2026, month: 8, observed: false, value: null}],
+    'a month with a not-loaded stretch has no value, never its partial count');
+});
+
+test('Bangkok month starts and year halves stay under production’s 5,000 hourly bins', () => {
+  assert.deepEqual(bangkokParts(monthStartMs(2025, 0)), {year: 2025, month: 0, day: 1, weekday: 2, hour: 0});
+  assert.equal(monthStartMs(2025, 12), monthStartMs(2026, 0));
+  for (const year of [2024, 2025]) {
+    const [[a, b], [c, d]] = yearHalves(year);
+    assert.equal(b, c);
+    assert.equal(a, monthStartMs(year, 0));
+    assert.equal(d, monthStartMs(year + 1, 0));
+    assert.ok((b - a) / H <= 4416 && (d - c) / H <= 4416);
+  }
+});
+
+/** A synthetic production: reports from 2020; observed to 2023-09-01, not loaded for 20 days, partial after. */
+function fakeProduction() {
+  const first = monthStartMs(2020, 0), cut = monthStartMs(2023, 8), feed = cut + 20 * 24 * H;
+  const coverage = (from, to) => [[first, cut, 'observed'], [cut, feed, 'not_loaded'], [feed, Infinity, 'partial']]
+    .map(([a, b, state]) => ({fromMs: Math.max(a, from), toMs: Math.min(b, to), state})).filter(s => s.fromMs < s.toMs);
+  const calls = [];
+  const get = async url => {
+    calls.push(url);
+    if (url === `${CITYMETER_API}/trafficIncident/status`) return {value: {firstEventAt: '2020-01-01T00:43:38+07:00', years: [2023, 2022, 2021, 2020]}};
+    const q = new URL(url).searchParams;
+    assert.equal(q.get('typeCodes'), String(ACCIDENT_CODE), 'accident reports only');
+    assert.equal(q.get('level'), 'COUNTRY');
+    const from = Number(q.get('from')), to = Number(q.get('to')), bins = [];
+    if (q.get('bin') === 'MONTH') {
+      for (let y = 2020, m = 0; monthStartMs(y, m) < to; m === 11 ? (y++, m = 0) : m++) {
+        // December is the busiest month every year; in November 2022 the reports triple (a new reporter, not a season);
+        // trafficjam reports are counted by production but never read here.
+        const accident = m === 11 ? 140 : y === 2022 && m === 10 ? 300 : 100;
+        bins.push({startMs: monthStartMs(y, m), covered: true, counts: {accident, trafficjam: 5000}});
+      }
+    } else {
+      assert.equal(q.get('bin'), 'HOUR');
+      assert.ok((to - from) / H <= 5000, 'never more than production’s limit');
+      for (let t = from; t < to; t += H) {
+        const p = bangkokParts(t);
+        bins.push({startMs: t, covered: true, counts: {accident: p.hour === 18 ? 3 : p.hour === 2 && p.day === 1 ? 1 : 0, trafficjam: 40}});
+      }
+    }
+    return {value: {bins, coverage: coverage(from, to), provenance: {provider: 'iTIC', transport: 'Longdo'}}};
+  };
+  return {get, calls};
+}
+
+test('steady years: every month within two-thirds to one and a half times the year’s median month', () => {
+  const year = values => ({months: values.map((value, month) => ({month, value}))});
+  assert.equal(STEADY, 1.5);
+  assert.equal(steadyYear(year([100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 150])), true, 'one and a half times the median is steady');
+  assert.equal(steadyYear(year([100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 151])), false);
+  assert.equal(steadyYear(year([66, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100])), false);
+  assert.equal(steadyYear(year(new Array(12).fill(0))), false, 'a year with no report has no pattern');
+});
+
+test('accident reports: month index of steady complete years, 7×24 of the latest one, two hourly requests', async () => {
+  const {get, calls} = fakeProduction();
+  const r = await loadAccidentPattern(get, {now: Date.UTC(2024, 2, 15)});
+  assert.deepEqual(r.months.years.map(y => y.year), [2020, 2021]);
+  assert.deepEqual(r.months.unsteady, [2022], 'a year whose reports triple in a month is listed apart');
+  assert.deepEqual(r.months.skipped.map(s => s.year), [2023, 2024], 'years with a month not observed are skipped');
+  assert.deepEqual(r.months.skipped[0].missing, [8, 9, 10, 11]);
+  const dec = r.months.years[1].months[11].index, jan = r.months.years[1].months[0].index;
+  assert.ok(Math.abs(dec / jan - 1.4) < 1e-9, 'each year against its own average month');
+  assert.equal(r.year, 2021, 'the 7×24 reads the latest steady complete year');
+  assert.equal(r.yearSteady, true);
+  assert.ok(calls.filter(u => u.includes('bin=HOUR')).every(u => new URL(u).searchParams.get('from') >= String(monthStartMs(2021, 0))));
+  assert.equal(calls.filter(u => u.includes('bin=HOUR')).length, 2);
+  assert.equal(r.hours, 8760);
+  // 3 reports at 18:00 every day, 1 at 02:00 on the first of each month, none otherwise.
+  assert.equal(r.total, 3 * 365 + 12, 'accident reports only: the 40 trafficjam reports an hour are not added');
+  assert.equal(r.grid[0][18].state, 'measured', '52 Mondays × 3 reports');
+  assert.equal(r.grid.reduce((s, day) => s + day[2].count, 0), 12);
+  assert.ok(r.grid.some(day => day[2].state === 'thin'), 'a few reports in a cell: below 30, drawn as an outline');
+  assert.deepEqual(r.grid[0][3], {hours: 52, count: 0, state: 'none'}, 'covered hours with no report');
+  assert.deepEqual(r.gaps.map(g => g.state), ['not_loaded', 'partial']);
+  assert.deepEqual(r.provenance, {provider: 'iTIC', transport: 'Longdo'});
+});
+
+test('accident grid: an hour outside the observed coverage is not covered and adds nothing', () => {
+  const t0 = monthStartMs(2025, 0);
+  const bins = [0, 1, 2].map(i => ({startMs: t0 + i * H, covered: true, counts: {accident: 50}}));
+  const r = accidentGrid([{bins, coverage: [{fromMs: t0, toMs: t0 + 2 * H, state: 'observed'}, {fromMs: t0 + 2 * H, toMs: t0 + 3 * H, state: 'partial'}]}]);
+  assert.equal(r.total, 100);
+  assert.equal(r.hours, 2);
+  assert.equal(r.grid[2][2].state, 'notCovered', 'partial coverage is not used');
+  assert.equal(r.grid[2][0].state, 'measured');
+});
+
+test('the accident code is the reports layer’s', () => {
+  assert.equal(ACCIDENT_CODE, REPORT_KINDS.accident.code);
+});
+
+test('no answer of production is stored in the repository', () => {
+  const root = new URL('..', import.meta.url).pathname;
+  const signs = [/"intersectionCount"\s*:/, /"isSchoolOpen"\s*:/, /"counts"\s*:\s*\{\s*"accident"/, /"firstPolledAt"\s*:/];
+  const hits = [];
+  const walk = dir => {
+    for (const name of readdirSync(dir)) {
+      if (['node_modules', '.git', 'handoff'].includes(name)) continue;
+      const path = join(dir, name);
+      const st = statSync(path);
+      if (st.isDirectory()) walk(path);
+      else if (/\.(json|js|md|html|csv|txt)$/.test(name) && st.size < 60e6) {
+        const text = readFileSync(path, 'utf8');
+        if (signs.some(re => re.test(text))) hits.push(path.slice(root.length));
+      }
+    }
+  };
+  walk(root);
+  assert.deepEqual(hits, []);
+});
