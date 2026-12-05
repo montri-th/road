@@ -92,7 +92,7 @@ test('the plan and notes under docs/ carry no private links or local paths eithe
   assert.ok(plan.facts.every(f => f.publication === 'public'), 'only public facts');
 });
 
-test('grain: one drawn record per source observation, unique ids, sources never merged (0.3.0; BMA map withheld 0.3.2)', () => {
+test('grain: one drawn record per source observation, unique ids, sources never merged (0.3.0; BMA map withheld 0.3.2–0.4.2, back 0.5.0)', () => {
   assert.equal(new Set(sections.map(s => s.id)).size, sections.length);
   const by = k => sections.filter(s => s.kind === k).length;
   assert.equal(by('doh'), data.meta.geometry.doh.features, 'DOH FY2568 control sections drawn');
@@ -100,6 +100,10 @@ test('grain: one drawn record per source observation, unique ids, sources never 
   assert.equal(by('exat'), 8, 'eight EXAT systems');
   if (data.meta.bma.published) {
     assert.equal(by('bma'), data.meta.bma.drawn, 'one record per line of the BMA map layers สำนักการโยธา and สำนักงานเขต');
+    // 0.5.0 (owner 2026-12-05 23:32): used as open data without asking; the record of that decision travels with the data.
+    assert.match(data.meta.bma.rights.basis, /owner decision 2026-12-05 23:32/);
+    assert.equal(data.meta.bma.rights.removeOnRequest, true);
+    assert.ok(data.meta.sources.some(x => x.id === 'SRC-ROAD-BMA-CPUD-MAP-20261204'), 'the BMA map is named as a source of the page');
     assert.equal(data.meta.bma.drawn + Object.values(data.meta.bma.held).reduce((a, b) => a + b, 0), data.meta.geometry.bma.features, 'every BMA map feature drawn or held for a stated reason');
   } else {
     // 0.3.2 (owner 2026-12-05, “เอาลง”): the BMA map states no reuse terms, so none of its lines is published.
@@ -263,7 +267,7 @@ test('a record belongs to every province its drawn line passes, its halfway prov
     assert.equal(new Set(x.provinceCodes).size, x.provinceCodes.length, `${x.id}: no province twice`);
   }
   const multi = sections.filter(x => x.provinceCodes.length > 1);
-  assert.equal(multi.length, 522, 'snapshot 2026-12-05 (0.3.2, BMA map withheld): 522 of 6,794 drawn records pass more than one province');
+  assert.equal(multi.length, 533, 'snapshot 2026-12-05 (0.5.0, BMA map lines back): 533 of 18,091 drawn records pass more than one province (522 of 6,794 while the map was withheld)');
   const hwy7 = sections.find(x => x.id === 'ROADOBS:DOH:CL2568:36efda8a40cc001e62ef');
   assert.deepEqual(hwy7.provinceCodes, ['SPK', 'BKK'], 'ทล.7 ตอน 0103 runs longest in Samut Prakan and passes Bangkok');
   assert.ok(filterSections(sections, {province: 'BKK'}).some(x => x.id === hwy7.id), 'Bangkok’s view has it by its line');
