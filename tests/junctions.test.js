@@ -169,11 +169,14 @@ test('English: every Thai part of the panel, the list and the menu reads, names 
   // The map's credit with the intersections' part, wherever MapLibre's text node starts or ends (js/map-layers.js).
   registerDictionary({exact: {'กรมทางหลวง': 'Department of Highways', 'กรมทางหลวงชนบท': 'Department of Rural Roads'}});
   for (const head of [`${roadLinesAttribution({bma: true})} | `, '']) for (const tail of ['', ' |', ' | ขอบเขตจังหวัด:']) {
-    const credit = translate(`${head}ทางแยก: สจส. กรุงเทพมหานคร${tail}`);
+    const credit = translate(`${head}ทางแยก: สจส. กทม.${tail}`);
     assert.ok(credit && !/[ก-๙]/.test(credit), `the credit reads in English: “${head}…${tail}” → ${credit}`);
-    assert.match(credit, /Intersections: BMA Traffic and Transportation Department/);
+    assert.match(credit, /Intersections: BMA traffic dept\./);
   }
-  assert.match(read('../js/map-layers.js'), /attribution: 'ทางแยก: สจส\. กรุงเทพมหานคร'/, 'the layer names the department');
+  assert.match(read('../js/map-layers.js'), /attribution: 'ทางแยก: สจส\. กทม\.'/, 'the layer names the department');
+  // 0.6.2: the credit comes first in MapLibre's text node (its source is added after the lines'): live 0.6.1.
+  const first = translate(`ทางแยก: สจส. กทม. | ${roadLinesAttribution({bma: true})} |`);
+  assert.ok(first && !/[ก-๙]/.test(first), first);
 });
 
 test('a BMA line points to the intersections and says they are not its volume', () => {
@@ -193,4 +196,5 @@ test('English contexts: a layer that is off reads Off, a fact row reads Source',
   assert.deepEqual(state?.[1], {'ปิด': 'Off', 'เปิด': 'On'});
   assert.equal(contexts.find(([sel]) => sel === '.facts dt')?.[1]['แหล่ง'], 'Source');
   assert.equal(contexts.find(([sel]) => sel === '.junction .eyebrow')?.[1]['ทางแยกที่ สจส. สำรวจ'], 'Intersection counted by the BMA traffic department');
+  assert.equal(contexts.find(([sel]) => sel === '.junction .eyebrow')?.[1]['ทางแยกที่ สจส. สำรวจ · กรุงเทพมหานคร'], 'Intersection counted by the BMA traffic department · Bangkok', 'the eyebrow is one text node (live 0.6.1)');
 });
