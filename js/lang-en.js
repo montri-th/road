@@ -361,7 +361,7 @@ export default {
   },
   patterns: [
     // OSM data date (0.3.0), before the general “ข้อมูล …” date pattern
-    [/^ข้อมูล OSM (\d{4}-\d{2}-\d{2})$/, 'OpenStreetMap data of $1'],
+    [/^ข้อมูล OSM (.+)$/, (m, t) => `OpenStreetMap data of ${t.date(m[1])}`],
     // Road labels and codes
     [/^ทล\.(\d+)$/, 'Hwy $1'],
     [/^ทล\.(\d+) (.+)$/, (m, t) => road(m[0], t)],

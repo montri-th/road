@@ -179,7 +179,7 @@ function renderPattayaRoad(d, {types = new Map(), pattaya = {}} = {}) {
         ${Number.isFinite(s.lengthKm) ? `<dt>ความยาว</dt><dd><span class="data-number">${dec(s.lengthKm)}</span> กม. <span class="hint">โดยประมาณตามรายงาน GIS ของเมืองพัทยา</span></dd>` : ''}
         ${s.fromRef || s.toRef ? `<dt>จาก – ถึง</dt><dd>${esc(s.fromRef || '…')} – ${esc(s.toRef || '…')}</dd>` : ''}
         ${s.surface ? `<dt>ผิวจราจร</dt><dd>${esc(s.surface)} <span class="hint">ตามเอกสาร</span></dd>` : ''}
-        <dt>แนวบนแผนที่</dt><dd>OpenStreetMap <span class="data-number">${num(s.osmWays)}</span> เส้นที่ชื่อตรงกัน<br><span class="hint">ตัดตามเขตสำรวจ สสช. (ไม่ใช่แนวเขตตามกฎหมาย) · ข้อมูล OSM ${esc(String(line.timestamp || '').slice(0, 10))} · ${esc(line.attribution || '© OpenStreetMap contributors')}</span></dd>
+        <dt>แนวบนแผนที่</dt><dd>OpenStreetMap <span class="data-number">${num(s.osmWays)}</span> เส้นที่ชื่อตรงกัน<br><span class="hint">ตัดตามเขตสำรวจ สสช. (ไม่ใช่แนวเขตตามกฎหมาย) · ข้อมูล OSM ${esc(thaiDate(String(line.timestamp || '').slice(0, 10)))} · ${esc(line.attribution || '© OpenStreetMap contributors')}</span></dd>
         <dt>จังหวัด</dt><dd>${d.provinces.length ? d.provinces.map(x => `<button type="button" class="link-button" data-action="select-province" data-id="${esc(x.code)}">${esc(x.th)}</button>`).join(' · ') : 'ไม่ระบุ'}</dd>
       </dl>
       <h3 class="subhead">หลักฐาน <span class="data-number">${num(rows.length)}</span></h3>
@@ -211,7 +211,7 @@ function renderLaoRoad(d, {types = new Map(), logos = {}, agencies = new Map(), 
         ${s.surface ? `<dt>ผิวจราจร</dt><dd>${esc(s.surface)} <span class="hint">ตามทะเบียน</span></dd>` : ''}
         <dt>แนวบนแผนที่</dt><dd>OpenStreetMap <span class="data-number">${num(s.osmWays)}</span> เส้นที่ชื่อตรงกัน${Number.isFinite(s.drawnKm) ? `<br><span class="hint">ยาว ${dec(s.drawnKm)} กม. ในเขตเทศบาล</span>` : ''}<br>
           <span class="hint">${near ? 'ชื่อใน OSM สะกดต่างจากทะเบียนหนึ่งตัวอักษร: ' : 'ชื่อใน OSM: '}${esc(s.osmNames)}</span><br>
-          <span class="hint">จับคู่ด้วยชื่อในเขตเทศบาล ไม่ใช่แนวของหน่วยงาน · ข้อมูล OSM ${esc(String(line.timestamp || '').slice(0, 10))} · ${esc(line.attribution || '© OpenStreetMap contributors')}</span></dd>
+          <span class="hint">จับคู่ด้วยชื่อในเขตเทศบาล ไม่ใช่แนวของหน่วยงาน · ข้อมูล OSM ${esc(thaiDate(String(line.timestamp || '').slice(0, 10)))} · ${esc(line.attribution || '© OpenStreetMap contributors')}</span></dd>
         ${d.source ? `<dt>แหล่ง</dt><dd>${esc(d.source.title)}${d.source.period ? ` <span class="hint">${esc(d.source.period)}</span>` : ''}</dd>` : ''}
         <dt>จังหวัด</dt><dd>${d.provinces.length ? d.provinces.map(x => `<button type="button" class="link-button" data-action="select-province" data-id="${esc(x.code)}">${esc(x.th)}</button>`).join(' · ') : 'ไม่ระบุ'}</dd>
       </dl>
