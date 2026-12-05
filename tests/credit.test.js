@@ -56,6 +56,7 @@ test('the status line: one pin, many pins (0.5.2)', () => {
 test('the credit keeps clear of the status line (0.5.2)', () => {
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(app, /attrib\.style\.maxWidth = max/, 'syncMapChrome bounds the credit by the status line');
+  assert.match(app, /status\.getBoundingClientRect\(\)\.right - 8 - sides/, 'max-width is the content box: the padding comes off (0.5.3)');
   assert.match(app, /chrome\.observe\(\$\('map-status'\)\)/, 'a new status text re-measures');
 });
 

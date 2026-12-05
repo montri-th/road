@@ -597,7 +597,10 @@ function syncMapChrome() {
   const status = $('map-status');
   if (attrib) {
     const shown = status && status.offsetWidth > 0 && getComputedStyle(status).display !== 'none';
-    const room = shown ? Math.floor(attrib.getBoundingClientRect().right - status.getBoundingClientRect().right - 8) : 0;
+    // max-width is the content box: MapLibre's compact credit adds its padding (8 + 28 px) outside it (0.5.3).
+    const cs = getComputedStyle(attrib);
+    const sides = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((sum, k) => sum + (parseFloat(cs[k]) || 0), 0);
+    const room = shown ? Math.floor(attrib.getBoundingClientRect().right - status.getBoundingClientRect().right - 8 - sides) : 0;
     const max = shown && room > 160 ? `${room}px` : '';
     if (attrib.style.maxWidth !== max) attrib.style.maxWidth = max;
   }
