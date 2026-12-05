@@ -56,6 +56,13 @@ export function registerDataNames(state) {
     if (s.bmaDistrict) { add(s.bmaDistrict); add(`เขต${s.bmaDistrict}`); }
     add(s.fromRef); add(s.toRef); add(s.surface);
   }
+  // 0.4.0: the municipal register roads drawn from OSM keep their register and OSM names Thai.
+  for (const s of state.sections) {
+    if (s.kind !== 'lao') continue;
+    add(s.unit); add(s.fromRef); add(s.toRef); add(s.surface);
+    for (const part of String(s.osmNames || '').split(' · ')) add(part);
+  }
+  for (const x of d.meta?.lao?.pilot || []) { add(x.name); add(String(x.name).replace(/\s+/g, '')); }
   const pattaya = d.meta?.pattaya || {};
   for (const r of pattaya.roads || []) add(r.name);
   for (const e of [...(pattaya.evidence || []), ...(pattaya.summary || [])]) {

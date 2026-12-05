@@ -15,6 +15,36 @@
  */
 export const ROAD_SOURCE = 'road-lines';
 export const ROAD_LAYERS = Object.freeze({casing: 'road-casing', line: 'road-line', trafficCasing: 'road-traffic-casing', traffic: 'road-traffic', selected: 'road-selected', hover: 'road-hover', hit: 'road-hit'});
+export const OSM_LAYER = 'osm-road-context';
+/**
+ * Roads of OpenStreetMap as context (0.4.0; owner 2026-12-05: “ถนนใน OSM แบบที่เราใช้นำมาทำ RoadDNA สามารถนำมาแสดงร่วมได้
+ * หรือไม่ ถ้ายังจับคู่หน่วยงานดูแลไม่ได้ก็ไม่เป็นไร”): every motor road of the basemap's own OSM tiles (OpenFreeMap,
+ * OpenMapTiles `transportation`), drawn quiet under the agencies' lines, by RoadDNA's road classes (production web-v3
+ * dataset-roadDna: C1 motorway · C2 trunk · C3 primary · C4 secondary · C5 tertiary · C6 local/other). A context line
+ * carries no maintainer, no value and no count; it is never added to any number on the page.
+ */
+export const OSM_CLASS = Object.freeze({motorway: 'C1', trunk: 'C2', primary: 'C3', secondary: 'C4', tertiary: 'C5', minor: 'C6', service: 'C6'});
+export function installOsmContext(map, {sourceId, beforeId, visible = true} = {}) {
+  const rank = ['match', ['get', 'class'], 'motorway', 6, 'trunk', 5, 'primary', 4, 'secondary', 3, 'tertiary', 2, 1];
+  map.addLayer({id: OSM_LAYER, type: 'line', source: sourceId, 'source-layer': 'transportation', minzoom: 5,
+    filter: ['all', ['match', ['geometry-type'], ['LineString', 'MultiLineString'], true, false],
+      ['match', ['get', 'class'], Object.keys(OSM_CLASS), true, false], ['!=', ['get', 'brunnel'], 'tunnel']],
+    layout: {'line-cap': 'round', 'line-join': 'round', visibility: visible ? 'visible' : 'none'},
+    paint: {'line-color': cssVar('--scene-line-quiet', '#B4BDB7'),
+      'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 5, ['*', rank, 0.12], 10, ['*', rank, 0.3], 14, ['*', rank, 0.75], 17, ['*', rank, 1.5]]}}, beforeId);
+  const enter = () => { map.getCanvas().style.cursor = 'pointer'; };
+  const leave = () => { map.getCanvas().style.cursor = ''; };
+  if (!map.__osmContextEvents) {  // once per map: a theme change re-adds the layer under the same id
+    map.on('mouseenter', OSM_LAYER, enter);
+    map.on('mouseleave', OSM_LAYER, leave);
+    map.__osmContextEvents = true;
+  }
+  return {
+    setVisible: on => { if (map.getLayer(OSM_LAYER)) map.setLayoutProperty(OSM_LAYER, 'visibility', on ? 'visible' : 'none'); },
+    refreshColor: () => { if (map.getLayer(OSM_LAYER)) map.setPaintProperty(OSM_LAYER, 'line-color', cssVar('--scene-line-quiet', '#B4BDB7')); },
+  };
+}
+
 export const INCIDENT_SOURCE = 'road-reports';
 export const INCIDENT_LAYER = 'road-report-symbol';
 /** Width class of a road type: the network rank in the source's own classification (display only). */
@@ -44,7 +74,7 @@ export function featureBounds(feature, LngLatBounds) {
  */
 export function installRoadLines(map, features, {beforeId, onSelect, onHover} = {}) {
   map.addSource(ROAD_SOURCE, {type: 'geojson', data: {type: 'FeatureCollection', features}, promoteId: 'sid', tolerance: 0.45,
-    attribution: 'แนวถนน: กรมทางหลวง · กรมทางหลวงชนบท · กทพ./กระทรวงคมนาคม · แผนที่ถนน กทม. (สำนักการวางผังและพัฒนาเมือง) · ถนนพัทยา © OpenStreetMap contributors'});
+    attribution: 'แนวถนน: กรมทางหลวง · กรมทางหลวงชนบท · กทพ./กระทรวงคมนาคม · ถนนพัทยาและถนนในทะเบียนเทศบาล © OpenStreetMap contributors'});
   const quiet = () => cssVar('--scene-line-quiet', '#B4BDB7');
   const halo = () => cssVar('--map-marker-halo', '#FFFFFF');
   const ink = () => cssVar('--map-marker-stroke', '#182327');

@@ -142,7 +142,9 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 .sym-drr { width: 18px; height: 4px; margin-top: 1px; border-radius: 2px; background: var(--series-10-fill); box-shadow: inset 0 0 0 1px var(--border-default); }
 .sym-exat { width: 18px; height: 6px; border-radius: 2px; background: var(--series-2-fill); box-shadow: inset 0 0 0 1px var(--border-default); }
 .sym-bma { width: 18px; height: 3px; margin-top: 2px; border-radius: 2px; background: var(--series-6-fill); box-shadow: inset 0 0 0 1px var(--border-default); }
-.sym-pty { width: 18px; height: 3px; margin-top: 2px; border-radius: 2px; background: var(--series-6-fill); box-shadow: inset 0 0 0 1px var(--border-default); outline: 1px dashed var(--border-default); outline-offset: 1px; }
+.sym-pty, .sym-lao { width: 18px; height: 3px; margin-top: 2px; border-radius: 2px; background: var(--series-6-fill); box-shadow: inset 0 0 0 1px var(--border-default); outline: 1px dashed var(--border-default); outline-offset: 1px; }
+/* 0.4.0: roads of OpenStreetMap with no maintainer found yet — a quiet context line (the map's own token, never a data colour). */
+.osm-swatch { display: inline-block; flex: 0 0 22px; width: 22px; height: 2px; border-radius: 1px; background: var(--scene-line-quiet); vertical-align: 3px; }
 .sym-province { width: 14px; height: 11px; border: 1.5px solid var(--border-emphasis); border-radius: 2px; }
 .sym-plain { display: none; }
 .metric-volume { padding-left: 26px; }

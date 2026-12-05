@@ -15,7 +15,7 @@ const sections = decodeSections(data.sections);
 const FORBIDDEN = /docs\.google\.com|drive\.google\.com|googleusercontent|script\.google\.com|\/home\/|\/Users\/|\/mnt\/|chatgpt-projects|file:\/\//i;
 
 test('published files carry no private links or local paths', () => {
-  for (const name of ['road.json', 'lines-doh.json', 'lines-drr.json', 'lines-exat.json', ...(data.meta.bma.published ? ['lines-bma.json'] : []), 'lines-pty.json', 'agency-logos.json', 'build-report.json', 'provinces.geojson']) {
+  for (const name of ['road.json', 'lines-doh.json', 'lines-drr.json', 'lines-exat.json', ...(data.meta.bma.published ? ['lines-bma.json'] : []), 'lines-pty.json', 'lines-lao.json', 'agency-logos.json', 'build-report.json', 'provinces.geojson']) {
     assert.ok(!FORBIDDEN.test(readFileSync(new URL(`../data/${name}`, import.meta.url), 'utf8')), name);
   }
   for (const file of ['../index.html', '../js/app.js', '../js/panel.js']) assert.ok(!FORBIDDEN.test(readFileSync(new URL(file, import.meta.url), 'utf8')), file);
@@ -39,8 +39,13 @@ test('grain: one drawn record per source observation, unique ids, sources never 
     assert.match(data.meta.bma.withheld.on, /^\d{4}-\d{2}-\d{2}$/);
   }
   assert.equal(by('pty'), data.meta.pattaya.counts.drawn, 'one record per Pattaya road with a line');
+  // 0.4.0 pilot: a municipal register row drawn from OSM is the register row itself (LAOOSM:<road_observation_id>),
+  // counted apart from the register rows with an agency line (counts.drawn) and never added to them.
+  assert.equal(by('lao'), data.meta.lao.counts.drawn, 'one record per municipal register row drawn from OSM');
+  assert.equal(data.meta.counts.osmDrawn, by('lao'));
+  for (const x of data.meta.lao.pilot) assert.equal(x.drawn + Object.values(x.held).reduce((a, b) => a + b, 0), x.rows, `${x.name}: every register row drawn or held for a stated reason`);
   assert.equal(by('doh') + by('drr') + by('exat'), data.meta.counts.drawn, 'register records with a line: the BMA map and the Pattaya lines are not register records');
-  assert.equal(by('doh') + by('drr') + by('exat') + by('bma') + by('pty'), sections.length);
+  assert.equal(by('doh') + by('drr') + by('exat') + by('bma') + by('pty') + by('lao'), sections.length);
   assert.equal(data.meta.counts.records, data.meta.counts.drawn + data.meta.counts.undrawn);
   assert.equal(data.agencyGroups.reduce((n, g) => n + g.records, 0), data.meta.counts.records, 'agency groups add up to every record once');
 });
@@ -50,6 +55,7 @@ test('every drawn record has a type, an agency, a halfway point inside Thailand 
   for (const s of sections) {
     assert.ok(types.has(s.typeId), s.id);
     if (s.kind === 'pty' && !s.agencyId) assert.equal(s.typeId, 'unclassified', `${s.id}: a Pattaya report road with no maintainer per road stays type not confirmed`);
+    else if (s.kind === 'lao') assert.ok(data.meta.lao.pilot.some(x => x.agency === s.agencyId), `${s.id}: the municipality of the pilot whose register lists it`);
     else assert.match(s.agencyId, /^AGENCY:TH:(DOH|DRR|EXAT|BMA|PATTAYA)$/, s.id);
     assert.ok(s.lng > 97 && s.lng < 106 && s.lat > 5 && s.lat < 21, s.id);
     assert.ok(provinceByCode(s.provinceCode), `${s.id} ${s.provinceCode}`);
@@ -57,7 +63,7 @@ test('every drawn record has a type, an agency, a halfway point inside Thailand 
 });
 
 test('line files: every row points at a record of its own source and decodes inside Thailand', () => {
-  const kinds = {'lines-doh.json': 'doh', 'lines-drr.json': 'drr', 'lines-exat.json': 'exat', ...(data.meta.bma.published ? {'lines-bma.json': 'bma'} : {}), 'lines-pty.json': 'pty'};
+  const kinds = {'lines-doh.json': 'doh', 'lines-drr.json': 'drr', 'lines-exat.json': 'exat', ...(data.meta.bma.published ? {'lines-bma.json': 'bma'} : {}), 'lines-pty.json': 'pty', 'lines-lao.json': 'lao'};
   let total = 0;
   for (const [file, kind] of Object.entries(kinds)) {
     const lines = read(file);
@@ -92,7 +98,13 @@ test('traffic: three series, never mixed; values, ranks and units as the tables 
   assert.ok(data.meta.series.doh.rows >= 2000 && data.meta.series.drr.rows >= 3000, 'the agencies\' full tables, not a top-100');
   const drr = data.meta.series.drr;
   assert.equal(drr.rows + Object.values(drr.excluded).reduce((a, b) => a + b, 0), drr.sourceRows, 'DRR: every source row kept or held for a stated reason');
-  assert.deepEqual(Object.keys(drr.excluded).sort(), ['codeFormat', 'duplicateConflict', 'duplicateSame', 'totalMismatch'].filter(k => k in drr.excluded).sort());
+  assert.deepEqual(Object.keys(drr.excluded).sort(), ['codeFormat', 'duplicateConflict', 'duplicateSame', 'noCount', 'totalMismatch'].filter(k => k in drr.excluded).sort());
+  // 0.4.0: the DRR table named FY2570; the page states how many of its values repeat FY2569 (same rules, both tables).
+  if (drr.year === 2570) {
+    assert.equal(drr.previous.year, 2569);
+    assert.ok(drr.previous.same <= drr.previous.both && drr.previous.both <= Math.min(drr.rows, drr.previous.routes));
+    assert.match(drr.basis, new RegExp(drr.previous.same.toLocaleString('en-US')), 'the basis says how many values repeat the year before');
+  }
   // EXAT: the sum of the three vehicle classes as the table lists them, on the system of the same name.
   for (const r of data.traffic.exat) assert.equal(r.v, Object.values(r.cls).reduce((a, b) => a + b, 0), r.n);
   assert.ok(data.meta.series.exat.noValue.every(n => !data.traffic.exat.some(r => r.id && sections.find(s => s.id === r.id)?.name === n)), 'a system the table does not list has no value');
