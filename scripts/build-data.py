@@ -172,6 +172,15 @@ LOGO_FILES = {
     'AGENCY:TH:DLA': ('dla.png', 'agency_direct_mark'),
 }
 LOGO_DISPLAY_PX = 160
+# Every mark close to 1:1 (owner 2026-12-06 00:24, VERBATIM: “โลโก้การทางพิเศษ และหน่วยงานอื่นๆ ให้ใช้ version ที่ proportion
+# ใกล้เคียง 1:1 เวลาจัดหน้าจะได้ alignment เดียวกัน”), so every name beside a mark starts on the same line. EXAT's official file is
+# horizontal (viewBox 240 × 60): its emblem lockup — the road mark with “EXAT” and the small Thai name under it, ink at
+# x 1.0–60.25 and y 4.5–55.75 (measured rendering the file at 4×) — stands left of the wordmark, five groups whose paths all
+# start at x ≥ 67. The build drops those groups and frames the lockup in a square viewBox; shapes and colours stay the
+# source's (never recoloured) and the source's SHA-256 is still checked against 17_AGENCIES.
+LOGO_EMBLEM_SVG = {'AGENCY:TH:EXAT': {'wordmarkFromX': 62.0, 'viewBox': (0.0, -0.5, 61.25, 61.25), 'out': 'exat-emblem.svg',
+                                      'keep': 1, 'drop': 5}}
+LOGO_ASPECT = (0.9, 1.1)  # width ÷ height every published mark keeps
 TYPE_ORDER = ['motorway', 'national_highway', 'expressway', 'concession_highway', 'rural_highway', 'local_highway', 'other_public_road', 'unclassified']
 TYPE_SHORT = {
     'motorway': ('มอเตอร์เวย์', 'Motorway'), 'national_highway': ('ทางหลวงแผ่นดิน', 'National highway'),
@@ -211,6 +220,32 @@ STATUS_LABEL = [
     (r'historical_public_road_use', 'เอกสารการใช้ทางสาธารณะ (ประวัติ)', 'Historical public-use record', 'info'),
 ]
 DRIVE = re.compile(r'(drive|docs)\.google\.com|/home/|/Users/|/mnt/|C:\\\\', re.I)
+
+
+def svg_emblem(src, spec):
+    """The emblem of a horizontal SVG logo (LOGO_EMBLEM_SVG): top-level groups whose paths and polygons all start at
+    x >= spec['wordmarkFromX'] (the wordmark) are dropped, the rest kept unchanged, and the viewBox becomes the square
+    spec['viewBox']. Returns (bytes, groups kept, groups dropped). Pure."""
+    import xml.etree.ElementTree as ET
+    ns = 'http://www.w3.org/2000/svg'
+    ET.register_namespace('', ns)
+    ET.register_namespace('xlink', 'http://www.w3.org/1999/xlink')
+    root = ET.fromstring(src)
+    kept = dropped = 0
+    for g in [c for c in list(root) if c.tag == f'{{{ns}}}g']:
+        starts = [float(m.group(1)) for p in g.iter(f'{{{ns}}}path') for m in [re.match(r'\s*M\s*(-?[\d.]+)', p.get('d', ''))] if m]
+        starts += [float(re.split(r'[\s,]+', p.get('points', '').strip())[0]) for p in g.iter(f'{{{ns}}}polygon') if p.get('points', '').strip()]
+        if starts and min(starts) >= spec['wordmarkFromX']:
+            root.remove(g)
+            dropped += 1
+        elif starts and max(starts) < spec['wordmarkFromX']:
+            kept += 1
+        else:
+            raise SystemExit(f'svg_emblem: a group spans the emblem and the wordmark ({min(starts or [0])}–{max(starts or [0])})')
+    x, y, w, h = spec['viewBox']
+    root.set('viewBox', f'{x:g} {y:g} {w:g} {h:g}')
+    root.attrib.pop('style', None)  # enable-background of the old 240 × 60 artboard
+    return ET.tostring(root, encoding='utf-8', xml_declaration=True) + b'\n', kept, dropped
 
 
 def sha256_file(path):
@@ -1351,11 +1386,24 @@ def main():
         if not check(digest == expected, f'{aid} logo {fname} SHA-256 equals 17_AGENCIES ({(expected or "")[:12]}…)'):
             continue
         stem = aid.split(':')[-1].lower()
-        if fname.endswith('.svg'):
+        view_box = None
+        if fname.endswith('.svg') and aid in LOGO_EMBLEM_SVG:
+            spec = LOGO_EMBLEM_SVG[aid]
+            out_name = spec['out']
+            svg, kept, dropped = svg_emblem(src_path.read_bytes(), spec)
+            check(kept == spec['keep'] and dropped == spec['drop'],
+                  f'{aid} emblem from {fname}: {kept} lockup group kept, {dropped} wordmark groups removed, square viewBox')
+            (logo_out / out_name).write_bytes(svg)
+            derived = True
+            w = h = None
+            view_box = list(spec['viewBox'])
+        elif fname.endswith('.svg'):
             out_name = f'{stem}.svg'
             (logo_out / out_name).write_bytes(src_path.read_bytes())
             derived = False
             w = h = None
+            m = re.search(rb'viewBox="([-\d.\s,]+)"', src_path.read_bytes())
+            view_box = [float(x) for x in re.split(r'[\s,]+', m.group(1).decode().strip())] if m else None
         else:
             im = Image.open(src_path)
             w0, h0 = im.size
@@ -1376,6 +1424,17 @@ def main():
         logos[aid] = {'file': f'assets/agency-logos/{out_name}', 'sha256': sha256_file(logo_out / out_name), 'sourceSha256': digest,
                       'derived': derived, 'width': w, 'height': h, 'role': role, 'sourcePage': public_url(a.get('logo_source_page_url')),
                       'tier': clean(a.get('source_tier')) or ''}
+        if view_box:
+            logos[aid]['viewBox'] = view_box
+        if aid in LOGO_EMBLEM_SVG:
+            logos[aid]['derivation'] = 'emblem of the official horizontal logo: wordmark groups removed, square viewBox; shapes and colours unchanged'
+        aw, ah = (view_box[2], view_box[3]) if view_box else (w, h)
+        check(bool(aw and ah) and LOGO_ASPECT[0] <= aw / ah <= LOGO_ASPECT[1],
+              f'{aid} mark close to 1:1 ({aw}×{ah}; owner 2026-12-06 00:24)')
+    # Only this build writes the folder: a mark it no longer publishes (0.5.2: exat.svg → exat-emblem.svg) is removed.
+    for f in sorted(logo_out.iterdir()):
+        if f.is_file() and f'assets/agency-logos/{f.name}' not in {x['file'] for x in logos.values()}:
+            f.unlink()
     fallback_role = 'generic_local_authority_fallback'
     agencies = []
     for aid, a in agency_by_id.items():

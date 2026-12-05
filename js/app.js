@@ -592,6 +592,15 @@ function syncMapChrome() {
   const attrib = panel?.querySelector('.maplibregl-ctrl-attrib');
   const legend = $('map-legend');
   if (!panel) return;
+  // The credit wraps before it reaches the status line at the bottom left (0.5.2: the BMA map's name made it long enough
+  // to run under it); the legend still stands above the credit's measured height.
+  const status = $('map-status');
+  if (attrib) {
+    const shown = status && status.offsetWidth > 0 && getComputedStyle(status).display !== 'none';
+    const room = shown ? Math.floor(attrib.getBoundingClientRect().right - status.getBoundingClientRect().right - 8) : 0;
+    const max = shown && room > 160 ? `${room}px` : '';
+    if (attrib.style.maxWidth !== max) attrib.style.maxWidth = max;
+  }
   panel.style.setProperty('--attrib-h', `${attrib && attrib.offsetHeight ? Math.ceil(attrib.getBoundingClientRect().height) : 24}px`);
   panel.style.setProperty('--legend-h', `${legend && legend.offsetHeight ? Math.ceil(legend.getBoundingClientRect().height) : 0}px`);
 }
@@ -1010,7 +1019,7 @@ function initMap() {
   state.map.addControl(new maplibregl.NavigationControl({showCompass: true, visualizePitch: true}), 'top-right');
   const chrome = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { syncMapChrome(); state.pins?.layout(); }) : null;
   const attrib = $('map').querySelector('.maplibregl-ctrl-attrib');
-  if (chrome) { if (attrib) chrome.observe(attrib); chrome.observe($('map-legend')); }
+  if (chrome) { if (attrib) chrome.observe(attrib); chrome.observe($('map-legend')); chrome.observe($('map-status')); }
   syncMapChrome();
   const reservedBottom = () => $('insights').getBoundingClientRect().height + 12;
   state.provinceLabels = installAreaLabels(state.map, $('map'), {className: 'province-label', hostId: 'province-labels', hostLabel: 'จังหวัดบนแผนที่', minZoom: 0, maxZoom: PROVINCE_CHIPS_MAX_ZOOM, verb: 'กดเพื่อดูจังหวัด', unit: 'ตอนและสาย', onSelect: code => selectProvince(code), reservedBottom});
