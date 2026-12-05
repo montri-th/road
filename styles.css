@@ -506,6 +506,9 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 .chart { flex: 1; min-height: 90px; overflow: auto; padding-right: 4px; }
 .chart-caption { font-size: 12px; color: var(--text-metadata); margin-bottom: 8px; }
 .metric-switch { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+/* The five district chips stay on one line and scroll sideways on a phone (0.6.0). */
+.metric-switch.time-districts { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+.metric-switch.time-districts .chip-button { flex: 0 0 auto; }
 .chip-button { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px; font-size: 12px; border-radius: 999px; background: var(--surface-raised); border-color: var(--border-hairline); }
 .chip-button:hover { background: var(--surface-alt); }
 .chip-button[aria-pressed="true"] { border-color: var(--map-selected-stroke); background: var(--surface-alt); font-weight: 600; }
@@ -535,6 +538,46 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 .bar-value b { font-size: 15px; font-weight: 400; }
 .bar-value small { font-size: 11px; color: var(--text-metadata); }
 .chart-empty { display: grid; place-items: center; gap: 10px; min-height: 120px; text-align: center; color: var(--text-metadata); font-size: 13px; }
+
+/* Time patterns (traffic plan T-31, T-33; 0.6.0): a 7×24 grid, a month grid and a daypart table, read from production
+   when opened. Cell fills are LDS samples set inline (background-color, so a daypart gap keeps its clip); state cues
+   (thin outline, zero outline, no-data hatch) and every text use theme tokens. */
+.time-heading { font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
+.time-title { font-size: 13px; margin: 0 0 4px; }
+.time-title span { color: var(--text-metadata); }
+.time-summary { font-size: 13px; margin: 0 0 2px; }
+.time-figure { margin: 8px 0 4px; }
+.time-grid { border-collapse: separate; border-spacing: 1px; width: 100%; min-width: 0; table-layout: fixed; font-size: 12px; }
+.time-grid th { position: static; z-index: auto; padding: 0 1px; background: none; color: var(--text-metadata); font-size: 12px; font-weight: 400; text-align: center; white-space: nowrap; overflow: hidden; }
+/* An hour label marks the start of its hour and runs into the unlabelled columns after it. */
+.time-grid:not(.month-grid) thead th { overflow: visible; text-align: left; }
+.time-grid thead th { height: 18px; vertical-align: bottom; }
+/* table-layout: fixed takes the column widths from the first row: the label column is set on the header row. */
+.time-grid thead th:first-child { width: 36px; }
+.time-grid.month-grid thead th:first-child { width: 42px; }
+.time-grid tbody th { padding: 0 4px 0 0; text-align: left; }
+.time-grid td { height: 18px; padding: 0; border: 0; border-radius: 2px; }
+.time-grid .dp-start { border-left: 3px solid transparent; background-clip: padding-box; }
+.time-grid td.is-thin { outline: 1px dashed var(--border-emphasis); outline-offset: -2px; }
+/* Dark theme: the scales keep their light HEX; a 1 px boundary in the theme's line colour parts the dark end from the card (LDS: boundaries, never recolouring). */
+[data-theme="dark"] .time-grid td { border-radius: 0; }
+[data-theme="dark"] .time-grid td:not(.is-thin) { outline: 1px solid var(--border-default); outline-offset: 0; }
+.time-grid td.is-nodata, .time-key.is-nodata { background-image: repeating-linear-gradient(135deg, transparent 0 3px, var(--border-emphasis) 3px 4px); }
+.time-readout { min-height: 18px; margin-top: 4px; font-size: 12px; color: var(--text-secondary); }
+.time-legend { margin: 6px 0 2px; font-size: 12px; color: var(--text-metadata); }
+.time-scale { display: grid; grid-template-columns: minmax(140px, 280px); gap: 2px; }
+.time-ramp { display: block; height: 10px; border-radius: 2px; }
+.time-ticks { display: flex; justify-content: space-between; gap: 8px; }
+.time-key { display: inline-block; width: 14px; height: 10px; border-radius: 2px; }
+.time-key.is-thin { outline: 1px dashed var(--border-emphasis); outline-offset: -1px; }
+.time-table-wrap { overflow-x: auto; }
+.time-table { width: 100%; min-width: 0; border-collapse: collapse; font-size: 12px; }
+.time-table th { position: static; z-index: auto; padding: 4px 6px; background: none; font-weight: 400; text-align: right; }
+.time-table thead th:first-child, .time-table tbody th { text-align: left; }
+.time-table tbody th { white-space: normal; color: var(--text-primary); border-bottom: 1px solid var(--border-hairline); }
+.time-table tbody th small { display: block; margin: 0; color: var(--text-metadata); font-size: 12px; }
+.time-table td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--border-hairline); }
+.chart-source { font-size: 12px; color: var(--text-metadata); margin-top: 10px; }
 
 .results { position: absolute; left: 0; right: 0; bottom: var(--bottom-panel-height); max-height: 72%; z-index: 8; background: var(--surface-card); padding: 12px 14px; border-top: 1px solid var(--border-default); display: flex; flex-direction: column; }
 .results-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }

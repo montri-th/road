@@ -6,11 +6,13 @@
  *               themes. The other series is a switch, never bars on the same axis (two agencies count differently).
  *  - agencies : source observations per responsible-agency group (LDS `count` classes) — records, not lengths.
  *  - length   : the official network lengths one source reports per category for one year (OTP, km; LDS `count`).
+ *  - time     : time patterns read from CityMETER production when opened (js/time-chart.js, traffic plan T-31, T-33).
  *
  * Every mark is a real <button> (keyboard and screen readers get the same actions). Clicks emit {type, id}.
  */
 import {buildCountClasses, classify, FAMILIES} from './scales.js';
 import {pct} from './mix.js';
+import {renderTimeView} from './time-chart.js';
 
 const NUMBER = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 0});
 const DECIMAL = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 1});
@@ -131,16 +133,17 @@ function lengthBars(element, measures, meta) {
 }
 
 /** Render one view into #elementId. Returns an idempotent disposer. */
-export function renderInsightChart({elementId, view = 'traffic', traffic = {}, groups = [], measures = [], measuresMeta = {}, theme} = {}, onSelect = () => {}) {
+export function renderInsightChart({elementId, view = 'traffic', traffic = {}, groups = [], measures = [], measuresMeta = {}, time = null, theme} = {}, onSelect = () => {}) {
   const element = document.getElementById(elementId);
   if (!element) return () => {};
   const select = typeof onSelect === 'function' ? onSelect : () => {};
   element.replaceChildren();
   if (theme) element.dataset.chartTheme = theme;
-  const labels = {traffic: 'ช่วงทางที่รถมากที่สุดของชุดที่เลือก', agencies: 'ระเบียนถนนต่อผู้ดูแล', length: 'ความยาวโครงข่ายทางการต่อหมวด'};
+  const labels = {traffic: 'ช่วงทางที่รถมากที่สุดของชุดที่เลือก', agencies: 'ระเบียนถนนต่อผู้ดูแล', length: 'ความยาวโครงข่ายทางการต่อหมวด', time: 'รูปแบบตามวันและชั่วโมง'};
   element.setAttribute('aria-label', labels[view] || labels.traffic);
   try {
-    if (view === 'agencies') agencyBars(element, groups);
+    if (view === 'time') renderTimeView(element, time || {}, select, {theme: theme === 'dark' ? 'dark' : 'light'});
+    else if (view === 'agencies') agencyBars(element, groups);
     else if (view === 'length') lengthBars(element, measures, measuresMeta);
     else if (traffic.rank?.by && traffic.rank.by !== 'volume') shareBars(element, traffic, select);
     else trafficBars(element, traffic, select);

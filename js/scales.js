@@ -12,6 +12,12 @@
  *  - `activity` (sequential, activity / usage): ridership and trip counts
  *               where a source reports them (unit and period declared by the
  *               consumer; never inferred).
+ *  - `duration` (sequential, elapsed time): the share by which TomTom's speed
+ *               falls below free flow, a delay measure (traffic plan T-33);
+ *               longer is not called worse.
+ *  - `anomaly`  (diverging, below / above a named reference): a month against
+ *               the average month of the same year (T-31); the pivot (sample
+ *               20) is that average, the sign is not danger.
  *
  * The consumer declares the classification method: equal-interval classes over
  * [1, max] of the current selection with integer thresholds (countThresholds),
@@ -35,6 +41,31 @@ export const FAMILIES = Object.freeze({
     scaleVersion: 'b1cf83edb8a7a0ad787c032feae9d65fa3a1674daf419412c7e6db78cddfb485',
     themePolicy: 'identical-light-values-on-both-themes',
   }),
+  duration: Object.freeze({
+    scaleId: 'duration', kind: 'sequential', labelTh: 'ระยะเวลา', unit: '%',
+    anchors: ["#EEF2F5", "#98B1A4", "#33433E"],
+    lut: Object.freeze(['#EEF2F5', '#EAEFF1', '#E5EBED', '#E1E8E8', '#DCE5E4', '#D8E1E0', '#D4DEDC', '#CFDBD8', '#CBD8D4', '#C7D4D0', '#C2D1CC', '#BECEC8', '#BACBC4', '#B6C7C0', '#B1C4BC', '#ADC1B8', '#A9BEB4', '#A5BBB0', '#A0B7AC', '#9CB4A8', '#98B1A4', '#93AB9F', '#8DA599', '#889F94', '#829A8E', '#7D9489', '#788E84', '#73887E', '#6D8379', '#687D74', '#63786F', '#5E726A', '#596D65', '#546760', '#4F625B', '#4A5D56', '#465751', '#41524C', '#3C4D47', '#384843', '#33433E']),
+    noData: '#D5DAD6', zeroOutline: '#7D877F',
+    scaleVersion: 'e40f5d7a6b35498988ece1e16db4bb9d497ae063f20096a81cd4b193dc2dafab',
+    themePolicy: 'identical-light-values-on-both-themes',
+  }),
+  anomaly: Object.freeze({
+    scaleId: 'anomaly', kind: 'diverging', labelTh: 'ความผิดปกติ', unit: '%',
+    anchors: ["#4084C7", "#F1F3EC", "#D44C3A"],
+    lut: Object.freeze(['#4084C7', '#4A8AC9', '#538FCB', '#5C95CE', '#659BD0', '#6EA0D2', '#77A6D4', '#80ABD6', '#88B1D8', '#91B6DA', '#9ABCDC', '#A2C1DE', '#ABC7DF', '#B4CCE1', '#BCD2E3', '#C5D7E4', '#CEDDE6', '#D7E2E8', '#DFE8E9', '#E8EDEB', '#F1F3EC', '#F1EBE3', '#F1E3DA', '#F1DBD1', '#F0D3C8', '#EFCBBF', '#EFC3B6', '#EEBBAD', '#ECB3A4', '#EBAB9C', '#EAA393', '#E89B8A', '#E69382', '#E58B79', '#E38270', '#E17A67', '#DE715F', '#DC6956', '#D95F4D', '#D75644', '#D44C3A']),
+    noData: '#D5DAD6', zeroOutline: '#7D877F',
+    scaleVersion: 'ce049a1cab0b28bfb299b9961ca80d1652974e6ec0b316abee070d3a2567d46e',
+    themePolicy: 'identical-light-values-on-both-themes',
+  }),
+});
+
+/**
+ * The state colours of every family by theme (LDS 0.9.7, each scale's light and dark entries: the 41 samples are the
+ * same on both themes, the no-data fill and the zero outline are not).
+ */
+export const STATE_COLORS = Object.freeze({
+  light: Object.freeze({noData: '#D5DAD6', zeroOutline: '#7D877F'}),
+  dark: Object.freeze({noData: '#3B4849', zeroOutline: '#BAC6C0'}),
 });
 
 /** Default family of this map (station totals). */
