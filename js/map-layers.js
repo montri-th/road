@@ -103,10 +103,11 @@ export function featureBounds(feature, LngLatBounds) {
 
 /**
  * The map's credit for the road lines: every agency whose lines are drawn. The BMA official road map is named whenever
- * its lines are (`meta.bma.published`; 0.3.0–0.3.1 and from 0.5.1 — 0.5.0 drew them without the name). Pure.
+ * its lines are (`meta.bma.published`; 0.3.0–0.3.1 and from 0.5.1 — 0.5.0 drew them without the name); the department that
+ * publishes it is named in the line's panel, so the credit stays short enough for a phone's first screen (0.5.4). Pure.
  */
 export function roadLinesAttribution({bma = false} = {}) {
-  return `แนวถนน: ${['กรมทางหลวง', 'กรมทางหลวงชนบท', 'กทพ./กระทรวงคมนาคม', bma ? 'แผนที่ถนน กทม. (สำนักการวางผังและพัฒนาเมือง)' : '',
+  return `แนวถนน: ${['กรมทางหลวง', 'กรมทางหลวงชนบท', 'กทพ./กระทรวงคมนาคม', bma ? 'แผนที่ถนน กทม.' : '',
     'ถนนพัทยาและถนนในทะเบียนเทศบาล © OpenStreetMap contributors'].filter(Boolean).join(' · ')}`;
 }
 
