@@ -33,7 +33,7 @@ export const typeSwatch = (type, {wide = false} = {}) => `<i class="type-swatch$
 /** An agency mark: decorative (alt=""), on a fixed light plate on both themes, never recoloured. */
 export function logoMark(logo, {height = 24, title = '', fallback = false} = {}) {
   if (!logo?.file) return '';
-  return `<span class="logo-plate${fallback ? ' is-fallback' : ''}" style="--logo-h:${height}px"${title ? ` title="${esc(title)}"` : ''}><img src="${esc(logo.file)}" alt="" height="${height}" loading="lazy" decoding="async"></span>`;
+  return `<span class="logo-plate${fallback ? ' is-fallback' : ''}" style="--logo-h:${height}px"${title ? ` title="${esc(title)}"` : ''}><img src="${esc(logo.file)}" alt="" width="${height}" height="${height}" loading="lazy" decoding="async"></span>`;
 }
 
 export function metricTile(value, label, kind = 'plain', {unit = ''} = {}) {
