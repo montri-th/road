@@ -1629,12 +1629,21 @@ def main():
     tc_meta = {
         'contract': {'file': 'scripts/vehicle-classes.json', 'version': VEHICLE_CLASSES['version'], 'plan': 'docs/traffic-plan/plan.json'},
         'row': '[rank, v, …class columns]: rank and v equal the same row of road.json traffic[series]; a blank source cell is null, never 0',
+        # T-10: the page reads the contract's groups from here (level1, and per series each class column's group, whether
+        # the source total holds it, and the share formulas), so it needs no second file and cannot drift from the build.
+        'level1': VEHICLE_CLASSES['level1'],
         'series': {k: {'dataset': series_meta[k]['title'], 'source': series_meta[k]['provider'], 'sourceId': series_meta[k]['sourceId'],
                        'date': {'year': series_meta[k]['year'], 'fiscal': series_meta[k]['fiscal'], 'period': series_meta[k].get('period') or ''},
                        'boundary': series_meta[k]['grain'], 'unit': series_meta[k]['unit'], 'total': VEHICLE_CLASSES['sources'][k]['total'],
                        'columns': ['rank', 'v', *VC_COLUMNS[k], *([doh_vc['sourceHeavyPercent']] if k == 'doh' else [])],
+                       'classes': [{'column': c['sourceColumn'], 'level1': c['level1'], 'inSourceTotal': c['inSourceTotal'], 'fit': c['fit']}
+                                   for c in VEHICLE_CLASSES['sources'][k]['columns']],
+                       'shares': VEHICLE_CLASSES['sources'][k]['shares'],
+                       **({'sourceHeavyPercent': doh_vc['sourceHeavyPercent']} if k == 'doh' else {}),
+                       **({'note': VEHICLE_CLASSES['sources'][k]['note']} if VEHICLE_CLASSES['sources'][k].get('note') else {}),
                        'rows': len(tc_rows[k])} for k in tc_rows},
     }
+    assert all([c['column'] for c in tc_meta['series'][k]['classes']] == VC_COLUMNS[k] for k in tc_rows), 'classes follow VC_COLUMNS'
     sizes['traffic-classes.json'] = write_json('traffic-classes.json', {'meta': tc_meta, 'rows': tc_rows})
     if not BMA_MAP_PUBLISHED:
         # 0.4.2: a path a release removes is still answered for days by Cloudflare Pages from an earlier deployment

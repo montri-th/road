@@ -273,6 +273,41 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 .row-volume { display: inline-flex; align-items: center; font-size: 14px; }
 .station-row.is-quiet .station-text strong { color: var(--text-secondary); font-weight: 500; }
 
+/* Vehicle mix of a record (traffic plan T-10): light = the neutral mid surface, heavy = --series-5-fill, other = a hatch;
+   the legend says every number in words, so the colours never carry it alone. */
+.mix { display: grid; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-hairline); }
+.mix-title { margin: 0; font-size: 13px; font-weight: 600; }
+.mix-title .hint { font-weight: 400; }
+.mix-bar { display: flex; height: 20px; border: 1px solid var(--border-emphasis); border-radius: 3px; overflow: hidden; background: var(--surface-soft); }
+.mix-seg { display: flex; align-items: center; justify-content: center; min-width: 0; height: 100%; overflow: hidden; font: 400 12px/1 var(--font-mono); white-space: nowrap; }
+.mix-seg + .mix-seg { box-shadow: inset 1px 0 0 var(--surface-card); }
+.mix-seg.is-light, .mix-swatch.is-light, .mini-bar i.is-light { background: var(--border-default); }
+.mix-seg.is-heavy, .mix-swatch.is-heavy, .mini-bar i { background: var(--series-5-fill); }
+.mix-seg.is-other, .mix-swatch.is-other { background: repeating-linear-gradient(45deg, var(--border-emphasis) 0 2px, transparent 2px 6px); }
+.mix-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.mix-legend li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; grid-template-areas: "sw name pct" ". count count"; align-items: baseline; column-gap: 8px; font-size: 13px; }
+.mix-legend .mix-swatch { grid-area: sw; align-self: center; }
+.mix-legend .mix-name { grid-area: name; }
+.mix-legend b { grid-area: pct; font-weight: 600; text-align: right; }
+.mix-legend small { grid-area: count; font-size: 12px; color: var(--text-metadata); }
+.mix-swatch { display: inline-block; width: 14px; height: 10px; border: 1px solid var(--border-emphasis); border-radius: 2px; }
+.mix-moto { margin: 0; font-size: 13px; }
+.mix-moto b { font-weight: 600; }
+.mix-moto small { display: block; font-size: 12px; color: var(--text-metadata); }
+.mix-own, .mix-wait { margin: 0; }
+.mix-detail summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 13px; font-weight: 600; }
+.mix-detail summary:focus-visible { outline: 3px solid var(--interaction-focus-ring); outline-offset: 2px; }
+.mix-table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 4px 0 6px; }
+.mix-table th { text-align: left; font-weight: 600; color: var(--text-metadata); border-bottom: 1px solid var(--border-default); padding: 4px 6px 4px 0; }
+.mix-table td { border-bottom: 1px solid var(--border-hairline); padding: 4px 6px 4px 0; vertical-align: top; overflow-wrap: anywhere; }
+.mix-table td.data-number, .mix-table th:last-child { text-align: right; padding-right: 0; }
+.mix-source { margin: 0; }
+.row-volume:has(.mini-mix) { display: inline-grid; justify-items: end; row-gap: 2px; }
+.mini-mix { display: inline-flex; align-items: center; gap: 4px; }
+.mini-mix small { font-size: 12px; color: var(--text-metadata); white-space: nowrap; }
+.mini-bar { display: inline-block; width: 32px; height: 8px; border: 1px solid var(--border-emphasis); border-radius: 2px; overflow: hidden; background: var(--border-default); }
+.mini-bar i { display: block; height: 100%; }
+
 /* Mix bars */
 .mix-list { list-style: none; padding: 0; display: grid; gap: 6px; }
 .mix-list li { display: grid; grid-template-columns: minmax(0, 120px) minmax(0, 1fr) 56px; align-items: center; gap: 8px; font-size: 12px; }

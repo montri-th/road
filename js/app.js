@@ -82,7 +82,7 @@ const state = {
   osmRoads: true,
   pins: null, lines: null, reportLayer: null, provinceLayers: null, provinceLabels: null, provinceModel: null, massing: null, scene: null, THREE: null,
   // Vehicle classes per traffic row (traffic plan T-02): loaded after the first screen, null until then or when it fails.
-  trafficClasses: null, trafficClassesPromise: null,
+  trafficClasses: null, trafficClassesPromise: null, trafficClassesFailed: false,
   ready: false,
 };
 
@@ -302,9 +302,23 @@ function provinceRows() {
   return [...by.values()].map(e => ({...e, lines: e.routes.size})).sort((a, b) => b.stations - a.stations || a.name.localeCompare(b.name, 'th'));
 }
 
+/**
+ * The vehicle mix the panels draw (traffic plan T-10): the classes of a traffic row by series and rank, the contract's
+ * groups from data/traffic-classes.json meta, and the ink inkFor() gives for the light and heavy fills of this theme.
+ */
+function mixContext() {
+  const tc = state.trafficClasses;
+  return {
+    state: tc ? 'ready' : state.trafficClassesFailed ? 'failed' : 'loading',
+    info: tc?.meta?.series || {},
+    cellsFor: (series, rank) => tc?.series?.[series]?.get(rank) || null,
+    ink: {light: inkFor(cssVar('--border-default', '#C9D0CB')), heavy: inkFor(cssVar('--series-5-fill', '#7BD0A3'))},
+  };
+}
+
 function panelContext() {
   return {types: state.typeById, logos: state.logos, agencies: state.agencyById, fillFor, series: state.series, seriesMeta: state.seriesMeta,
-    pattaya: state.data.meta.pattaya || {}, lao: state.data.meta.lao || {}};
+    pattaya: state.data.meta.pattaya || {}, lao: state.data.meta.lao || {}, mix: mixContext()};
 }
 
 function renderPanel() {
@@ -1213,8 +1227,17 @@ function decodeTrafficClasses(raw, traffic) {
 /** Not the first screen's data: fetched once the page is ready, said on the page when it fails. */
 function loadTrafficClasses() {
   return fetchJSON('data/traffic-classes.json')
-    .then(raw => (state.trafficClasses = decodeTrafficClasses(raw, state.data?.traffic)))
-    .catch(e => { partial('data/traffic-classes.json'); console.warn('Optional dataset unavailable', 'data/traffic-classes.json', e); return null; });
+    .then(raw => {
+      state.trafficClasses = decodeTrafficClasses(raw, state.data?.traffic);
+      // T-10: an open record or route draws its mix now (the panel showed “loading” until the file came).
+      if (state.panel.mode !== 'overview') renderPanel();
+      return state.trafficClasses;
+    })
+    .catch(e => {
+      state.trafficClassesFailed = true;
+      if (state.panel.mode !== 'overview') renderPanel();
+      partial('data/traffic-classes.json'); console.warn('Optional dataset unavailable', 'data/traffic-classes.json', e); return null;
+    });
 }
 /** data/lines-osm.json (0.4.1) → a FeatureCollection of the grey C1–C5 context; rows [way id, class index, name, name:en, polyline]. */
 function decodeOsmContext(raw) {
