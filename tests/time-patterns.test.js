@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import {
   observedRanges, isObserved, gaps, seriesMonths, yearHalves, accidentGrid, loadAccidentPattern, speedPattern,
   loadSpeedPattern, monthStartMs, SPEED_DISTRICTS, districtByKey, ACCIDENT_CODE, CITYMETER_API, steadyYear, STEADY,
+  monthlySeasonality,
 } from '../js/time-patterns.js';
 import { bangkokParts } from '../js/temporal.js';
 import { REPORT_KINDS } from '../js/map-layers.js';
@@ -160,6 +161,25 @@ test('districts: the importer’s five, unique keys and ids', () => {
   assert.equal(new Set(SPEED_DISTRICTS.map(d => d.id)).size, 5);
   assert.ok(SPEED_DISTRICTS.every(d => /^[0-9a-f-]{36}$/.test(d.id) && /^[ก-๙]+$/.test(d.th)));
   assert.equal(districtByKey('nowhere'), null);
+});
+
+test('monthly counts (Pattaya, T-35): complete and steady intersections only, each against its own average month', () => {
+  const flat = v => new Array(12).fill(v);
+  const set = {meta: {years: [2024, 2025]}, rows: [
+    {id: 'a', name: 'แยกหนึ่ง', years: {2024: [50, 2, 10, ...flat(100).slice(3)], 2025: [130, ...flat(100).slice(1, 11), 120]}},
+    {id: 'b', name: 'แยกสอง', years: {2024: flat(null), 2025: [200, ...flat(200).slice(1)]}},
+    {id: 'c', name: 'แยกสาม', years: {2024: [null, ...flat(80).slice(1)], 2025: flat(null)}},
+  ]};
+  const r = monthlySeasonality(set);
+  const [y24, y25] = r.years;
+  assert.deepEqual([y24.year, y24.counted, y24.complete, y24.steady.length, y24.unsteady.map(x => x.id)], [2024, 2, 1, 0, ['a']],
+    'a month at 2% of the median: complete but not steady · c misses January (not counted): not complete · b has no value');
+  assert.equal(y24.medianIndex, null);
+  assert.deepEqual([y25.counted, y25.complete, y25.steady.map(x => x.id)], [2, 2, ['b', 'a']], 'busiest first');
+  const a = y25.steady.find(x => x.id === 'a');
+  assert.ok(Math.abs(a.months[0].index - 130 / a.mean) < 1e-9);
+  assert.ok(Math.abs(y25.medianIndex[0] - (1 + 130 / a.mean) / 2) < 1e-9, 'the median of each month across the year’s steady intersections');
+  assert.ok(Math.abs(y25.medianIndex[5] - (1 + 100 / a.mean) / 2) < 1e-9);
 });
 
 test('no answer of production is stored in the repository', () => {

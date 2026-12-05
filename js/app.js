@@ -26,17 +26,18 @@
  * written in the shared grammar d · at · e · n · f.* · focus · view · v3d by citymeter-shell (js/shell/url.js);
  * opening a route or a record adds one browser history entry (the back button goes up a level).
  */
-import {registerDataNames} from './lang.js';
+import {registerDataNames, keepThaiNames} from './lang.js';
 import {decodeSections, buildRoutes, filterSections, summarize, lutIndex, lutValue, provinceByCode, PROVINCE_LIST, highwayNumber, countNearLine, SERIES, thaiDate} from './model.js';
 import {decodePolyline} from './polyline.js';
 import {computeInsight, agencyRanking, buildRouteProfile, buildSectionDetail} from './profile-model.js';
-import {renderOverview, renderRoute, renderSection, renderFilterChips, typeSwatch, link, esc, num, dec} from './panel.js';
+import {renderOverview, renderRoute, renderSection, renderJunction, renderFilterChips, typeSwatch, link, esc, num, dec} from './panel.js';
+import {indexJunctions, junctionSummary, junctionFeatures, hasPoint as junctionPoint, monthsLabel} from './junctions.js';
 import {renderInsightChart} from './charts.js';
-import {loadAccidentPattern, loadSpeedPattern, SPEED_DISTRICTS, districtByKey} from './time-patterns.js';
+import {loadAccidentPattern, loadSpeedPattern, loadMonthly, SPEED_DISTRICTS, districtByKey} from './time-patterns.js';
 import {rankByShare, quantile, hasMotorcycle, sharesFor, pct} from './mix.js';
 import {loadMapLibrary, loadThree} from './vendors.js';
 import {installStationPins} from './pins.js';
-import {installRoadLines, roadLinesAttribution, installReportLayer, installAreaLabels, installOsmContext, REPORT_KINDS, ROAD_LAYERS, OSM_HIT, OSM_MAJOR_HIT, OSM_CLASS} from './map-layers.js';
+import {installRoadLines, roadLinesAttribution, installReportLayer, installJunctionLayer, junctionAt, installAreaLabels, installOsmContext, REPORT_KINDS, ROAD_LAYERS, OSM_HIT, OSM_MAJOR_HIT, OSM_CLASS} from './map-layers.js';
 import {installProvinceLayers} from './provinces.js';
 import {buildMapStyle, basemapPalette, TILEJSON_URL, MASSING_BEFORE, SOURCE_ID} from './map-style.js';
 import {installMassing} from './massing.js';
@@ -89,7 +90,9 @@ const state = {
   trafficClasses: null, trafficClassesPromise: null, trafficClassesFailed: false,
   // Time patterns (traffic plan T-31, T-33), read from production when the time view is first shown. `source` is ''
   // until the reader picks one: the Bangkok view then opens on the speed drop, any other view on accident reports.
-  time: {source: '', district: SPEED_DISTRICTS[0].key, accidents: {status: 'idle'}, speed: {}},
+  time: {source: '', district: SPEED_DISTRICTS[0].key, accidents: {status: 'idle'}, speed: {}, monthly: {status: 'idle'}},
+  // The BMA intersection counts (traffic plan T-34): read when the reader opens Bangkok, the pins or an intersection.
+  junctions: {status: 'idle', index: null}, junctionsOn: false, junctionLayer: null, junctionData: false,
   ready: false,
 };
 
@@ -103,6 +106,8 @@ const activeFilterCount = f => FIELDS.filter(k => f[k]).length;
 const cssVar = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 const currentRoute = () => state.routeById.get(state.routeId) || null;
 const currentSection = () => (state.panel.mode === 'section' ? state.sectionById.get(state.panel.id) || null : null);
+/** The BMA intersection open in the panel (T-34), once its file is read. */
+const currentJunction = () => (state.panel.mode === 'junction' ? state.junctions.index?.byId.get(state.panel.id) || null : null);
 /** The route that carries the detail: the open route, else the open record's route. */
 const focusRoute = () => currentRoute() || (currentSection() ? state.routeById.get(currentSection().routeId) || null : null);
 const hasPoint = s => Number.isFinite(s?.lng) && Number.isFinite(s?.lat);
@@ -143,7 +148,7 @@ function sectionLabel(s) {
 // production links carry no `d`.
 const nav = createNavigator(createCodec({
   dataset: 'road', levels: ['P'], place: {province: 'province'},
-  items: {section: 'section'}, networks: {route: 'route'}, filters: ['q', 'type', 'agency', 'series', 'layers', 'rank', 'time'],
+  items: {section: 'section', intersection: 'intersection'}, networks: {route: 'route'}, filters: ['q', 'type', 'agency', 'series', 'layers', 'rank', 'time'],
   rename: {focus: 'focus', view: 'view', view3d: 'v3d'},
 }), {onPop: restoreFromHistory});
 
@@ -155,13 +160,14 @@ function saveURL() {
   if (f.province) p.set('province', f.province);
   if (state.routeId) p.set('route', state.routeId);
   if (state.panel.mode === 'section' && state.panel.id) p.set('section', state.panel.id);
+  if (state.panel.mode === 'junction' && state.panel.id) p.set('intersection', state.panel.id);
   if (state.series !== 'doh') p.set('series', state.series);
   if (state.rankBy !== 'volume') p.set('rank', state.rankBy);
   if (state.focusMode === 'none') p.set('focus', 'all');
   if (state.view !== 'traffic') p.set('view', state.view);
-  if (state.view === 'time' && state.time.source) p.set('time', state.time.source === 'speed' ? state.time.district : 'accidents');
+  if (state.view === 'time' && state.time.source) p.set('time', state.time.source === 'speed' ? state.time.district : state.time.source);
   if (!state.view3d) p.set('view3d', '0');
-  const on = [...REPORT_IDS.filter(k => state.layers[k]), ...(state.osmRoads ? [] : ['noosm'])];
+  const on = [...REPORT_IDS.filter(k => state.layers[k]), ...(state.junctionsOn ? ['junctions'] : []), ...(state.osmRoads ? [] : ['noosm'])];
   if (on.length) p.set('layers', on.join(','));
   nav.commit(p);
 }
@@ -201,6 +207,8 @@ function update({fit = false} = {}) {
   if (state.panel.mode === 'section' && !state.sectionById.has(state.panel.id)) state.panel = route ? {mode: 'route', id: route.id} : {mode: 'overview', id: ''};
   if (state.panel.mode === 'route' && !route) state.panel = {mode: 'overview', id: ''};
   if (route && state.panel.mode === 'overview') state.panel = {mode: 'route', id: route.id};
+  const jx = state.junctions;
+  if (state.panel.mode === 'junction' && (jx.status === 'error' || (jx.status === 'ready' && !jx.index.byId.has(state.panel.id)))) state.panel = {mode: 'overview', id: ''};
 
   $('result-count').textContent = num(state.base.length);
   $('filter-count').textContent = activeFilterCount(f) ? String(activeFilterCount(f)) : '';
@@ -264,6 +272,13 @@ function updatePins() {
 
 /* ---------- breadcrumb ---------- */
 function renderCrumbs() {
+  const jn = currentJunction();
+  if (jn) {
+    const crumbs = buildBreadcrumb({provinceCode: 'BKK', section: {id: jn.id, name: jn.name}});
+    $('crumbs').innerHTML = renderBreadcrumb(crumbs);
+    document.title = pageTitle(`ทางแยก ${jn.name}`);
+    return crumbs;
+  }
   const sec = currentSection();
   const route = state.panel.mode === 'route' ? currentRoute() : sec ? state.routeById.get(sec.routeId) : null;
   const routeCrumb = route && (state.panel.mode === 'route' || route.sections.length > 1) ? {id: route.id, name: route.short} : null;
@@ -346,7 +361,7 @@ function rankInfo(ranking) {
 
 function panelContext() {
   return {types: state.typeById, logos: state.logos, agencies: state.agencyById, fillFor, series: state.series, seriesMeta: state.seriesMeta,
-    pattaya: state.data.meta.pattaya || {}, lao: state.data.meta.lao || {}, bma: state.data.meta.bma || null, mix: mixContext()};
+    pattaya: state.data.meta.pattaya || {}, lao: state.data.meta.lao || {}, bma: state.data.meta.bma || null, mix: mixContext(), junctionsOn: state.junctionsOn};
 }
 
 function renderPanel() {
@@ -358,7 +373,12 @@ function renderPanel() {
     html = renderRoute(buildRouteProfile(currentRoute(), {scopeIds: state.scopeIds, statusByRoute: state.statusByRoute, trafficById: state.trafficById}), panelContext());
   } else if (mode === 'section') {
     html = renderSection(buildSectionDetail(currentSection(), {routeById: state.routeById, trafficById: state.trafficById, sourcesById: state.sourcesById, statusByRoute: state.statusByRoute, series: state.seriesMeta}), panelContext());
+  } else if (mode === 'junction') {
+    const ix = state.junctions.index;
+    html = ix ? renderJunction(junctionSummary(currentJunction(), ix.meta), {meta: ix.meta, mix: mixContext()})
+      : '<section class="detail-head station"><button type="button" class="btn quiet back" data-action="back">กลับ</button><p class="hint">กำลังโหลดทางแยกที่ สจส. สำรวจ</p></section>';
   }
+  if (wantsJunctions() && state.junctions.status === 'idle') loadJunctions().catch(() => {});
   if (!html) {
     const ranking = shareRanking(inScopeTraffic());
     const insight = computeInsight(ranking ? ranking.rows : trafficRows(), {sectionById: state.sectionById, scopeIds: state.scopeIds, top: 3, meta: state.seriesMeta[state.series]});
@@ -375,6 +395,8 @@ function renderPanel() {
       bma: state.data.meta.bma || null,
       // Municipal register pilot (0.4.0): per municipality, drawn and held, when the reader filters on it.
       lao: values().agency === 'lao' ? state.data.meta.lao : null,
+      // T-34: the intersections สจส. surveyed, in the Bangkok view or the country view with their pins on.
+      junctions: junctionListShown() ? {index: state.junctions.index, on: state.junctionsOn, status: state.junctions.status} : null,
     });
     renderMapAha(insight);
   } else {
@@ -408,6 +430,63 @@ function renderMapAha(insight) {
 }
 
 function pushHistory() { state.history.push({...state.panel, route: state.routeId}); if (state.history.length > 20) state.history.shift(); }
+
+/* ---------- BMA intersections (traffic plan T-34) ---------- */
+const JUNCTIONS_URL = 'data/bma-intersections.json';
+/** The overview lists the surveyed intersections in Bangkok, and in the country view while their pins are on. */
+const junctionListShown = () => state.panel.mode === 'overview' && ($('province').value === 'BKK' || (state.junctionsOn && !$('province').value));
+const wantsJunctions = () => state.panel.mode === 'junction' || state.junctionsOn || junctionListShown();
+let junctionLoad = null;
+function loadJunctions() {
+  if (state.junctions.status === 'ready') return Promise.resolve(state.junctions.index);
+  if (!junctionLoad) {
+    state.junctions = {status: 'loading', index: null};
+    junctionLoad = fetchJSON(JUNCTIONS_URL).then(set => {
+      const index = indexJunctions(set);
+      // Intersection and road names have no English in the source: they stay Thai on the English page.
+      keepThaiNames([...index.rows.map(r => r.name), ...index.rows.flatMap(r => r.approaches.map(a => a.name)), index.meta.source?.title]);
+      state.junctions = {status: 'ready', index};
+      refreshJunctionLayer();
+      // Whatever asked for the file is drawn once it is read: an open intersection is framed, the overview's list filled.
+      if (state.panel.mode === 'junction') {
+        update({fit: true});
+        const row = currentJunction();
+        if (row) announce(`เลือกทางแยก${row.name}`);
+      } else { renderPanel(); renderModeMenu(); }
+      return index;
+    }).catch(e => {
+      junctionLoad = null;
+      state.junctions = {status: 'error', index: null};
+      state.junctionsOn = false;
+      console.warn('BMA intersections', e);
+      update();
+      renderModeMenu();
+      throw e;
+    });
+  }
+  return junctionLoad;
+}
+/** The pins follow the switch; the ring follows the open intersection. */
+function refreshJunctionLayer() {
+  const layer = state.junctionLayer;
+  if (!state.loaded || !layer) return;
+  const ix = state.junctions.index;
+  if (ix && !state.junctionData) { layer.setData(junctionFeatures(ix.rows)); state.junctionData = true; }
+  layer.setVisible(state.junctionsOn);
+  layer.select(state.panel.mode === 'junction' ? state.panel.id : '');
+}
+function selectJunction(id, {fromMap = false} = {}) {
+  if (state.panel.mode !== 'junction' || state.panel.id !== id) pushHistory();
+  state.panel = {mode: 'junction', id};
+  state.routeId = '';
+  // Opening an intersection shows the pins, so the open one is on the map with its ring.
+  if (!state.junctionsOn) { state.junctionsOn = true; renderModeMenu(); }
+  if (!fromMap || mobilePortrait()) openMobilePanel();
+  // Read already: frame it now. Else the panel says it is loading, and the file's arrival frames it (loadJunctions).
+  update({fit: state.junctions.status === 'ready'});
+  const row = currentJunction();
+  if (row) announce(`เลือกทางแยก${row.name}`);
+}
 
 function goBack() {
   // Every level is a browser history entry (citymeter-shell): go up the way the browser's button does.
@@ -490,6 +569,7 @@ function onPanelAction(event) {
   switch (action) {
     case 'select-route': selectRoute(id); break;
     case 'select-section': selectSection(id); break;
+    case 'select-junction': selectJunction(id); break;
     case 'select-province': selectProvince(id); break;
     case 'select-type': $('type').value = id; state.history = []; update({fit: true}); break;
     case 'series': setSeries(id); break;
@@ -504,7 +584,7 @@ function onPanelAction(event) {
     case 'crumb-country': $('province').value = ''; resetToOverview(); break;
     case 'crumb-province': $('province').value = id; resetToOverview(); break;
     case 'crumb-network': selectRoute(id); break;
-    case 'crumb-site': selectSection(id); break;
+    case 'crumb-site': if (state.panel.mode !== 'junction') selectSection(id); break;
     case 'crumb-expand': { const ol = target.closest('.crumbs'); ol.classList.add('is-expanded'); target.setAttribute('aria-expanded', 'true'); ol.querySelector('.crumb:not(.crumb-more)')?.focus({preventScroll: true}); break; }
     default: break;
   }
@@ -530,8 +610,9 @@ function renderLegend() {
   $('type-items').innerHTML = state.data.types.filter(t => inScope.has(t.id)).map(t => `<span>${typeSwatch(t, {wide: true})}${esc(t.th)}</span>`).join('')
     + (state.osmRoads ? `<span><i class="osm-swatch" aria-hidden="true"></i>ถนนใน OSM · ยังไม่ทราบผู้ดูแล</span>` : '');
   const on = REPORT_IDS.filter(k => state.layers[k]);
-  $('legend-reports').hidden = !on.length;
-  $('legend-reports').innerHTML = on.map(k => `<span><i class="report-sym is-${k}" aria-hidden="true"></i>${esc(REPORT_KINDS[k].th)}</span>`).join('') + (on.length ? '<span class="hint">รายงาน 30 วัน (iTIC)</span>' : '');
+  const junctions = state.junctionsOn ? '<span><i class="report-sym is-junctions" aria-hidden="true"></i>ทางแยกที่ สจส. สำรวจ</span>' : '';
+  $('legend-reports').hidden = !on.length && !junctions;
+  $('legend-reports').innerHTML = on.map(k => `<span><i class="report-sym is-${k}" aria-hidden="true"></i>${esc(REPORT_KINDS[k].th)}</span>`).join('') + (on.length ? '<span class="hint">รายงาน 30 วัน (iTIC)</span>' : '') + junctions;
   const panel = document.querySelector('.map-panel');
   panel.classList.toggle('is-3d', state.view3d);
   panel.classList.toggle('is-province-zoom', (state.map?.getZoom?.() ?? 12) < PROVINCE_CHIPS_MAX_ZOOM);
@@ -556,6 +637,16 @@ function chartTrafficRows() {
 const timeSource = () => state.time.source || ($('province').value === 'BKK' ? 'speed' : 'accidents');
 function loadTimeData() {
   const settle = () => { if (state.view === 'time') drawChart(); };
+  if (timeSource() === 'monthly') {
+    if (state.time.monthly.status !== 'idle') return;
+    state.time.monthly = {status: 'loading'};
+    // T-35: the page's own file of the city's open table (built by scripts/build-data.py), read when first opened.
+    loadMonthly(fetchJSON)
+      .then(data => { keepThaiNames(data.pattaya.years.flatMap(y => y.steady.map(r => r.name))); state.time.monthly = {status: 'ready', data}; },
+        e => { console.warn('Monthly counts unavailable', e); state.time.monthly = {status: 'error'}; announce('อ่านไฟล์ปริมาณรถรายเดือนไม่สำเร็จ'); })
+      .finally(settle);
+    return;
+  }
   if (timeSource() === 'accidents') {
     if (state.time.accidents.status !== 'idle') return;
     state.time.accidents = {status: 'loading'};
@@ -574,10 +665,11 @@ function loadTimeData() {
     .finally(settle);
 }
 function onTimeSelect(selection) {
-  if (selection.type === 'time-source') state.time.source = selection.id === 'speed' ? 'speed' : 'accidents';
+  if (selection.type === 'time-source') state.time.source = ['speed', 'monthly'].includes(selection.id) ? selection.id : 'accidents';
   if (selection.type === 'time-district' && districtByKey(selection.id)) { state.time.source = 'speed'; state.time.district = selection.id; }
   if (selection.type === 'time-retry') {
     if (timeSource() === 'accidents') state.time.accidents = {status: 'idle'};
+    else if (timeSource() === 'monthly') state.time.monthly = {status: 'idle'};
     else state.time.speed[state.time.district] = {status: 'idle'};
   }
   saveURL();
@@ -609,12 +701,12 @@ function drawChart() {
   showActiveTab();
   if (state.view === 'time') {
     const source = timeSource(), district = districtByKey(state.time.district) || SPEED_DISTRICTS[0];
-    $('chart-scope').textContent = source === 'speed' ? `ความเร็วลดลง เขต${district.th}` : 'รายงานอุบัติเหตุทั้งประเทศ';
+    $('chart-scope').textContent = source === 'speed' ? `ความเร็วลดลง เขต${district.th}` : source === 'monthly' ? 'ปริมาณรถรายเดือน เมืองพัทยา' : 'รายงานอุบัติเหตุทั้งประเทศ';
     if ($('insight-content').hidden) return;
     loadTimeData();
     chartDispose = renderInsightChart({
       elementId: 'chart', view: 'time', theme: theme(),
-      time: {source, district: district.key, accidents: state.time.accidents, speed: state.time.speed[district.key] || {status: 'idle'}},
+      time: {source, district: district.key, accidents: state.time.accidents, speed: state.time.speed[district.key] || {status: 'idle'}, monthly: state.time.monthly},
     }, onTimeSelect);
     return;
   }
@@ -763,6 +855,8 @@ function leadSections() {
 
 /** What the camera frames now: a record, a route, the first finding, or the whole scope. */
 function focusBox() {
+  const jn = currentJunction();
+  if (jn && junctionPoint(jn)) return {box: [jn.lon - 0.003, jn.lat - 0.003, jn.lon + 0.003, jn.lat + 0.003], kind: 'junction', bars: false};
   const sec = currentSection();
   if (sec) return {box: boundsOf([sec]), kind: 'section', bars: Boolean(seriesRow(sec))};
   const route = currentRoute();
@@ -785,11 +879,11 @@ function fitMap({instant = false} = {}) {
   // phone's sheet leaves only a strip of map, where a record still keeps a street-scale zoom (minZoom).
   if (state.view3d && bars && state.scene && !sheetOpen()) padding.top += mobilePortrait() ? 40 : 90;
   const corners = [[b.getWest(), b.getSouth()], [b.getEast(), b.getSouth()], [b.getEast(), b.getNorth()], [b.getWest(), b.getNorth()]];
-  const minZoom = kind === 'section' ? 8 : kind === 'aha' ? 7 : 4.5;
+  const minZoom = kind === 'section' || kind === 'junction' ? 8 : kind === 'aha' ? 7 : 4.5;
   // Under the phone's open sheet the map is a strip between the toolbar and the sheet: the camera centres the box in
   // that strip (recenter) instead of the whole map, or a route ends at the lowest zoom under the sheet (live 0.1.0).
   const recenter = sheetOpen();
-  fitPitched(state.map, b, {preset, padding, maxZoom: kind === 'section' ? 15.5 : 14, minZoom, animate: animate() && !instant, points: pitched ? corners : null, shift: mobilePortrait() && !wide && !recenter ? -0.12 : null, recenter});
+  fitPitched(state.map, b, {preset, padding, maxZoom: kind === 'section' || kind === 'junction' ? 15.5 : 14, minZoom, animate: animate() && !instant, points: pitched ? corners : null, shift: mobilePortrait() && !wide && !recenter ? -0.12 : null, recenter});
   state.lastPreset = preset;
 }
 
@@ -829,6 +923,8 @@ function sceneBars() {
 
 /** Massing around the focus: the open record, else the first finding's records. */
 function massingAnchors() {
+  const jn = currentJunction();
+  if (jn) return junctionPoint(jn) ? [[jn.lon, jn.lat]] : [];
   const sec = currentSection();
   if (sec) return hasPoint(sec) ? [[sec.lng, sec.lat]] : [];
   if (state.panel.mode === 'overview' && state.focusMode === 'auto') return leadSections().filter(hasPoint).map(s => [s.lng, s.lat]);
@@ -860,11 +956,13 @@ function updateSpatialLayers() {
   const c = map.getCenter();
   state.massing?.update({regions: state.view3d ? anchors.map(p => circleRing(p, FOCUS_RADIUS_M)) : [], hosts: [], anchors, enabled: true, city: state.view3d, zoom: map.getZoom(), latitude: c.lat})?.catch(e => console.warn('Massing', e));
   if (state.reportLayer?.added) state.reportLayer.setVisible(REPORT_IDS.some(k => state.layers[k]));
+  refreshJunctionLayer();
   state.pins?.layout();
 }
 
 function disposeSpatial() {
-  for (const k of ['scene', 'massing', 'lines', 'reportLayer', 'provinceLayers']) { try { state[k]?.dispose(); } catch (e) { console.warn('dispose', k, e); } state[k] = null; }
+  for (const k of ['scene', 'massing', 'lines', 'junctionLayer', 'reportLayer', 'provinceLayers']) { try { state[k]?.dispose(); } catch (e) { console.warn('dispose', k, e); } state[k] = null; }
+  state.junctionData = false;
 }
 
 /** The categorical colour of every line for the current theme (LDS series tokens: identity, not a scale). */
@@ -913,7 +1011,11 @@ function installSpatialLayers() {
       });
     } catch (e) { state.scene = null; console.warn('3D scene unavailable', e); }
   }
-  // Reports sit above every other layer so a report is never under a building or a bar.
+  // The BMA intersections (T-34) and the reports sit above every other layer, so a pin is never under a building or a
+  // bar; reports above the intersections.
+  state.junctionLayer = installJunctionLayer(map, {onPick: id => selectJunction(id, {fromMap: true})});
+  state.junctionData = false;
+  refreshJunctionLayer();
   state.reportLayer = installReportLayer(map, {onPick: showReportPopup});
   if (REPORT_IDS.some(k => state.layers[k])) refreshReportLayer();
   updateSpatialLayers();
@@ -965,7 +1067,9 @@ function refreshReportLayer() {
   state.reportLayer.setVisible(features.length > 0);
 }
 
-async function toggleLayer(kind, on = !state.layers[kind]) {
+async function toggleLayer(kind, on) {
+  if (kind === 'junctions') { await toggleJunctions(on ?? !state.junctionsOn); return; }
+  on ??= !state.layers[kind];
   if (kind === 'osm') {
     state.osmRoads = !state.osmRoads;
     state.osm?.setVisible(state.osmRoads);
@@ -996,6 +1100,32 @@ async function toggleLayer(kind, on = !state.layers[kind]) {
   if (on) announce(`เปิดรายงาน${REPORT_KINDS[kind].th} ${REPORT_DAYS} วัน`);
 }
 
+async function toggleJunctions(on) {
+  state.junctionsOn = on;
+  renderModeMenu();
+  if (on) {
+    try { await loadJunctions(); }
+    catch (e) {
+      state.junctionsOn = false;
+      renderModeMenu();
+      renderPanel();
+      $('map-status').textContent = 'โหลดทางแยกที่ สจส. สำรวจไม่สำเร็จ';
+      announce('โหลดทางแยกที่ สจส. สำรวจไม่สำเร็จ');
+      return;
+    }
+  }
+  refreshJunctionLayer();
+  renderModeMenu();
+  renderLegend();
+  renderPanel();
+  saveURL();
+  announce(on ? `แสดงทางแยกที่ สจส. สำรวจ ${num(state.junctions.index?.points || 0)} จุด` : 'ซ่อนทางแยกที่ สจส. สำรวจ');
+}
+const junctionNote = () => {
+  const ix = state.junctions.index;
+  return ['กรุงเทพมหานคร · ปริมาณรถตามประเภทรถ แยกละหนึ่งวัน', ix ? `${num(ix.rows.length)} แยก ${monthsLabel(ix.months)}` : ''].filter(Boolean).join(' · ');
+};
+
 const reportNote = k => {
   const r = state.reports[k];
   const base = `${REPORT_DAYS} วันล่าสุด · iTIC ผ่าน Longdo`;
@@ -1005,6 +1135,7 @@ const reportNote = k => {
 function renderModeMenu() {
   $('mode-chips').innerHTML = REPORT_IDS.map(k => `<button type="button" class="mode-chip" data-layer="${k}" aria-pressed="${state.layers[k]}" title="${esc(reportNote(k))}"><i class="report-sym is-${k}" aria-hidden="true"></i><span>${esc(REPORT_KINDS[k].th)}</span></button>`).join('');
   $('mode-list').innerHTML = `<li><button type="button" class="mode-item" data-layer="osm" aria-pressed="${state.osmRoads}"><i class="osm-swatch" aria-hidden="true"></i><span class="mode-text"><strong>ถนนใน OpenStreetMap</strong><small>ถนนที่ยังไม่ทราบผู้ดูแล แบ่งระดับ C1–C6 แบบ RoadDNA · ระดับ C1–C5 ไม่รวมถนนที่วาดเป็นของหน่วยงานแล้ว</small></span><span class="mode-state" aria-hidden="true">${state.osmRoads ? 'เปิด' : 'ปิด'}</span></button></li>` + REPORT_IDS.map(k => `<li><button type="button" class="mode-item" data-layer="${k}" aria-pressed="${state.layers[k]}"><i class="report-sym is-${k}" aria-hidden="true"></i><span class="mode-text"><strong>${esc(REPORT_KINDS[k].th)}</strong><small>${esc(reportNote(k))}</small></span><span class="mode-state" aria-hidden="true">${state.layers[k] ? 'เปิด' : 'ปิด'}</span></button></li>`).join('')
+    + `<li><button type="button" class="mode-item" data-layer="junctions" aria-pressed="${state.junctionsOn}"><i class="report-sym is-junctions" aria-hidden="true"></i><span class="mode-text"><strong>ทางแยกที่ สจส. สำรวจ</strong><small>${esc(junctionNote())}</small></span><span class="mode-state" aria-hidden="true">${state.junctionsOn ? 'เปิด' : 'ปิด'}</span></button></li>`
     + `<li><button type="button" class="mode-item" data-time-open="accidents"><i class="report-sym is-accident" aria-hidden="true"></i><span class="mode-text"><strong>รายงานอุบัติเหตุตามวันและชั่วโมง</strong><small>ทั้งประเทศ · ปีล่าสุดที่มีข้อมูลครบ · เปิดในกราฟ</small></span><span class="mode-state" aria-hidden="true">กราฟ</span></button></li>`;
 }
 function setModeMenu(open, {focus = false} = {}) {
@@ -1035,6 +1166,7 @@ function showOsmPopup(e) {
   // A bar, or a line of an agency or a register under the pointer, is the reader's target: its own click opens it.
   if (e.originalEvent?.__citymeterSceneHandled) return;
   if (map.getLayer(ROAD_LAYERS.hit) && map.queryRenderedFeatures(e.point, {layers: [ROAD_LAYERS.hit]}).length) return;
+  if (junctionAt(map, e.point)) return;
   const f = e.features?.[0];
   if (!f) return;
   const fromFile = f.layer?.id === OSM_MAJOR_HIT;
@@ -1201,21 +1333,24 @@ function restoreFromURL() {
   state.rankBy = RANKS.includes(p.get('rank')) ? p.get('rank') : 'volume';
   if (VIEWS.includes(p.get('view'))) state.view = p.get('view');
   const t = p.get('time');
-  state.time.source = t === 'accidents' ? 'accidents' : districtByKey(t) ? 'speed' : '';
+  state.time.source = ['accidents', 'monthly'].includes(t) ? t : districtByKey(t) ? 'speed' : '';
   if (districtByKey(t)) state.time.district = t;
   state.focusMode = p.get('focus') === 'all' ? 'none' : 'auto';
   state.view3d = p.get('view3d') !== '0';
   const listed = (p.get('layers') || '').split(',');
   for (const k of REPORT_IDS) state.layers[k] = listed.includes(k);
+  state.junctionsOn = listed.includes('junctions');
   state.osmRoads = !listed.includes('noosm');
   state.routeId = state.routeById.has(p.get('route')) ? p.get('route') : '';
   if (state.routeId) state.panel = {mode: 'route', id: state.routeId};
   if (p.get('section') && state.sectionById.has(p.get('section'))) state.panel = {mode: 'section', id: p.get('section')};
+  // An intersection is checked against its file once read (update() closes an unknown one).
+  else if (/^\d{6}-\d{2}$/.test(p.get('intersection') || '')) { state.panel = {mode: 'junction', id: p.get('intersection')}; state.junctionsOn = true; }
 }
 
 /** Browser back / forward (citymeter-shell): show the level the restored address names; the report layers follow. */
 function restoreFromHistory() {
-  const shown = {...state.layers};
+  const shown = {...state.layers}, shownJunctions = state.junctionsOn;
   for (const f of FIELDS) $(f).value = '';
   Object.assign(state, {view: 'traffic', focusMode: 'auto', panel: {mode: 'overview', id: ''}, history: [], routeId: ''});
   state.time.source = '';
@@ -1224,6 +1359,7 @@ function restoreFromHistory() {
   renderModeMenu();
   update({fit: true});
   for (const k of REPORT_IDS) if (shown[k] !== state.layers[k]) toggleLayer(k, state.layers[k]);
+  if (shownJunctions !== state.junctionsOn) toggleJunctions(state.junctionsOn);
 }
 
 function wireEvents() {

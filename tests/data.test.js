@@ -286,3 +286,19 @@ test('agency marks: every published file matches its recorded SHA-256 and is ref
     assert.equal(createHash('sha256').update(readFileSync(url)).digest('hex'), logo.sha256, id);
   }
 });
+
+test('traffic-monthly.json (T-35): the city’s table, a zero written as not counted, never 0', () => {
+  const d = JSON.parse(readFileSync(new URL('../data/traffic-monthly.json', import.meta.url), 'utf8'));
+  const p = d.pattaya;
+  assert.equal(p.meta.source.sha256, 'ae850f9b224ccde1356d6d94e36e92a8be0d6ec6b81727be42bdc85d83bcc255');
+  assert.match(p.meta.source.license, /Open Data Common/);
+  assert.deepEqual(p.meta.years, [2024, 2025]);
+  assert.equal(p.rows.length, 31);
+  const values = p.rows.flatMap(r => p.meta.years.flatMap(y => r.years[y]));
+  assert.equal(values.length, 744);
+  assert.ok(values.every(v => v === null || (Number.isInteger(v) && v > 0)), 'a count or null: no zero');
+  assert.equal(values.filter(v => v === null).length, p.meta.notCounted.zeros);
+  assert.equal(p.meta.notCounted.zeros, 456);
+  assert.deepEqual([p.meta.notCounted.meaning, p.meta.notCounted.evidence], ['ไม่ได้นับ', 'Owner-stated']);
+});
+

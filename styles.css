@@ -506,9 +506,9 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 .chart { flex: 1; min-height: 90px; overflow: auto; padding-right: 4px; }
 .chart-caption { font-size: 12px; color: var(--text-metadata); margin-bottom: 8px; }
 .metric-switch { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
-/* The five district chips stay on one line and scroll sideways on a phone (0.6.0). */
-.metric-switch.time-districts { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
-.metric-switch.time-districts .chip-button { flex: 0 0 auto; }
+/* The source and district chips of the time view stay on one line each and scroll sideways on a phone (0.6.0, 0.6.1). */
+.metric-switch.time-districts, .metric-switch.time-sources { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+.metric-switch.time-districts .chip-button, .metric-switch.time-sources .chip-button { flex: 0 0 auto; }
 .chip-button { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px; font-size: 12px; border-radius: 999px; background: var(--surface-raised); border-color: var(--border-hairline); }
 .chip-button:hover { background: var(--surface-alt); }
 .chip-button[aria-pressed="true"] { border-color: var(--map-selected-stroke); background: var(--surface-alt); font-weight: 600; }
@@ -555,6 +555,13 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 /* table-layout: fixed takes the column widths from the first row: the label column is set on the header row. */
 .time-grid thead th:first-child { width: 36px; }
 .time-grid.month-grid thead th:first-child { width: 42px; }
+/* The Pattaya monthly grid names its rows (intersections): a wider label column, cut with an ellipsis, the full name in its title. */
+.time-grid.month-grid.is-named thead th:first-child { width: 24%; }
+@media (max-width: 480px) { .time-grid.month-grid.is-named thead th:first-child { width: 20%; } }
+/* A month label may run a pixel into the spacing beside it rather than lose a letter (“May” on a phone). */
+.time-grid.month-grid thead th { overflow: visible; }
+.time-grid.is-named tbody th { overflow: hidden; text-overflow: ellipsis; }
+.time-grid tr.is-summary th { font-weight: 600; color: var(--text-primary); }
 .time-grid tbody th { padding: 0 4px 0 0; text-align: left; }
 .time-grid td { height: 18px; padding: 0; border: 0; border-radius: 2px; }
 .time-grid .dp-start { border-left: 3px solid transparent; background-clip: padding-box; }
@@ -667,3 +674,40 @@ td small { display: block; color: var(--text-metadata); font-size: 12px; margin-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0s !important; transition-duration: 0s !important; }
 }
+
+/* BMA intersections surveyed by สจส. (traffic plan T-34, 0.6.1): a plus sign on the map, in the menu and the legend
+   (a shape no report kind uses); the panel's dayparts as one bar each, its length vehicles per hour, split light ·
+   heavy · other; the source's tables. */
+.report-sym.is-junctions { width: 12px; height: 12px; box-shadow: none; clip-path: polygon(36% 0, 64% 0, 64% 36%, 100% 36%, 100% 64%, 64% 64%, 64% 100%, 36% 100%, 36% 64%, 0 64%, 0 36%, 36% 36%); }
+.junction h2 .report-sym { vertical-align: 0.1em; }
+.junction-track { display: block; }
+.junction-track .mix-bar { min-width: 8px; }
+.junction-dps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.junction-dp { display: grid; gap: 4px; }
+.junction-dp p { margin: 0; }
+.junction-dp-head, .junction-dp-value { font-size: 13px; }
+.junction-dp-value b { font-size: 16px; font-weight: 600; }
+.junction-shares { font-size: 12px; }
+.junction-scroll { overflow-x: auto; margin-top: 4px; }
+/* The results table's min-width (820 px) and sticky grey headers are not for tables inside the panel: the record's
+   source details (0.5.0) overflowed the panel with it too. */
+.mix-table { min-width: 0; }
+/* A table that scrolls inside a details element must not widen the panel's grid column (its min-content would). */
+#panel-view .mix-detail { min-width: 0; }
+.junction-table thead th:first-child { white-space: normal; }
+.junction-table th { position: static; background: transparent; z-index: auto; }
+.junction-table th[scope="row"] { font-weight: 500; color: var(--text-primary); white-space: normal; }
+.junction-table thead th:not(:first-child), .junction-table td { text-align: right; white-space: nowrap; padding-left: 8px; }
+.junction-table abbr { text-decoration: none; }
+.junction-table tfoot th, .junction-table tfoot td { border-top: 1px solid var(--border-default); font-weight: 600; color: var(--text-primary); }
+.junction-notes { margin: 10px 0 0; padding-left: 18px; font-size: 12px; color: var(--text-metadata); display: grid; gap: 2px; }
+.junction-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; }
+.junction-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: inherit; text-align: left; font: inherit; white-space: normal; cursor: pointer; }
+.junction-row:hover { background: var(--surface-alt); border-color: var(--border-default); }
+.junction-row:focus-visible { outline: 2px solid var(--interaction-focus-ring); outline-offset: 1px; }
+.junction-name { display: grid; min-width: 0; }
+.junction-name small { font-size: 12px; color: var(--text-metadata); }
+.junction-count { font-size: 13px; }
+.junction-more summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
+.junction-more summary:focus-visible { outline: 2px solid var(--interaction-focus-ring); outline-offset: 1px; }
+.junction-block .btn[aria-pressed="true"] { border-color: var(--map-selected-stroke); }
