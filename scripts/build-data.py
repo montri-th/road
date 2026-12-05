@@ -1211,7 +1211,9 @@ def main():
     exat_types = sorted({x.get('car_type') for x in exat_raw.get('result', [])}, key=str)
     what = f'vehicle classes: {ATTACHED["exat_route"][0]} has the {len(VC_COLUMNS["exat"])} classes of the contract and no other'
     if not check(set(exat_types) == set(VC_COLUMNS['exat']), what):
-        sys.exit(f'{what} — the table has {exat_types} (scripts/vehicle-classes.json)')
+        missing = [c for c in VC_COLUMNS['exat'] if c not in exat_types]
+        unknown = [c for c in exat_types if c not in VC_COLUMNS['exat']]
+        sys.exit(f'{what} — missing {missing}, not in the contract {unknown} (scripts/vehicle-classes.json)')
     by_route = defaultdict(dict)
     for x in exat_raw['result']:
         check(str(x.get('year')) == '2568', f'EXAT by vehicle class row {x.get("_id")} is fiscal year 2568')
