@@ -1,5 +1,5 @@
 {
- "built": "2026-12-05T04:28:36Z",
+ "built": "2026-12-05T04:42:05Z",
  "checks": [
   {
    "check": "02_ROAD_RECORDS rows (28676) equal the README count (28676)",
@@ -518,6 +518,10 @@
    "ok": true
   },
   {
+   "check": "lines-bma.json carries no Drive/Docs link or local path",
+   "ok": true
+  },
+  {
    "check": "lines-doh.json carries no Drive/Docs link or local path",
    "ok": true
   },
@@ -774,6 +778,7 @@
  },
  "sizes": {
   "road.json": 3122586,
+  "lines-bma.json": 456,
   "lines-doh.json": 501299,
   "lines-drr.json": 673372,
   "lines-exat.json": 27833,
