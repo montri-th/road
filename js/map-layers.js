@@ -16,6 +16,7 @@
 export const ROAD_SOURCE = 'road-lines';
 export const ROAD_LAYERS = Object.freeze({casing: 'road-casing', line: 'road-line', trafficCasing: 'road-traffic-casing', traffic: 'road-traffic', selected: 'road-selected', hover: 'road-hover', hit: 'road-hit'});
 export const OSM_LAYER = 'osm-road-context';
+export const OSM_HIT = 'osm-road-context-hit';
 /**
  * Roads of OpenStreetMap as context (0.4.0; owner 2026-12-05: “ถนนใน OSM แบบที่เราใช้นำมาทำ RoadDNA สามารถนำมาแสดงร่วมได้
  * หรือไม่ ถ้ายังจับคู่หน่วยงานดูแลไม่ได้ก็ไม่เป็นไร”): every motor road of the basemap's own OSM tiles (OpenFreeMap,
@@ -26,21 +27,24 @@ export const OSM_LAYER = 'osm-road-context';
 export const OSM_CLASS = Object.freeze({motorway: 'C1', trunk: 'C2', primary: 'C3', secondary: 'C4', tertiary: 'C5', minor: 'C6', service: 'C6'});
 export function installOsmContext(map, {sourceId, beforeId, visible = true} = {}) {
   const rank = ['match', ['get', 'class'], 'motorway', 6, 'trunk', 5, 'primary', 4, 'secondary', 3, 'tertiary', 2, 1];
-  map.addLayer({id: OSM_LAYER, type: 'line', source: sourceId, 'source-layer': 'transportation', minzoom: 5,
-    filter: ['all', ['match', ['geometry-type'], ['LineString', 'MultiLineString'], true, false],
-      ['match', ['get', 'class'], Object.keys(OSM_CLASS), true, false], ['!=', ['get', 'brunnel'], 'tunnel']],
+  const filter = ['all', ['match', ['geometry-type'], ['LineString', 'MultiLineString'], true, false],
+    ['match', ['get', 'class'], Object.keys(OSM_CLASS), true, false], ['!=', ['get', 'brunnel'], 'tunnel']];
+  map.addLayer({id: OSM_LAYER, type: 'line', source: sourceId, 'source-layer': 'transportation', minzoom: 5, filter,
     layout: {'line-cap': 'round', 'line-join': 'round', visibility: visible ? 'visible' : 'none'},
     paint: {'line-color': cssVar('--scene-line-quiet', '#B4BDB7'),
       'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 5, ['*', rank, 0.12], 10, ['*', rank, 0.3], 14, ['*', rank, 0.75], 17, ['*', rank, 1.5]]}}, beforeId);
+  // A wide invisible target, as for the agencies' lines: a hairline cannot be pressed on a phone.
+  map.addLayer({id: OSM_HIT, type: 'line', source: sourceId, 'source-layer': 'transportation', minzoom: 9, filter,
+    layout: {visibility: visible ? 'visible' : 'none'}, paint: {'line-color': '#000000', 'line-opacity': 0, 'line-width': 12}}, beforeId);
   const enter = () => { map.getCanvas().style.cursor = 'pointer'; };
   const leave = () => { map.getCanvas().style.cursor = ''; };
   if (!map.__osmContextEvents) {  // once per map: a theme change re-adds the layer under the same id
-    map.on('mouseenter', OSM_LAYER, enter);
-    map.on('mouseleave', OSM_LAYER, leave);
+    map.on('mouseenter', OSM_HIT, enter);
+    map.on('mouseleave', OSM_HIT, leave);
     map.__osmContextEvents = true;
   }
   return {
-    setVisible: on => { if (map.getLayer(OSM_LAYER)) map.setLayoutProperty(OSM_LAYER, 'visibility', on ? 'visible' : 'none'); },
+    setVisible: on => { for (const id of [OSM_LAYER, OSM_HIT]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); },
     refreshColor: () => { if (map.getLayer(OSM_LAYER)) map.setPaintProperty(OSM_LAYER, 'line-color', cssVar('--scene-line-quiet', '#B4BDB7')); },
   };
 }

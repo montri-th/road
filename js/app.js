@@ -34,7 +34,7 @@ import {renderOverview, renderRoute, renderSection, renderFilterChips, typeSwatc
 import {renderInsightChart} from './charts.js';
 import {loadMapLibrary, loadThree} from './vendors.js';
 import {installStationPins} from './pins.js';
-import {installRoadLines, installReportLayer, installAreaLabels, installOsmContext, REPORT_KINDS, ROAD_LAYERS, OSM_LAYER, OSM_CLASS} from './map-layers.js';
+import {installRoadLines, installReportLayer, installAreaLabels, installOsmContext, REPORT_KINDS, ROAD_LAYERS, OSM_HIT, OSM_CLASS} from './map-layers.js';
 import {installProvinceLayers} from './provinces.js';
 import {buildMapStyle, basemapPalette, TILEJSON_URL, MASSING_BEFORE, SOURCE_ID} from './map-style.js';
 import {installMassing} from './massing.js';
@@ -732,7 +732,7 @@ function installSpatialLayers() {
   refreshFeatureColors();
   // OSM roads as context (0.4.0) under the agencies' lines: the basemap's own tiles, nothing more to download.
   state.osm = installOsmContext(map, {sourceId: SOURCE_ID, beforeId: MASSING_BEFORE, visible: state.osmRoads});
-  if (!state.osmClickBound) { map.on('click', OSM_LAYER, showOsmPopup); state.osmClickBound = true; }  // once: a theme change re-installs the layer, not the handler
+  if (!state.osmClickBound) { map.on('click', OSM_HIT, showOsmPopup); state.osmClickBound = true; }  // once: a theme change re-installs the layer, not the handler
   state.lines = state.features.length ? installRoadLines(map, state.features, {
     beforeId: MASSING_BEFORE,
     onSelect: sid => { const s = state.sections[sid]; if (s) selectSection(s.id, {fromMap: true}); },
@@ -873,7 +873,8 @@ const OSM_CLASS_TH = Object.freeze({C1: 'ทางด่วน / มอเตอ
 const osmTilesDate = () => { const m = /planet\/(\d{4})(\d{2})(\d{2})_/.exec(state.tileTemplate || ''); return m ? `${m[1]}-${m[2]}-${m[3]}` : ''; };
 function showOsmPopup(e) {
   const map = state.map;
-  // A line of an agency or a register under the pointer is the reader's target: its own click opens it.
+  // A bar, or a line of an agency or a register under the pointer, is the reader's target: its own click opens it.
+  if (e.originalEvent?.__citymeterSceneHandled) return;
   if (map.getLayer(ROAD_LAYERS.hit) && map.queryRenderedFeatures(e.point, {layers: [ROAD_LAYERS.hit]}).length) return;
   const f = e.features?.[0];
   if (!f) return;
