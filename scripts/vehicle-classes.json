@@ -257,7 +257,7 @@
   },
   "bma": {
    "total": "แต่ละช่วงเวลา",
-   "status": "withheld until the agency allows reuse (D-06)",
+   "status": "not shown yet (T-34); the source states no reuse terms and is used by the owner’s decision (D-06 = C)",
    "columns": [
     {
      "sourceColumn": "รถยนต์นั่ง",
