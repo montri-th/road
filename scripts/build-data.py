@@ -96,6 +96,13 @@ EXAT_SYSTEM_OF = {'เฉลิมมหานคร': '1', 'ศรีรัช'
 # BMA's. In layer 1 a line whose ประเภทถนน is “ส่วนบุคคล” (private) is not drawn as a road BMA maintains.
 BMA_LAYERS = {0: 'สำนักการโยธา', 1: 'สำนักงานเขต'}
 BMA_PRIVATE = {'ส่วนบุคคล'}
+# Owner 2026-12-05 (VERBATIM: “เอาลง”): the BMA map portal states no reuse terms, and the research master's rights rule
+# (MCP_SPATIAL_POLICY rights_gate: “geometry redistribution not inferred from public access”) does not let public
+# access stand for permission, so the map's lines stay off the page until the agency answers. Set True again only
+# with a recorded permission (DATA_METHOD.md §11); the page then needs `data/lines-bma.json` back in js/app.js.
+BMA_MAP_PUBLISHED = False
+BMA_MAP_WITHHELD = {'on': '2026-12-05', 'by': 'owner', 'reason': 'หน้าแผนที่ไม่ระบุเงื่อนไขการใช้ซ้ำ · รอคำตอบจากหน่วยงานเจ้าของแผนที่',
+                    'reasonEn': 'the map portal states no reuse terms; waiting for the agency that owns the map'}
 # DRR AADT: the vehicle classes that add up to sum_AADT (a row whose total differs is held, “ยอดคลาด”).
 DRR_CLASSES = ['MC', 'SV', 'SVT', 'TB2', 'TB3', 'T4', 'ART3', 'ART4', 'ART5', 'ART6', 'BD', 'DRT']
 DRR_CODE = re.compile(r'^[ก-๙]{1,3}\.\d{4}$')
@@ -385,6 +392,8 @@ def main():
     # ---------- raw agency files (0.3.0) ----------
     raw_meta = {}
     for key, (fname, source_id) in RAW_FILES.items():
+        if key == 'bma' and not BMA_MAP_PUBLISHED:
+            continue  # withheld (owner 2026-12-05): the file is not read, nothing of it is published
         path = raw_dir / fname
         digest = sha256_file(path)
         expected = clean(sources.get(source_id, {}).get('raw_sha256'))
@@ -394,11 +403,15 @@ def main():
         else:
             check(digest == expected, f'{fname} SHA-256 equals 07_SOURCES {source_id} ({(expected or "")[:12]}…)')
         raw_meta[key] = {'file': fname, 'sha256': digest, 'sourceId': source_id, 'checkedAgainstSheet': key != 'bma'}
-    bma_fc = json.load(gzip.open(raw_dir / RAW_FILES['bma'][0]))
-    bma_expected = int(num(sources.get(RAW_FILES['bma'][1], {}).get('source_record_count')) or 0)
-    check(len(bma_fc['features']) == bma_expected, f'BMA map: {len(bma_fc["features"])} features = 07_SOURCES source_record_count ({bma_expected})')
-    raw_meta['bma']['features'] = len(bma_fc['features'])
-    raw_meta['bma']['retrievedAt'] = bma_fc.get('retrieved_at')
+    bma_fc = {'features': []}
+    if BMA_MAP_PUBLISHED:
+        bma_fc = json.load(gzip.open(raw_dir / RAW_FILES['bma'][0]))
+        bma_expected = int(num(sources.get(RAW_FILES['bma'][1], {}).get('source_record_count')) or 0)
+        check(len(bma_fc['features']) == bma_expected, f'BMA map: {len(bma_fc["features"])} features = 07_SOURCES source_record_count ({bma_expected})')
+        raw_meta['bma']['features'] = len(bma_fc['features'])
+        raw_meta['bma']['retrievedAt'] = bma_fc.get('retrieved_at')
+    else:
+        report['warnings'].append(f'BMA map lines withheld since {BMA_MAP_WITHHELD["on"]} (owner): {RAW_FILES["bma"][1]} not read, data/lines-bma.json not written')
     for key, (fname, expected) in ATTACHED.items():
         digest = sha256_file(raw_dir / fname)
         check(digest == expected, f'{fname} SHA-256 equals Pattaya_Road_SHA256_20261204.txt ({expected[:12]}…)')
@@ -546,7 +559,8 @@ def main():
             bma_registry[(name_key(r.get('name_th')), district_key(d))] += 1
     bma_counts = Counter()
     bma_names = defaultdict(Counter)
-    out_lines['bma'] = []
+    if BMA_MAP_PUBLISHED:
+        out_lines['bma'] = []
     bma_checked = iso(sources.get(RAW_FILES['bma'][1], {}).get('checked_on')) or '2026-12-04'
     for f in bma_fc['features']:
         p = f['properties']
@@ -593,7 +607,9 @@ def main():
             bma_counts['registryName'] += 1
         if key:
             bma_names[key][name] += 1
-    check(sum(bma_counts[k] for k in ('drawn', 'otherAgencyLayer', 'private', 'noGeometry')) == len(bma_fc['features']), 'every BMA map feature is drawn or held for a stated reason')
+    if BMA_MAP_PUBLISHED:
+        check(sum(bma_counts[k] for k in ('drawn', 'otherAgencyLayer', 'private', 'noGeometry')) == len(bma_fc['features']), 'every BMA map feature is drawn or held for a stated reason')
+    check(BMA_MAP_PUBLISHED or not any(s['k'] == 'bma' for s in sections), 'no BMA map line in the data while the map is withheld')
     report['bma'] = dict(bma_counts)
 
     # ---------- Pattaya City (0.3.0) ----------
@@ -1204,15 +1220,18 @@ def main():
         'statusRule': readme.get('การเปิดใช้งาน') or '', 'completeness': readme.get('เงื่อนไขความครบถ้วน') or '',
         'counts': register, 'series': series_meta, 'trafficNote': traffic_note, 'pendingNote': pending_note,
         'geometry': {**{k: {**v, 'simplifyM': SIMPLIFY_M, 'precision': 5} for k, v in line_meta.items()},
-                     'bma': {'file': raw_meta['bma']['file'], 'sha256': raw_meta['bma']['sha256'], 'features': raw_meta['bma']['features'],
-                             'sourceId': raw_meta['bma']['sourceId'], 'retrievedAt': raw_meta['bma']['retrievedAt'], 'checkedAgainstSheet': False,
-                             'simplifyM': SIMPLIFY_M, 'precision': 5},
+                     **({'bma': {'file': raw_meta['bma']['file'], 'sha256': raw_meta['bma']['sha256'], 'features': raw_meta['bma']['features'],
+                                 'sourceId': raw_meta['bma']['sourceId'], 'retrievedAt': raw_meta['bma']['retrievedAt'], 'checkedAgainstSheet': False,
+                                 'simplifyM': SIMPLIFY_M, 'precision': 5}} if BMA_MAP_PUBLISHED else {}),
                      'pty': {'file': raw_meta['pty']['file'], 'sha256': raw_meta['pty']['sha256'], 'features': pty_counts['drawn'],
                              'sourceId': PATTAYA_OSM_SOURCE_ID, 'osmExtract': raw_meta['pty']['osm']['file'], 'osmTimestamp': raw_meta['pty']['osm']['timestamp'],
                              'checkedAgainstSheet': False, 'simplifyM': SIMPLIFY_M, 'precision': 5}},
-        'bma': {'drawn': bma_counts['drawn'], 'layers': {'สำนักการโยธา': bma_counts['layer0'], 'สำนักงานเขต': bma_counts['layer1']},
-                'held': {'otherAgencyLayer': bma_counts['otherAgencyLayer'], 'private': bma_counts['private'], 'noGeometry': bma_counts['noGeometry']},
-                'registryName': bma_counts['registryName'], 'registryRecords': agency_counts.get('AGENCY:TH:BMA', 0)},
+        'bma': ({'published': True, 'drawn': bma_counts['drawn'], 'layers': {'สำนักการโยธา': bma_counts['layer0'], 'สำนักงานเขต': bma_counts['layer1']},
+                 'held': {'otherAgencyLayer': bma_counts['otherAgencyLayer'], 'private': bma_counts['private'], 'noGeometry': bma_counts['noGeometry']},
+                 'registryName': bma_counts['registryName'], 'registryRecords': agency_counts.get('AGENCY:TH:BMA', 0)}
+                if BMA_MAP_PUBLISHED else
+                {'published': False, 'drawn': 0, 'withheld': BMA_MAP_WITHHELD, 'sourceId': RAW_FILES['bma'][1],
+                 'registryRecords': agency_counts.get('AGENCY:TH:BMA', 0)}),
         'pattaya': {
             'evidence': [{k: v for k, v in e.items() if v not in ('', None)} for e in pty_evidence],
             'summary': [{k: v for k, v in e.items() if v not in ('', None) and k in ('name', 'type', 'title', 'url', 'at', 'period', 'checked', 'note')} for e in pty_summary],
@@ -1240,6 +1259,8 @@ def main():
         return len(text.encode('utf-8'))
 
     sizes = {'road.json': write_json('road.json', road)}
+    if not BMA_MAP_PUBLISHED and (data_dir / 'lines-bma.json').exists():
+        (data_dir / 'lines-bma.json').unlink()  # withheld map lines leave the published folder, not just the page
     for key in out_lines:
         lm = line_meta.get(key) or {'file': raw_meta[key]['file'], 'sha256': raw_meta[key]['sha256']}
         source_id = (LINE_FILES.get(key) or RAW_FILES.get(key) or (None, raw_meta[key]['sourceId']))[1]

@@ -1,5 +1,5 @@
 {
- "built": "2026-12-04T17:15:24Z",
+ "built": "2026-12-05T02:18:17Z",
  "checks": [
   {
    "check": "02_ROAD_RECORDS rows (28676) equal the README count (28676)",
@@ -19,10 +19,6 @@
   },
   {
    "check": "drr-aadt-2569.csv SHA-256 equals 07_SOURCES SRC-ROAD-DRR-AADT2569-20261204 (5d7cfbbeaec8…)",
-   "ok": true
-  },
-  {
-   "check": "BMA map: 11100 features = 07_SOURCES source_record_count (11100)",
    "ok": true
   },
   {
@@ -54,7 +50,7 @@
    "ok": true
   },
   {
-   "check": "every BMA map feature is drawn or held for a stated reason",
+   "check": "no BMA map line in the data while the map is withheld",
    "ok": true
   },
   {
@@ -458,10 +454,6 @@
    "ok": true
   },
   {
-   "check": "lines-bma.json carries no Drive/Docs link or local path",
-   "ok": true
-  },
-  {
    "check": "lines-pty.json carries no Drive/Docs link or local path",
    "ok": true
   },
@@ -472,7 +464,7 @@
  ],
  "warnings": [
   "Road_DOH_2568_lines.geojson.gz has no 16_NETWORK_FILES row; SHA-256 recorded 0229ee2a13555ba0b1fd61699dec2bee5bbbb2d3e5129336fb2aad9edd2af0a6",
-  "Bangkok_Official_Road_Map_Lines_20261204.geojson.gz: fetched from the agency 2026-12-04 (not the research team copy); SHA-256 5b1b17365a707174abaa32c9c643584ec39adb9a862afa37290fa183aa50ee11"
+  "BMA map lines withheld since 2026-12-05 (owner): SRC-ROAD-BMA-CPUD-MAP-20261204 not read, data/lines-bma.json not written"
  ],
  "master": {
   "title": "CityMETER Road Thailand — Research Master 2026-11-11",
@@ -484,18 +476,9 @@
   "doh": 52915.7,
   "exat": 698.9,
   "drr": 51199.4,
-  "bma": 5989.8,
   "pty": 39.7
  },
- "bma": {
-  "drawn": 10680,
-  "layer0": 834,
-  "registryName": 2367,
-  "layer1": 9846,
-  "noGeometry": 1,
-  "private": 348,
-  "otherAgencyLayer": 71
- },
+ "bma": {},
  "pattaya": {
   "drawn": 13,
   "drawnMaintained": 6,
@@ -559,17 +542,16 @@
   ]
  },
  "sizes": {
-  "road.json": 5215722,
-  "lines-doh.json": 501300,
-  "lines-drr.json": 673373,
-  "lines-exat.json": 27834,
-  "lines-bma.json": 436224,
-  "lines-pty.json": 2670,
+  "road.json": 2919591,
+  "lines-doh.json": 501299,
+  "lines-drr.json": 673372,
+  "lines-exat.json": 27833,
+  "lines-pty.json": 2656,
   "agency-logos.json": 1931
  },
  "counts": {
-  "sections": 17474,
-  "routes": 15272,
+  "sections": 6794,
+  "routes": 5190,
   "types": {
    "motorway": [
     39,
@@ -593,7 +575,7 @@
    ],
    "local_highway": [
     15744,
-    10686
+    6
    ],
    "other_public_road": [
     1,
@@ -624,15 +606,7 @@
    },
    "exat": {}
   },
-  "bma": {
-   "drawn": 10680,
-   "layer0": 834,
-   "registryName": 2367,
-   "layer1": 9846,
-   "noGeometry": 1,
-   "private": 348,
-   "otherAgencyLayer": 71
-  },
+  "bma": {},
   "pattaya": {
    "drawn": 13,
    "drawnMaintained": 6,
@@ -669,14 +643,6 @@
   }
  },
  "raw": {
-  "bma": {
-   "file": "Bangkok_Official_Road_Map_Lines_20261204.geojson.gz",
-   "sha256": "5b1b17365a707174abaa32c9c643584ec39adb9a862afa37290fa183aa50ee11",
-   "sourceId": "SRC-ROAD-BMA-CPUD-MAP-20261204",
-   "checkedAgainstSheet": false,
-   "features": 11100,
-   "retrievedAt": "2026-12-04T16:08:17.633Z"
-  },
   "doh_aadt": {
    "file": "doh-aadt-2568.csv",
    "sha256": "899fa137f05d5eee887550e68784f845234007fc65af4bf069e3c0db65bc6330",
