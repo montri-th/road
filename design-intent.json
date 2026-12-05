@@ -1,7 +1,7 @@
 {
-  "artifact": "CityMETER Road — 3D map of Thailand's public roads (agency lines, the BMA official road map and Pattaya City roads from 0.3.0): types, reported traffic volumes per agency series from the agencies' full tables, who maintains them and what is changing",
-  "productVersion": "0.4.2",
-  "updatedOn": "2026-12-05",
+  "artifact": "CityMETER Road — 3D map of Thailand's public roads (agency lines, the BMA official road map and Pattaya City roads from 0.3.0): types, reported traffic volumes and their vehicle mix (0.5.0) per agency series from the agencies' full tables, who maintains them and what is changing",
+  "productVersion": "0.5.0",
+  "updatedOn": "2026-12-06",
   "ldsVersion": "0.9.7",
   "release": "v0.9.7-owner.1",
   "revision": "standalone-0.9.7-r1",
