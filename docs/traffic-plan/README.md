@@ -1,6 +1,6 @@
 # แผนลงมือ Road: ปริมาณจราจรแยกประเภทรถ กลุ่มรูปแบบอุปสงค์ และจังหวะเวลา
 
-**เอกสาร** `road-traffic-vehicle-mix-demand-plan` v1.1 · 5 ธ.ค. 2569 · สถานะ: ใช้งาน (คำตัดสิน D-01–D-08 ครบแล้ว (เจ้าของมอบให้ผู้เขียนเลือกตามข้อเสนอ 5 ธ.ค. 2569 22.11 น.) · ระยะ 0–2 เริ่มได้ ยกเว้น T-25 ที่รอผลศึกษา · งานเวลาส่วนใหญ่รอสิทธิ์จากเจ้าของข้อมูล) · ฐาน: montri-th/road `bb91164` (รุ่น 0.4.2) และ theshifters/landometer `cb2d89b` · จัดทำ: Claude (AI) · 5 ธ.ค. 2569 · เจ้าของ: Montri (CityMETER)
+**เอกสาร** `road-traffic-vehicle-mix-demand-plan` v1.2 · 5 ธ.ค. 2569 · สถานะ: ใช้งาน (คำตัดสิน D-01–D-08 ครบแล้ว (เจ้าของมอบให้ผู้เขียนเลือกตามข้อเสนอ 5 ธ.ค. 2569 22.11 น.) · ระยะ 0–2 เริ่มได้ ยกเว้น T-25 ที่รอผลศึกษา · งานเวลาส่วนใหญ่รอสิทธิ์จากเจ้าของข้อมูล) · ฐาน: montri-th/road `bb91164` (รุ่น 0.4.2) และ theshifters/landometer `cb2d89b` · จัดทำ: Claude (AI) · 5 ธ.ค. 2569 · เจ้าของ: Montri (CityMETER)
 
 **ฉบับสาธารณะ** สร้างจาก builder เดียวกับฉบับภายใน โดยตัดข้อค้นพบจาก CityMETER production ออก
 
@@ -35,7 +35,7 @@
 - **road incident ใน production ใช้ได้ไหม**: ได้ สำหรับ “ช่วงเวลาที่มีการรายงานอุบัติเหตุ” ระดับประเทศ แต่ใช้แทนรถติดไม่ได้ และต้องยืนยันสิทธิ์ก่อนทำกราฟสาธารณะ (D-05)
 - **Longdo Traffic · Google Maps · Waze**: ไม่มีทางไหนนำข้อมูลมาเก็บหรือแสดงบนแผนที่ของเราได้โดยไม่มีข้อตกลง (§2.2) จึงอยู่นอกแผนนี้ (D-08)
 - **ขนาดงาน** (Hypothesis): 24 งาน 5 ระยะ รวมราว 32.5 วันทำงาน · 16 งาน (ราว 20.5 วัน) ไม่ต้องรอเงื่อนไขของคำตัดสิน ทั้งโดยตรงและผ่านงานที่ขึ้นกับ · ในจำนวนนี้ระยะ 0–2 รวมราว 17 วัน
-- **คำตัดสิน** เจ้าของมอบให้ผู้เขียนเลือกตามข้อเสนอเมื่อ 5 ธ.ค. 2569 22.11 น. จึงตัดสินครบ D-01–D-08 (§13–14) เหลือเปิด 0 ข้อ · 7 งานยังรอเงื่อนไข ส่วนใหญ่เป็นสิทธิ์จากเจ้าของข้อมูล (D-03 D-04 D-05 D-06 D-07)
+- **คำตัดสิน** เจ้าของมอบให้ผู้เขียนเลือกตามข้อเสนอเมื่อ 5 ธ.ค. 2569 22.11 น. จึงตัดสินครบ D-01–D-08 (§13–14) เหลือเปิด 0 ข้อ · 8 งานยังรอ: 7 งานรอเงื่อนไขโดยตรง ส่วนใหญ่เป็นสิทธิ์จากเจ้าของข้อมูล (D-03 D-04 D-05 D-06 D-07) และ T-37 รอผ่านงานที่ขึ้นกับ
 
 ## 2. คำตอบต่อคำถามของเจ้าของ
 
@@ -43,7 +43,7 @@
 
 ได้บางส่วน: รายงานอุบัติเหตุมีพอสำหรับรูปแบบรายชั่วโมงระดับประเทศ แต่เป็นรูปแบบของ “การรายงาน” ไม่ใช่ปริมาณรถ หมวดรถติดใช้แทนสภาพจราจรไม่ได้ และการทำกราฟสาธารณะต้องยืนยันสิทธิ์กับผู้ให้ข้อมูลก่อน (D-05) ตัวเลขอยู่ในฉบับภายใน
 
-production ยังมีความเร็วจาก TomTom รายชั่วโมงใน 5 เขตของ กทม. ซึ่งไม่ใช่จำนวนรถและต้องตรวจสัญญาก่อนเผยแพร่ (D-04)
+production ยังมีความเร็วจาก TomTom รายชั่วโมงบางเขตของ กทม. ซึ่งไม่ใช่จำนวนรถและต้องตรวจสัญญาก่อนเผยแพร่ (D-04)
 
 ### 2.2 Longdo Traffic, Google Maps, Waze และแหล่งอื่น
 
@@ -52,7 +52,7 @@ production ยังมีความเร็วจาก TomTom รายช�
 | X-01 | Longdo Traffic (iTIC) | แผนที่ความติดขัดแบบสด กล้อง เหตุการณ์ ข้อมูลจราจรจาก iTIC | เงื่อนไขสาธารณะของ Longdo Map API ห้ามคัดลอกหรือเผยแพร่ Content ต่อ (ข้อ 1.2) และให้ใช้ข้อมูลที่ได้จาก API เพื่อแสดงจุดหรือข้อมูลบนภาพแผนที่เท่านั้น (ข้อ 1.6) การใช้เกินเกณฑ์ต้องใช้บริการเชิงพาณิชย์ (ข้อ 1.1) · ข้อตกลงที่ production ใช้ดึงรายงานเหตุอาจต่างจากเงื่อนไขนี้ | ใช้ได้ผ่านชั้นรายงานเหตุของ production ตามที่ทำอยู่ · กราฟสรุปตามเวลาต้องยืนยันสิทธิ์ก่อน (D-05) · ข้อมูลความติดขัดรายเส้นต้องมีข้อตกลงใหม่ (D-08) |
 | X-02 | Google Maps | ชั้นจราจรและเวลาเดินทางของ Google | ข้อกำหนดเฉพาะบริการของ Google Maps Platform ห้ามใช้ Content ของหลาย API (เช่น Directions API) ร่วมกับแผนที่ที่ไม่ใช่ Google และจำกัดการเก็บแคช | ไม่ใช้: หน้า Road เป็นแผนที่ MapLibre และต้องเก็บตัวเลขไว้ตรวจย้อน |
 | X-03 | Waze | Waze Data Feed: อุบัติเหตุ อันตราย รถติดที่คำนวณจากความเร็ว อัปเดตทุก 2 นาที | ให้เฉพาะพันธมิตรโครงการ Waze for Cities (หน่วยงานรัฐ) ผ่าน Partner Hub ไม่ใช่ API สาธารณะ | ทางเดียวคือผ่านหน่วยงานรัฐที่เป็นพันธมิตร: ไม่อยู่ในแผนนี้ (D-08) |
-| X-04 | TomTom (ที่ production ใช้อยู่) | ความเร็วและความหน่วงรายแยก (Traffic Flow) ของ 117 แยกใน 5 เขต | เงื่อนไข API ของ TomTom สำหรับ Safety Related Traffic Information ห้ามใช้ในผลิตภัณฑ์วิเคราะห์ย้อนหลังเชิงพาณิชย์ ส่วนข้อของ Traffic Flow API เรื่องการเก็บประวัติยังอ่านไม่ครบ | ต้องตรวจสัญญาที่ production ใช้ก่อนเผยแพร่กราฟจากประวัตินี้ (D-04) |
+| X-04 | TomTom (ที่ production ใช้อยู่) | ความเร็วและความหน่วงรายแยก (Traffic Flow) บางแยกของ กทม. | เงื่อนไข API ของ TomTom สำหรับ Safety Related Traffic Information ห้ามใช้ในผลิตภัณฑ์วิเคราะห์ย้อนหลังเชิงพาณิชย์ ส่วนข้อของ Traffic Flow API เรื่องการเก็บประวัติยังอ่านไม่ครบ | ต้องตรวจสัญญาที่ production ใช้ก่อนเผยแพร่กราฟจากประวัตินี้ (D-04) |
 | X-05 | HERE · Mapbox · ข้อมูลวิเคราะห์ของ TomTom | ข้อมูลจราจรเชิงพาณิชย์และข้อมูลย้อนหลัง | ต้องมีสัญญาอนุญาตเฉพาะ | ไม่อยู่ในแผนนี้ ทบทวนหลังระยะ 2 (D-08) |
 | X-06 | กรมการขนส่งทางบก (รถจดทะเบียน) | รถจดทะเบียนสะสมตามประเภทรถ | Open Data Common | ใช้เป็นบริบทระดับจังหวัดได้ (T-40) · รถจดทะเบียน ≠ รถบนถนน |
 | X-07 | กรมทางหลวง: คัน-กิโลเมตร แยกประเภทรถ | ปริมาณการเดินทางรายจังหวัดแยกประเภทรถ | ต้องตรวจสัญญาอนุญาตในหน้าแค็ตตาล็อก | ใช้เป็นตัวตรวจการเทียบประเภทรถของเรา (T-41) |
@@ -101,8 +101,8 @@ production ยังมีความเร็วจาก TomTom รายช�
 | ทางแยก กทม. (สจส.) | คัน/ช่วงสำรวจ | 6 ประเภท ไม่มีจักรยานยนต์ | 3 ช่วง 07.00–19.00 น. วันเดียว | ไม่ระบุ | ช่วงเวลา × ประเภทรถ (รอ กทม. อนุญาต · D-06) |
 | เมืองพัทยา รายแยก | คัน/เดือน | ไม่แยก | รายเดือน 2567–2568 | Open Data Common | ฤดูกาล (รอพัทยาตอบเรื่องค่าศูนย์ · D-07) |
 | มอเตอร์เวย์ รายด่าน | คัน/เดือน | ไม่แยก | รายเดือน 2560–2567 | ไม่ระบุ | ฤดูกาล (รอ ทล. อนุญาต · D-06) |
-| production: ความเร็วจาก TomTom | ความหน่วงของความเร็ว (%) | ไม่แยก | รายชั่วโมง · 5 เขต | ตรวจสัญญา (D-04) | 7×24 ความหน่วง (รอผลตรวจสัญญา · D-04) |
-| production: รายงานเหตุ (iTIC ผ่าน Longdo) | จำนวนรายงาน | ไม่แยก | รายชั่วโมงถึงรายปี ตั้งแต่ 2012 | ยืนยันสิทธิ์ (D-05) | 7×24 และเดือนในปี ของอุบัติเหตุ (รอยืนยันสิทธิ์ · D-05) |
+| production: ความเร็วจาก TomTom | ความหน่วงของความเร็ว (%) | ไม่แยก | รายชั่วโมง · บางเขตของ กทม. | ตรวจสัญญา (D-04) | 7×24 ความหน่วง (รอผลตรวจสัญญา · D-04) |
+| production: รายงานเหตุ (iTIC ผ่าน Longdo) | จำนวนรายงาน | ไม่แยก | รายชั่วโมงถึงรายปี | ยืนยันสิทธิ์ (D-05) | 7×24 และเดือนในปี ของอุบัติเหตุ (รอยืนยันสิทธิ์ · D-05) |
 | ขบ. รถจดทะเบียนสะสม | คัน | ตามประเภทรถจดทะเบียน | รายเดือน | Open Data Common | บริบทรายจังหวัด (T-40) |
 | ทล. คัน-กิโลเมตร | คัน-กม./ปี | ตามประเภทรถ | รายปี | ต้องตรวจ | ตัวตรวจ (T-41) |
 
@@ -260,12 +260,12 @@ production ยังมีความเร็วจาก TomTom รายช�
 | ID | มุมมอง | ความละเอียด | สถานะ |
 |---|---|---|---|
 | TS-BMA | ช่วงเวลา × ประเภทรถ ที่ทางแยก กทม. | 3 ช่วง 07–19 น. วันเดียวต่อแยก | รอ กทม. อนุญาต (D-06) |
-| TS-TOMTOM | 7×24 ความหน่วงของความเร็ว 5 เขตของ กทม. | รายชั่วโมง 2025-05-29 ถึง 2025-12-31 | รอผลตรวจสัญญา TomTom (D-04) |
+| TS-TOMTOM | 7×24 ความหน่วงของความเร็วบางเขตของ กทม. | รายชั่วโมง ตามช่วงที่ production มี | รอผลตรวจสัญญา TomTom (D-04) |
 | TS-INCIDENT | 7×24 และเดือนในปีของรายงานอุบัติเหตุ | รายชั่วโมงและรายเดือน ทั้งประเทศ | รอผู้ให้ข้อมูลยืนยันสิทธิ์ (D-05) |
 | TS-PATTAYA | ฤดูกาลรายเดือน 31 แยก | รายเดือน 2567–2568 | รอเมืองพัทยาตอบเรื่องค่าศูนย์ (D-07) |
 | TS-MOTORWAY | ฤดูกาลรายเดือนรายด่านมอเตอร์เวย์ | รายเดือน 2560–2567 | รอ ทล. อนุญาต (D-06) |
 
-ฤดูกาล: ดัชนีเดือน = ค่าของเดือน ÷ ค่าเฉลี่ยรายเดือนของปีเดียวกัน · ใช้เฉพาะปีที่ครบทุกเดือน · ไม่รวมข้ามช่วงที่วิธีรายงานเปลี่ยน (รายงานเหตุ 2012–2015 กับ 2016 เป็นต้นไป · Inference จากข้อค้นพบภายใน F-15)
+ฤดูกาล: ดัชนีเดือน = ค่าของเดือน ÷ ค่าเฉลี่ยรายเดือนของปีเดียวกัน · ใช้เฉพาะปีที่ครบทุกเดือน · ไม่รวมข้ามช่วงที่วิธีรายงานเปลี่ยน (ปีที่เปลี่ยนอยู่ในข้อค้นพบภายในของฉบับภายใน · Inference)
 
 ### 8.3 สถานะของช่องในตาราง 7x24
 
@@ -359,7 +359,7 @@ gantt
 | T-30 | สัญญาเวลาและโมเดล 7×24 | PH-3 | P1 | 1 | — | — | P-05 · P-06 |
 | T-31 | รายงานอุบัติเหตุ: 7×24 และเดือนในปี (อ่านจาก production ตอนเปิด) | PH-3 | P2 | 2 | T-30 | D-05 | P-05 · P-06 |
 | T-32 | production: endpoint รูปแบบ 7×24 ของความเร็วต่อเขต | PH-3 | P2 | 2 | — | D-04 | P-05 |
-| T-33 | หน้า Road: 7×24 ความหน่วงของความเร็ว 5 เขตของ กทม. | PH-3 | P2 | 1.5 | T-30 · T-32 | D-04 | P-05 |
+| T-33 | หน้า Road: 7×24 ความหน่วงของความเร็วบางเขตของ กทม. | PH-3 | P2 | 1.5 | T-30 · T-32 | D-04 | P-05 |
 | T-34 | ทางแยก กทม.: ช่วงเวลา × ประเภทรถ | PH-3 | P2 | 2 | T-30 · T-01 | D-06 | P-05 · P-07 |
 | T-35 | ฤดูกาลรายเดือนของพัทยา | PH-3 | P3 | 1.5 | T-30 | D-07 | P-08 |
 | T-36 | ฤดูกาลรายเดือนของมอเตอร์เวย์ | PH-3 | P3 | 1.5 | T-30 | D-06 | P-07 |
@@ -375,7 +375,7 @@ gantt
 | P-02 | แต่ละหน่วยงานแบ่งประเภทรถคนละแบบ และนับจักรยานยนต์คนละแบบ | F-01 · F-05 · F-07 · F-08 · F-09 |
 | P-03 | “% ของยานยนต์หนัก” ของ ทล. คำนวณซ้ำจากคอลัมน์ในตารางให้ตรงไม่ได้ | F-04 |
 | P-04 | ยังไม่มีการจัดกลุ่มถนนตามประเภทรถ และความเชื่อมโยงกับการซื้อของยังเป็นสมมติฐาน | F-02 · F-06 |
-| P-05 | ข้อมูลรายชั่วโมงที่มีวัดความเร็วหรือการรายงานเหตุ ไม่ใช่จำนวนรถ และความเร็วมีแค่ 5 เขตของ กทม. ช่วง 7 เดือน | — |
+| P-05 | ข้อมูลรายชั่วโมงที่มีวัดความเร็วหรือการรายงานเหตุ ไม่ใช่จำนวนรถ และความเร็วมีเฉพาะบางเขตของ กทม. ไม่ครบปี | — |
 | P-06 | หมวดรถติดในรายงานเหตุใช้แทนสภาพจราจรไม่ได้ และปริมาณการรายงานแกว่งตามปี | — |
 | P-07 | สิทธิ์การเผยแพร่ยังไม่ชัด: ทางแยก กทม. และมอเตอร์เวย์รายเดือนไม่ระบุสัญญาอนุญาต · กราฟจากประวัติ TomTom และรายงานเหตุต้องยืนยันสิทธิ์ · สัญญาอนุญาตของตาราง ทล. ยังไม่บันทึกในชีต | F-09 · F-16 |
 | P-08 | ข้อมูลรายเดือนของพัทยามีศูนย์จำนวนมากที่ยังไม่รู้ความหมาย | F-10 |
@@ -404,7 +404,7 @@ gantt
 | D-01 | เทียบสัดส่วนรถข้ามชุด (ทล. · ทช. · กทพ.) บนหน้าเดียวหรือไม่ | A: ไม่เทียบข้ามชุด แสดงสัดส่วนประเภทรถทีละชุดเหมือนปริมาณจราจร | B: แต่ละหน่วยงานแบ่งประเภทรถและนับจักรยานยนต์ต่างกัน (F-07) ตัวเลขที่วางเคียงกันชวนให้เทียบตรง ๆ ทั้งที่ฐานต่างกัน | — | — | ผู้ใช้อาจเทียบตัวเลขข้ามชุดเองจากแผง แผงจึงบอกตัวหารของแต่ละชุดทุกครั้ง (T-10) | decided |
 | D-02 | สเกลสีของเส้นในโหมด “สัดส่วนรถหนัก” | A: สเกล tradeoff ของ LDS 0.9.7 (ไดเวอร์จิ้ง) รอบค่ากลางที่ประกาศ = สัดส่วนรถหนักของชุดนั้นถ่วงด้วยปริมาณ | B: สเกล count ใช้กับจำนวน การใช้กับสัดส่วนต้องเป็นข้อยกเว้น ขณะที่ A ตรงกับความหมายของข้อมูล คือสัดส่วนที่อ่านเทียบค่ากลาง · C: ผู้ใช้จะเห็นสัดส่วนได้แค่ในแผงและกราฟ ทั้งที่ A ใช้สเกลของ LDS 0.9.7 ได้ทันที | — | — | ค่ากลางต่างกันตามชุด คำอธิบายสีจึงต้องบอกค่ากลางของชุดที่แสดงทุกครั้ง | decided |
 | D-03 | ข้อความที่โยงกลุ่มถนนกับการซื้อของ ขึ้นหน้าเว็บเมื่อไร | A: ไม่ขึ้นข้อความที่โยงกลุ่มถนนกับการซื้อของ จนกว่าผลศึกษา T-22 เสร็จและเจ้าของอ่านแล้ว | B: ผู้อ่านอาจจำสมมติฐานเป็นข้อเท็จจริง และกติกาของ CityMETER ห้ามอ้างเกินหลักฐาน | T-25 | ผลศึกษา T-22 เสร็จ และเจ้าของอ่านแล้วอนุญาตข้อความทีละสมมติฐาน · ผู้ทำต่อ: Montri · pending | ไม่มี | decided |
-| D-04 | ใช้ประวัติความเร็ว TomTom ของ production (5 เขต กทม. 2025-05-29 ถึง 2025-12-31) บนหน้าสาธารณะ | A: ตรวจสัญญา TomTom ที่ production ใช้ก่อน ถ้าอนุญาตจึงทำ T-32 และ T-33 | B: ใช้ภายในองค์กรอย่างเดียวไม่ตอบโจทย์หน้า Road ที่เป็นเดโมสาธารณะ และยังต้องรู้สัญญาอยู่ดี · C: ตัดข้อมูลรายชั่วโมงชุดเดียวที่มีอยู่แล้วทิ้ง ก่อนรู้ว่าสัญญาอนุญาตหรือไม่ | T-32 · T-33 | ผู้ถือบัญชี TomTom ของ production ยืนยันว่าสัญญาอนุญาตให้เก็บประวัติและแสดงกราฟสรุปบนหน้าสาธารณะ · ผู้ทำต่อ: Montri หรือทีม production ที่ถือบัญชี TomTom · pending | X-04: ข้อเรื่องการเก็บประวัติในเงื่อนไขสาธารณะยังอ่านไม่ครบ | decided |
+| D-04 | ใช้ประวัติความเร็ว TomTom ของ production (บางเขตของ กทม.) บนหน้าสาธารณะ | A: ตรวจสัญญา TomTom ที่ production ใช้ก่อน ถ้าอนุญาตจึงทำ T-32 และ T-33 | B: ใช้ภายในองค์กรอย่างเดียวไม่ตอบโจทย์หน้า Road ที่เป็นเดโมสาธารณะ และยังต้องรู้สัญญาอยู่ดี · C: ตัดข้อมูลรายชั่วโมงชุดเดียวที่มีอยู่แล้วทิ้ง ก่อนรู้ว่าสัญญาอนุญาตหรือไม่ | T-32 · T-33 | ผู้ถือบัญชี TomTom ของ production ยืนยันว่าสัญญาอนุญาตให้เก็บประวัติและแสดงกราฟสรุปบนหน้าสาธารณะ · ผู้ทำต่อ: Montri หรือทีม production ที่ถือบัญชี TomTom · pending | X-04: ข้อเรื่องการเก็บประวัติในเงื่อนไขสาธารณะยังอ่านไม่ครบ | decided |
 | D-05 | ทำกราฟ 7×24 และรายเดือนจากรายงานเหตุ (iTIC ผ่าน Longdo) บนหน้าสาธารณะ | A: ยืนยันสิทธิ์กับผู้ให้ข้อมูลก่อน ระหว่างนี้คงชั้นจุดแบบเดิม | B: กราฟที่อ่านจาก production ตอนเปิดก็ยังเป็นการเผยแพร่ผลสรุปจากข้อมูลนั้น และเงื่อนไข API ที่อ่านได้ให้ใช้เพื่อแสดงจุดบนแผนที่ (X-01) | T-31 | ผู้ให้ข้อมูลรายงานเหตุ (iTIC ผ่าน Longdo) ยืนยันเป็นลายลักษณ์อักษรว่าทำกราฟสรุปตามเวลาบนหน้าสาธารณะได้ · ผู้ทำต่อ: Montri · pending | X-01: เงื่อนไข API ให้ใช้เพื่อแสดงจุดบนแผนที่ | decided |
 | D-06 | ขออนุญาตแหล่งที่ไม่ระบุสัญญาอนุญาต: ทางแยก กทม. (สจส.) และมอเตอร์เวย์รายเดือน (ทล.) | A: ขออนุญาตเป็นหนังสือ: ยอดนับทางแยกอยู่ในหนังสือถึง กทม. ที่ร่างไว้แล้ว และร่างหนังสือฉบับใหม่ถึง ทล. เรื่องยอดมอเตอร์เวย์รายเดือน | B: หน้า Road จะไม่มีประเภทรถรายช่วงเวลาเลย เพราะทางแยก กทม. เป็นแหล่งเดียวที่มี (F-09) | T-34 · T-36 | หนังสืออนุญาตจาก กทม. (สำหรับ T-34) และจาก ทล. (สำหรับ T-36) · ผู้ทำต่อ: Montri (ลงนามและส่งหนังสือ) · pending | ระหว่างรอ ข้อมูลอยู่ในเครื่องเท่านั้น | decided |
 | D-07 | ค่าศูนย์ในข้อมูลรถรายแยกของพัทยา | A: ถามเมืองพัทยาว่าค่าศูนย์หมายถึงอะไร ระหว่างนี้ถือศูนย์เป็น “ไม่มีข้อมูล” และยังไม่ทำฤดูกาล | B: เดือนที่ไม่เป็นศูนย์ก็อาจเป็นเดือนไม่เต็ม (สว่างฟ้า ม.ค.–ก.พ. 2567) การเลือกแยกที่ครบ 12 เดือนจึงยังไม่รับประกันว่าค่าถูก | T-35 | เมืองพัทยาตอบว่าค่าศูนย์หมายถึงอะไร (ไม่มีรถ · ไม่ได้นับ · อุปกรณ์ขัดข้อง) · ผู้ทำต่อ: Montri (ส่งคำถามถึงเมืองพัทยา) · pending | ค่าเดือนที่ไม่เป็นศูนย์ก็อาจเป็นเดือนไม่เต็ม (สว่างฟ้า ม.ค.–ก.พ. 2567) | decided |
@@ -467,7 +467,7 @@ gantt
   "schema": "agent-ready-implementation-plan/1",
   "document": {
     "id": "road-traffic-vehicle-mix-demand-plan",
-    "version": "v1.1",
+    "version": "v1.2",
     "fileName": "02-CityMETER__road-traffic-vehicle-mix-demand-plan__v1__2026-12-05",
     "title": {
       "th": "แผนลงมือ Road: ปริมาณจราจรแยกประเภทรถ กลุ่มรูปแบบอุปสงค์ และจังหวะเวลา",
@@ -495,6 +495,14 @@ gantt
         "change": {
           "th": "บันทึกคำตัดสิน D-01–D-08 (เจ้าของมอบให้ผู้เขียนเลือกตามข้อเสนอ 22.11 น.) · ตัด T-13 ตาม D-01 · T-12 ไม่ต้องรอคำตัดสินแล้ว · งานที่รอสิทธิ์บอกเงื่อนไขใน condition ของคำตัดสิน · T-02 ใช้ rank และยอดรวมเป็นกุญแจของแถวแทน record id (13 แถวไม่มีแนว)",
           "en": "Recorded D-01–D-08 (delegated to the author’s recommendations at 22:11) · T-13 dropped per D-01 · T-12 no longer waits · tasks waiting on rights name the condition in the decision’s condition field · T-02 keys a row by rank and total instead of the record id (13 rows have no line)"
+        }
+      },
+      {
+        "version": "v1.2",
+        "date": "2026-12-05",
+        "change": {
+          "th": "แก้ตามตัวตรวจอิสระรอบสอง: นับงานที่รอให้ครบ 8 งาน (7 งานรอเงื่อนไขโดยตรง · T-37 รอผ่าน T-31) · ฉบับสาธารณะไม่บอกจำนวน เขต และช่วงวันที่ของข้อมูลใน production (ตาม doNot ของ T-00) และ builder ตรวจทุกครั้ง · §14 อ้างข้อ 12 ของสรุปส่งต่อ · ภาคผนวก ข แยกผลตรวจรุ่น v1 กับรอบสอง",
+          "en": "Fixes from the second independent check: the waiting count is 8 tasks (7 wait on a condition directly · T-37 waits through T-31) · the public edition names no count, district or date range of production data (T-00 doNot), checked by the builder on every build · §14 points to item 12 of the handoff · appendix B separates the v1 check from the second one"
         }
       }
     ],
@@ -876,7 +884,7 @@ gantt
       },
       {
         "id": "D-04",
-        "question": "ใช้ประวัติความเร็ว TomTom ของ production (5 เขต กทม. 2025-05-29 ถึง 2025-12-31) บนหน้าสาธารณะ",
+        "question": "ใช้ประวัติความเร็ว TomTom ของ production (บางเขตของ กทม.) บนหน้าสาธารณะ",
         "options": [
           "A: เจ้าของตรวจสัญญา TomTom ที่ production ใช้ก่อน ถ้าอนุญาตจึงทำ T-32 และ T-33",
           "B: ใช้ภายในองค์กรเท่านั้น",
@@ -1374,7 +1382,7 @@ gantt
     {
       "id": "X-04",
       "name": "TomTom (ที่ production ใช้อยู่)",
-      "what": "ความเร็วและความหน่วงรายแยก (Traffic Flow) ของ 117 แยกใน 5 เขต",
+      "what": "ความเร็วและความหน่วงรายแยก (Traffic Flow) บางแยกของ กทม.",
       "terms": "เงื่อนไข API ของ TomTom สำหรับ Safety Related Traffic Information ห้ามใช้ในผลิตภัณฑ์วิเคราะห์ย้อนหลังเชิงพาณิชย์ ส่วนข้อของ Traffic Flow API เรื่องการเก็บประวัติยังอ่านไม่ครบ",
       "verdict": "ต้องตรวจสัญญาที่ production ใช้ก่อนเผยแพร่กราฟจากประวัตินี้ (D-04)",
       "sourceRefs": [
@@ -1983,7 +1991,7 @@ gantt
         "tomtomDaysPerCell": 20,
         "incidentReportsPerCell": 30
       },
-      "seasonality": "ดัชนีเดือน = ค่าของเดือน ÷ ค่าเฉลี่ยรายเดือนของปีเดียวกัน · ใช้เฉพาะปีที่ครบทุกเดือน · ไม่รวมข้ามช่วงที่วิธีรายงานเปลี่ยน (รายงานเหตุ 2012–2015 กับ 2016 เป็นต้นไป · Inference จากข้อค้นพบภายใน F-15)",
+      "seasonality": "ดัชนีเดือน = ค่าของเดือน ÷ ค่าเฉลี่ยรายเดือนของปีเดียวกัน · ใช้เฉพาะปีที่ครบทุกเดือน · ไม่รวมข้ามช่วงที่วิธีรายงานเปลี่ยน (ปีที่เปลี่ยนอยู่ในข้อค้นพบภายในของฉบับภายใน · Inference)",
       "lockedRule": "heatmap 7×24 เป็น daypart เชิงคุณภาพ ไม่ใช่ footfall",
       "sources": [
         {
@@ -1994,8 +2002,8 @@ gantt
         },
         {
           "id": "TS-TOMTOM",
-          "what": "7×24 ความหน่วงของความเร็ว 5 เขตของ กทม.",
-          "grain": "รายชั่วโมง 2025-05-29 ถึง 2025-12-31",
+          "what": "7×24 ความหน่วงของความเร็วบางเขตของ กทม.",
+          "grain": "รายชั่วโมง ตามช่วงที่ production มี",
           "status": "รอผลตรวจสัญญา TomTom (D-04)"
         },
         {
@@ -2111,7 +2119,7 @@ gantt
     },
     {
       "id": "P-05",
-      "th": "ข้อมูลรายชั่วโมงที่มีวัดความเร็วหรือการรายงานเหตุ ไม่ใช่จำนวนรถ และความเร็วมีแค่ 5 เขตของ กทม. ช่วง 7 เดือน",
+      "th": "ข้อมูลรายชั่วโมงที่มีวัดความเร็วหรือการรายงานเหตุ ไม่ใช่จำนวนรถ และความเร็วมีเฉพาะบางเขตของ กทม. ไม่ครบปี",
       "factRefs": []
     },
     {
@@ -2333,7 +2341,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-00: สร้าง docs/traffic-plan/ จากไฟล์ public ที่แนบมา (plan.json, README.md) เพิ่ม SOURCES.md และ CHANGELOG.md ตาม steps เพิ่มบรรทัดใน AGENTS.md และขยาย publication guard ใน tests/data.test.js ให้ครอบ docs/ แล้วรัน npm test"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-00: สร้าง docs/traffic-plan/ จากไฟล์ public ที่แนบมา (plan.json, README.md) เพิ่ม SOURCES.md และ CHANGELOG.md ตาม steps เพิ่มบรรทัดใน AGENTS.md และขยาย publication guard ใน tests/data.test.js ให้ครอบ docs/ แล้วรัน npm test"
     },
     {
       "id": "T-01",
@@ -2390,7 +2398,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-01: สร้าง scripts/vehicle-classes.json จาก dataContracts.vehicleClasses ในแผนตามตัวอักษร ให้ scripts/build-data.py อ่านไฟล์นี้และหยุดเมื่อหัวตารางไม่ตรงหรือผลรวมไม่ตรง เพิ่ม tests/vehicle-classes.test.js และ DATA_METHOD §5.1 แล้วรัน npm test และ build"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-01: สร้าง scripts/vehicle-classes.json จาก dataContracts.vehicleClasses ในแผนตามตัวอักษร ให้ scripts/build-data.py อ่านไฟล์นี้และหยุดเมื่อหัวตารางไม่ตรงหรือผลรวมไม่ตรง เพิ่ม tests/vehicle-classes.test.js และ DATA_METHOD §5.1 แล้วรัน npm test และ build"
     },
     {
       "id": "T-02",
@@ -2450,7 +2458,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-02: ให้ build เก็บค่าประเภทรถของแต่ละระเบียน (ทล. จุดสำรวจเดียวกับยอดของแนว · ทช. 12 รหัส · กทพ. 3 ประเภท) ลง data/traffic-classes.json ตามรูปแบบใน steps โหลดไฟล์หลังหน้าแรกใน js/app.js และเพิ่ม test ใน tests/data.test.js"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-02: ให้ build เก็บค่าประเภทรถของแต่ละระเบียน (ทล. จุดสำรวจเดียวกับยอดของแนว · ทช. 12 รหัส · กทพ. 3 ประเภท) ลง data/traffic-classes.json ตามรูปแบบใน steps โหลดไฟล์หลังหน้าแรกใน js/app.js และเพิ่ม test ใน tests/data.test.js"
     },
     {
       "id": "T-03",
@@ -2497,7 +2505,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-03: เขียน docs/traffic-plan/chatgpt-brief-sources.md เป็นใบสั่งงานภาษาไทยให้ ChatGPT แก้ research master ตาม 4 ข้อใน steps พร้อมรายการตรวจรับต่อข้อ ไม่แก้ชีตเอง"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-03: เขียน docs/traffic-plan/chatgpt-brief-sources.md เป็นใบสั่งงานภาษาไทยให้ ChatGPT แก้ research master ตาม 4 ข้อใน steps พร้อมรายการตรวจรับต่อข้อ ไม่แก้ชีตเอง"
     },
     {
       "id": "T-10",
@@ -2564,7 +2572,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-10: สร้าง js/mix.js และเพิ่มสัดส่วนประเภทรถในแผงระเบียนและสายทางตาม steps ใช้ตัวหารตามสัญญา ค่าว่างเป็น “ไม่มีข้อมูล” แนบภาพหน้าจอไทย/อังกฤษ 393 px/desktop สว่าง/มืด"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-10: สร้าง js/mix.js และเพิ่มสัดส่วนประเภทรถในแผงระเบียนและสายทางตาม steps ใช้ตัวหารตามสัญญา ค่าว่างเป็น “ไม่มีข้อมูล” แนบภาพหน้าจอไทย/อังกฤษ 393 px/desktop สว่าง/มืด"
     },
     {
       "id": "T-11",
@@ -2620,7 +2628,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-11: เพิ่มมุมมองกราฟ “รถหนักมากที่สุด” และ “จักรยานยนต์มากที่สุด” ภายในชุด พร้อมกติกาตัดปริมาณต่ำ คอลัมน์ในตาราง และข้อค้นพบแรกตาม steps"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-11: เพิ่มมุมมองกราฟ “รถหนักมากที่สุด” และ “จักรยานยนต์มากที่สุด” ภายในชุด พร้อมกติกาตัดปริมาณต่ำ คอลัมน์ในตาราง และข้อค้นพบแรกตาม steps"
     },
     {
       "id": "T-12",
@@ -2674,7 +2682,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-12 (D-02 = A): เพิ่มโหมดสีเส้นตามสัดส่วนรถหนักด้วย LUT 41 ค่าของสเกล tradeoff ใน LDS 0.9.7 ค่ากลางตามที่ประกาศ และเส้นเงียบสำหรับระเบียนที่ไม่มีประเภทรถ"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-12 (D-02 = A): เพิ่มโหมดสีเส้นตามสัดส่วนรถหนักด้วย LUT 41 ค่าของสเกล tradeoff ใน LDS 0.9.7 ค่ากลางตามที่ประกาศ และเส้นเงียบสำหรับระเบียนที่ไม่มีประเภทรถ"
     },
     {
       "id": "T-14",
@@ -2735,7 +2743,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-14: ออกรุ่น 0.5.0 ตาม steps เผยแพร่ แล้วตรวจของจริงด้วย npm run verify:live และเดินหน้า live ก่อนรายงาน"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-14: ออกรุ่น 0.5.0 ตาม steps เผยแพร่ แล้วตรวจของจริงด้วย npm run verify:live และเดินหน้า live ก่อนรายงาน"
     },
     {
       "id": "T-20",
@@ -2791,7 +2799,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-20: คำนวณกลุ่มถนนตามประเภทรถใน build ตาม dataContracts.groups เก็บผลใน data/traffic-classes.json พร้อมขนาดจักรวาล เพิ่ม test และ DATA_METHOD §5.2"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-20: คำนวณกลุ่มถนนตามประเภทรถใน build ตาม dataContracts.groups เก็บผลใน data/traffic-classes.json พร้อมขนาดจักรวาล เพิ่ม test และ DATA_METHOD §5.2"
     },
     {
       "id": "T-21",
@@ -2836,7 +2844,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-21: สร้าง docs/traffic-plan/behaviour-hypotheses.json จากแผนตามตัวอักษรและเพิ่ม test โครงสร้าง"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-21: สร้าง docs/traffic-plan/behaviour-hypotheses.json จากแผนตามตัวอักษรและเพิ่ม test โครงสร้าง"
     },
     {
       "id": "T-22",
@@ -2889,7 +2897,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-22: เขียน scripts/study-mix-poi.py ตาม steps เทียบความหนาแน่นร้านค้าจาก OSM ของแต่ละกลุ่มกับกลุ่มผสม แล้วเขียน results.json และ report.md ภาษาไทยพร้อม n CI และคำตัดสินต่อสมมติฐาน"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-22: เขียน scripts/study-mix-poi.py ตาม steps เทียบความหนาแน่นร้านค้าจาก OSM ของแต่ละกลุ่มกับกลุ่มผสม แล้วเขียน results.json และ report.md ภาษาไทยพร้อม n CI และคำตัดสินต่อสมมติฐาน"
     },
     {
       "id": "T-23",
@@ -2945,7 +2953,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-23: แสดงกลุ่มในแผงระเบียนและเพิ่มตัวกรองกลุ่ม (f.mix) ตาม steps โดยไม่เพิ่มสีใหม่และไม่พูดเรื่องการซื้อ"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-23: แสดงกลุ่มในแผงระเบียนและเพิ่มตัวกรองกลุ่ม (f.mix) ตาม steps โดยไม่เพิ่มสีใหม่และไม่พูดเรื่องการซื้อ"
     },
     {
       "id": "T-24",
@@ -2996,7 +3004,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-24: ออกรุ่น 0.6.0 ตามขั้นของ T-14 และตรวจของจริงก่อนรายงาน"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-24: ออกรุ่น 0.6.0 ตามขั้นของ T-14 และตรวจของจริงก่อนรายงาน"
     },
     {
       "id": "T-25",
@@ -3042,7 +3050,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-25 (หลังเจ้าของอ่านผล T-22 และอนุญาต · D-03 = A): แสดงข้อความสมมติฐานที่อนุญาตพร้อมป้ายหลักฐาน"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-25 (หลังเจ้าของอ่านผล T-22 และอนุญาต · D-03 = A): แสดงข้อความสมมติฐานที่อนุญาตพร้อมป้ายหลักฐาน"
     },
     {
       "id": "T-30",
@@ -3088,7 +3096,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-30: สร้าง js/temporal.js และ tests/temporal.test.js ตาม dataContracts.temporal พร้อม DATA_METHOD §15"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-30: สร้าง js/temporal.js และ tests/temporal.test.js ตาม dataContracts.temporal พร้อม DATA_METHOD §15"
     },
     {
       "id": "T-31",
@@ -3149,7 +3157,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-31 (หลังผู้ให้ข้อมูลยืนยันสิทธิ์ · D-05 = A): เพิ่มมุมมองรูปแบบเวลาของรายงานอุบัติเหตุที่อ่านจาก production ตอนผู้ใช้เปิด พับด้วย js/temporal.js และแสดงช่วงที่ไม่มีข้อมูล"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-31 (หลังผู้ให้ข้อมูลยืนยันสิทธิ์ · D-05 = A): เพิ่มมุมมองรูปแบบเวลาของรายงานอุบัติเหตุที่อ่านจาก production ตอนผู้ใช้เปิด พับด้วย js/temporal.js และแสดงช่วงที่ไม่มีข้อมูล"
     },
     {
       "id": "T-32",
@@ -3208,8 +3216,8 @@ gantt
       "estimateLabel": "Hypothesis",
       "ownerDecision": "D-04",
       "title": {
-        "th": "หน้า Road: 7×24 ความหน่วงของความเร็ว 5 เขตของ กทม.",
-        "en": "Road page: 7×24 speed drop for 5 Bangkok districts"
+        "th": "หน้า Road: 7×24 ความหน่วงของความเร็วบางเขตของ กทม.",
+        "en": "Road page: 7×24 speed drop for some Bangkok districts"
       },
       "problemRefs": [
         "P-05"
@@ -3237,7 +3245,7 @@ gantt
         "ช่องที่ n < 20 วันวาดเป็นขอบ ไม่เติมสี"
       ],
       "acceptance": [
-        "ป้ายช่วงวันที่ 2025-05-29 ถึง 2025-12-31 อยู่บนกราฟ",
+        "ป้ายช่วงวันที่ของข้อมูลอยู่บนกราฟ",
         "ไม่มีไฟล์ใน repo ที่เก็บผล"
       ],
       "verify": [
@@ -3251,7 +3259,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-33 (หลังสัญญา TomTom อนุญาต · D-04 = A และหลัง T-32): เพิ่ม 7×24 ความหน่วงของความเร็วต่อเขตในมุมมองกรุงเทพมหานคร อ่านจาก production ตอนเปิด"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-33 (หลังสัญญา TomTom อนุญาต · D-04 = A และหลัง T-32): เพิ่ม 7×24 ความหน่วงของความเร็วต่อเขตในมุมมองกรุงเทพมหานคร อ่านจาก production ตอนเปิด"
     },
     {
       "id": "T-34",
@@ -3310,7 +3318,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-34 (หลัง กทม. อนุญาตเป็นหนังสือ · D-06 = A): นำเข้าทางแยก กทม. เป็นจุด พร้อมตาราง 3 ช่วง × 6 ประเภทและวันสำรวจ"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-34 (หลัง กทม. อนุญาตเป็นหนังสือ · D-06 = A): นำเข้าทางแยก กทม. เป็นจุด พร้อมตาราง 3 ช่วง × 6 ประเภทและวันสำรวจ"
     },
     {
       "id": "T-35",
@@ -3361,7 +3369,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-35 (หลังเมืองพัทยาตอบเรื่องค่าศูนย์ · D-07 = A): เพิ่มดัชนีเดือนของทางแยกพัทยาตาม steps โดยค่าศูนย์ที่ยังไม่รู้ความหมายเป็น null"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-35 (หลังเมืองพัทยาตอบเรื่องค่าศูนย์ · D-07 = A): เพิ่มดัชนีเดือนของทางแยกพัทยาตาม steps โดยค่าศูนย์ที่ยังไม่รู้ความหมายเป็น null"
     },
     {
       "id": "T-36",
@@ -3412,7 +3420,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-36 (หลัง ทล. อนุญาตเป็นหนังสือ · D-06 = A): เพิ่มดัชนีเดือนรายด่านมอเตอร์เวย์ตาม steps"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-36 (หลัง ทล. อนุญาตเป็นหนังสือ · D-06 = A): เพิ่มดัชนีเดือนรายด่านมอเตอร์เวย์ตาม steps"
     },
     {
       "id": "T-37",
@@ -3464,7 +3472,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-37: ออกรุ่น 0.7.0 ตามขั้นของ T-14"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-37: ออกรุ่น 0.7.0 ตามขั้นของ T-14"
     },
     {
       "id": "T-40",
@@ -3512,7 +3520,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-40: เพิ่มรถจดทะเบียนสะสมตามประเภทรายจังหวัดเป็นบริบทในมุมมองจังหวัด หลังได้รับอนุญาตให้ดาวน์โหลด"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-40: เพิ่มรถจดทะเบียนสะสมตามประเภทรายจังหวัดเป็นบริบทในมุมมองจังหวัด หลังได้รับอนุญาตให้ดาวน์โหลด"
     },
     {
       "id": "T-41",
@@ -3556,7 +3564,7 @@ gantt
         "ห้ามแก้ js/shell/ ใน repo นี้ที่เดียว",
         "ห้ามใส่ลิงก์ Google Drive/Docs หรือ path ในเครื่องในไฟล์ใด"
       ],
-      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.1 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-41: เขียน scripts/check-doh-vk.py เทียบคัน-กิโลเมตรแยกประเภทรถของเรากับรายงานของ ทล. และบันทึกผล"
+      "prompt": "งานนี้อยู่ในแผน road-traffic-vehicle-mix-demand-plan v1.2 (docs/traffic-plan/plan.json) บน repo montri-th/road · อ่าน AGENTS.md, DATA_METHOD.md และ object ของงานในแผนก่อนแก้ไฟล์ · ทำเฉพาะงานนี้ใน pull request เดียว · งาน T-41: เขียน scripts/check-doh-vk.py เทียบคัน-กิโลเมตรแยกประเภทรถของเรากับรายงานของ ทล. และบันทึกผล"
     }
   ],
   "newPaths": [
@@ -3653,10 +3661,14 @@ SHA-256 ฉบับเต็มอยู่ใน JSON (`document.sources`)
 
 ## ภาคผนวก ข. การตรวจแผนนี้
 
-- builder (plan/build_plan.py) ตรวจทุกครั้งที่สร้าง: id ไม่ซ้ำ · dependsOn problemRefs factRefs sourceRefs มีจริง · ไม่มีวงจร (Kahn) · ประตูผ่านครอบทุกงานในระยะ และไม่มีงานที่รอคำตัดสินอยู่ใน requires · ทุก path ในงานมีจริงใน commit ฐานของ repo นั้น หรืออยู่ใน newPaths · JSON ใน .md เท่ากับไฟล์ .json ทุกไบต์ · ไม่มีลิงก์ Drive/Docs หรือ path ในเครื่อง · ฉบับสาธารณะไม่มีข้อค้นพบภายใน
+- builder (plan/build_plan.py) ตรวจทุกครั้งที่สร้าง: id ไม่ซ้ำ · dependsOn problemRefs factRefs sourceRefs มีจริง · ไม่มีวงจร (Kahn) · ประตูผ่านครอบทุกงานในระยะ และไม่มีงานที่รอคำตัดสินอยู่ใน requires · ทุก path ในงานมีจริงใน commit ฐานของ repo นั้น หรืออยู่ใน newPaths · JSON ใน .md เท่ากับไฟล์ .json ทุกไบต์ · ไม่มีลิงก์ Drive/Docs หรือ path ในเครื่อง · ฉบับสาธารณะไม่มีข้อค้นพบภายใน และไม่มีจำนวน เขต หรือช่วงวันที่ของข้อมูลใน production
 - lint Markdown (plan/lint_md.py): ไม่มี BOM CR ช่องว่างท้ายบรรทัด tab · code fence ครบคู่และมีบรรทัดว่างก่อนหลัง · ทุกแถวของตารางมีจำนวนคอลัมน์เท่าหัวตาราง · anchor ในสารบัญตรงกับหัวข้อ — ผ่านทั้งฉบับภายในและฉบับสาธารณะ
 - แผนภาพ Gantt: render ด้วย mermaid ใน Chrome (Playwright) ความกว้าง 980 px ฟอนต์ IBM Plex Sans Thai แล้วเปิดดูภาพ: ป้ายส่วนและป้ายงานไม่ทับแท่ง ไม่มีเส้นวันนี้
-- ตัวตรวจข้อเท็จจริงอิสระ (agent ที่ไม่ได้เขียนแผน อ่านอย่างเดียว ไม่ใช้เครือข่าย คำนวณใหม่จากไฟล์หลักฐานด้วยสคริปต์ของตัวเอง) ตรวจ 26 ข้อ: ยืนยัน 24 · ยืนยันบางส่วน 2 · ผิด 0
-- แก้ตามผลตรวจ: จำนวนงานที่ไม่ต้องรอคำตัดสินนับรวมงานที่ขึ้นกับงานซึ่งรอคำตัดสิน (T-37 รอ T-31 ที่ผูก D-05) จึงเป็น 15 งาน ไม่ใช่ 16
+- รอบที่ 1 (รุ่น v1 ก่อนคำตัดสิน 22.11 น.): ตัวตรวจข้อเท็จจริงอิสระ (agent ที่ไม่ได้เขียนแผน อ่านอย่างเดียว ไม่ใช้เครือข่าย คำนวณใหม่จากไฟล์หลักฐานด้วยสคริปต์ของตัวเอง) ตรวจ 26 ข้อ: ยืนยัน 24 · ยืนยันบางส่วน 2 · ผิด 0
+- แก้ตามผลตรวจ: จำนวนงานที่ไม่ต้องรอคำตัดสินนับรวมงานที่ขึ้นกับงานซึ่งรอคำตัดสิน (T-37 รอ T-31 ที่ผูก D-05) จึงเป็น 15 งาน ไม่ใช่ 16 (รุ่น v1 ที่ T-12 และ T-13 ยังรอ D-01 D-02 · ตั้งแต่รุ่น v1.1 เป็น 16 งาน เพราะ T-12 ไม่ต้องรอแล้วและตัด T-13)
 - แก้ตามผลตรวจ: F-05 เพิ่มแถวซ้ำค่าเดิม 1 แถว (3,831 − 569 = 3,262 แถว เป็น 3,261 สาย) · F-06 ระบุสายที่ MC เป็น 100% (ปน.5049)
 - ตรวจในเครื่องไม่ได้ (อิงหน้าเว็บที่อ้างในภาคผนวก ก): ข้อ 1.1 1.2 1.6 ของเงื่อนไข Longdo Map API · ความถี่ 2 นาทีของ Waze Data Feed · F-07 F-16 F-19
+- รอบที่ 2 (หลังรุ่น v1.1 · 5 ธ.ค. 2569): ตัวตรวจข้อเท็จจริงอิสระรอบสอง (agent ใหม่ที่ไม่ได้เขียนแผน อ่านอย่างเดียว ไม่ใช้เครือข่าย) ตรวจ 26 ข้อ (ข้อมูลในแผน 10 ข้อ ที่เหลือเป็นการลบ deployment งาน T-00–T-02 หนังสือ และสรุปส่งต่อ): ยืนยัน 22 · ยืนยันบางส่วน 3 · ไม่ตรง 1 (ข้อความค้างจากรุ่นก่อน)
+- แก้ตามผลตรวจ: รุ่น v1.2 นับงานที่รอให้ครบ: 16 งานไม่ต้องรอ · 7 งานรอเงื่อนไขโดยตรง · T-37 รอผ่าน T-31 (รวม 24 งาน) และ builder ตรวจว่าสามกลุ่มรวมกันเท่าจำนวนงาน
+- แก้ตามผลตรวจ: ผลตรวจรอบที่ 1 ในภาคผนวกนี้ติดป้ายรุ่น v1
+- แก้ตามผลตรวจ: นอกแผน: ข้อความตรวจประเภทรถของ กทพ. บอกชื่อที่หายและชื่อใหม่เหมือนของ ทล. และ ทช. และ DATA_METHOD §5.1 ไม่พูดซ้ำเรื่องจักรยานยนต์ (montri-th/road PR #10)

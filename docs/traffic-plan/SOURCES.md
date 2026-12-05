@@ -1,6 +1,6 @@
 # แหล่งที่แผนนี้อ้าง
 
-แผน `road-traffic-vehicle-mix-demand-plan` v1.1 · สร้างจาก `docs/traffic-plan/plan.json` (`document.sources` ที่ publication = public) · ไฟล์ข้อมูลดิบไม่อยู่ใน repo นี้ ตรวจด้วย SHA-256 ตอน build
+แผน `road-traffic-vehicle-mix-demand-plan` v1.2 · สร้างจาก `docs/traffic-plan/plan.json` (`document.sources` ที่ publication = public) · ไฟล์ข้อมูลดิบไม่อยู่ใน repo นี้ ตรวจด้วย SHA-256 ตอน build
 
 | ID | ชนิด | แหล่ง | ผู้ให้ข้อมูล | ที่อยู่ | commit หรือ SHA-256 | สัญญาอนุญาต | ตรวจเมื่อ |
 |---|---|---|---|---|---|---|---|
