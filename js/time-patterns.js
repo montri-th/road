@@ -1,6 +1,6 @@
 /**
  * Time patterns read from CityMETER production when the user opens them (traffic plan T-31 and T-33; owner 2026-12-06
- * 00:57, plan D-04 and D-05 = B: used without waiting for the contract check, removed if the provider asks). Nothing
+ * 00:57, plan D-04 = D and D-05 = B: used without waiting for the contract check, removed if the provider asks). Nothing
  * here is stored in the repository: the page reads, folds with js/temporal.js and draws.
  *
  *  - Accident reports (production Traffic Incidents, iTIC via Longdo): the month index of every year whose twelve
