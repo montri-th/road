@@ -904,7 +904,9 @@ function showOsmPopup(e) {
     : `ยังไม่ทราบผู้ดูแล · ยังจับคู่กับทะเบียนของหน่วยงานไม่ได้ · OpenStreetMap ผ่าน OpenFreeMap${osmTilesDate() ? ` ข้อมูล ${esc(thaiDate(osmTilesDate()))}` : ''}`;
   const wid = Number(f.properties.wid);
   const link = fromFile && Number.isInteger(wid) ? `<a href="https://www.openstreetmap.org/way/${wid}" target="_blank" rel="noopener">ดูทางนี้ใน OpenStreetMap</a>` : '';
-  const html = `<div class="ctx-popup"><strong>${esc(name || 'ถนนใน OpenStreetMap')}</strong><span>ระดับ ${esc(level)} · ${esc(OSM_CLASS_TH[level])}</span><small>${note}</small>${link}</div>`;
+  // A road's own name stays Thai on the English page too (as the agencies' road names do): marked, not translated.
+  const title = name ? `<strong translate="no" lang="th">${esc(name)}</strong>` : '<strong>ถนนใน OpenStreetMap</strong>';
+  const html = `<div class="ctx-popup">${title}<span>ระดับ ${esc(level)} · ${esc(OSM_CLASS_TH[level])}</span><small>${note}</small>${link}</div>`;
   reportPopup?.remove();
   reportPopup = new maplibregl.Popup({closeButton: true, maxWidth: '280px', className: 'ctx-popup-wrap'}).setLngLat(e.lngLat).setHTML(html).addTo(map);
 }
