@@ -1,5 +1,5 @@
 {
- "built": "2026-12-05T19:39:58Z",
+ "built": "2026-12-06T01:18:16Z",
  "checks": [
   {
    "check": "02_ROAD_RECORDS rows (28676) equal the README count (28676)",
@@ -3702,6 +3702,118 @@
    "ok": true
   },
   {
+   "check": "traffic_2017_csv.csv SHA-256 equals the file downloaded on 2026-12-06 (234fd1f14c23…)",
+   "ok": true
+  },
+  {
+   "check": "traffic_2017_csv.csv: the header is month, motorway number, plaza and traffic",
+   "ok": true
+  },
+  {
+   "check": "traffic_2017_csv.csv: every row a month of 2017, motorway 7 or 9, a plaza and a positive count, once",
+   "ok": true
+  },
+  {
+   "check": "traffic_2018_csv.csv SHA-256 equals the file downloaded on 2026-12-06 (bd9fbc170c73…)",
+   "ok": true
+  },
+  {
+   "check": "traffic_2018_csv.csv: the header is month, motorway number, plaza and traffic",
+   "ok": true
+  },
+  {
+   "check": "traffic_2018_csv.csv: every row a month of 2018, motorway 7 or 9, a plaza and a positive count, once",
+   "ok": true
+  },
+  {
+   "check": "traffic_2019_csv.csv SHA-256 equals the file downloaded on 2026-12-06 (c46b43ecd2a3…)",
+   "ok": true
+  },
+  {
+   "check": "traffic_2019_csv.csv: the header is month, motorway number, plaza and traffic",
+   "ok": true
+  },
+  {
+   "check": "traffic_2019_csv.csv: every row a month of 2019, motorway 7 or 9, a plaza and a positive count, once",
+   "ok": true
+  },
+  {
+   "check": "traffic_2020_csv.csv SHA-256 equals the file downloaded on 2026-12-06 (6ab2fe8b56f8…)",
+   "ok": true
+  },
+  {
+   "check": "traffic_2020_csv.csv: the header is month, motorway number, plaza and traffic",
+   "ok": true
+  },
+  {
+   "check": "traffic_2020_csv.csv: every row a month of 2020, motorway 7 or 9, a plaza and a positive count, once",
+   "ok": true
+  },
+  {
+   "check": "traffic_2021_csv.csv SHA-256 equals the file downloaded on 2026-12-06 (9b327541c885…)",
+   "ok": true
+  },
+  {
+   "check": "traffic_2021_csv.csv: the header is month, motorway number, plaza and traffic",
+   "ok": true
+  },
+  {
+   "check": "traffic_2021_csv.csv: every row a month of 2021, motorway 7 or 9, a plaza and a positive count, once",
+   "ok": true
+  },
+  {
+   "check": "traffic_2022_csv.csv SHA-256 equals the file downloaded on 2026-12-06 (2f0e793f09a6…)",
+   "ok": true
+  },
+  {
+   "check": "traffic_2022_csv.csv: the header is month, motorway number, plaza and traffic",
+   "ok": true
+  },
+  {
+   "check": "traffic_2022_csv.csv: every row a month of 2022, motorway 7 or 9, a plaza and a positive count, once",
+   "ok": true
+  },
+  {
+   "check": "traffic_2566.csv SHA-256 equals the file downloaded on 2026-12-06 (2a833b543a92…)",
+   "ok": true
+  },
+  {
+   "check": "traffic_2566.csv: the header is month, motorway number, plaza and traffic",
+   "ok": true
+  },
+  {
+   "check": "traffic_2566.csv: every row a month of 2023, motorway 7 or 9, a plaza and a positive count, once",
+   "ok": true
+  },
+  {
+   "check": "m_traffic_2567.csv SHA-256 equals the file downloaded on 2026-12-06 (3db168fa04b3…)",
+   "ok": true
+  },
+  {
+   "check": "m_traffic_2567.csv: the header is month, motorway number, plaza and traffic",
+   "ok": true
+  },
+  {
+   "check": "m_traffic_2567.csv: every row a month of 2024, motorway 7 or 9, a plaza and a positive count, once",
+   "ok": true
+  },
+  {
+   "check": "m_traffic_2568.csv SHA-256 equals the file downloaded on 2026-12-06 (1123420d2b19…)",
+   "ok": true
+  },
+  {
+   "check": "m_traffic_2568.csv: the header is month, motorway number, plaza and traffic",
+   "ok": true
+  },
+  {
+   "check": "m_traffic_2568.csv: every row a month of 2025, motorway 7 or 9, a plaza and a positive count, once",
+   "ok": true
+  },
+  {
+   "check": "motorway plazas: 17 plazas of motorways 7 and 9, 2560–2568, every row one value (1554)",
+   "ok": true
+  },
+  {
    "check": "traffic-monthly.json carries no Drive/Docs link or local path",
    "ok": true
   },
@@ -4033,7 +4145,7 @@
  "sizes": {
   "road.json": 5419984,
   "traffic-classes.json": 286305,
-  "traffic-monthly.json": 9101,
+  "traffic-monthly.json": 26343,
   "bma-intersections.json": 21909,
   "lines-doh.json": 501300,
   "lines-drr.json": 673373,
@@ -4226,6 +4338,60 @@
    "sha256": "ae850f9b224ccde1356d6d94e36e92a8be0d6ec6b81727be42bdc85d83bcc255",
    "sourceId": "29_TRAFFIC_SOURCES",
    "checkedAgainstSheet": true
+  },
+  "motorway_2017": {
+   "file": "traffic_2017_csv.csv",
+   "sha256": "234fd1f14c237f9ba35bb76b19b446c3266d78a2d56eafacf3f881037e1bbaa4",
+   "sourceId": "SRC-DOH-MOTORWAY-MONTHLY",
+   "checkedAgainstSheet": false
+  },
+  "motorway_2018": {
+   "file": "traffic_2018_csv.csv",
+   "sha256": "bd9fbc170c7356a57994261a59bd4f0395f5f5f1668d4cafef016003cdc109c5",
+   "sourceId": "SRC-DOH-MOTORWAY-MONTHLY",
+   "checkedAgainstSheet": false
+  },
+  "motorway_2019": {
+   "file": "traffic_2019_csv.csv",
+   "sha256": "c46b43ecd2a37016f67dae3f1499dba41392e36029e58aac1aef8ac29dc80c8b",
+   "sourceId": "SRC-DOH-MOTORWAY-MONTHLY",
+   "checkedAgainstSheet": false
+  },
+  "motorway_2020": {
+   "file": "traffic_2020_csv.csv",
+   "sha256": "6ab2fe8b56f86786055021a54930b80805d44dfc46b139b51073bb23baa212bc",
+   "sourceId": "SRC-DOH-MOTORWAY-MONTHLY",
+   "checkedAgainstSheet": false
+  },
+  "motorway_2021": {
+   "file": "traffic_2021_csv.csv",
+   "sha256": "9b327541c885d5a61d1c52a7b3b828f944fc6a4493183d9d30e066520ff79836",
+   "sourceId": "SRC-DOH-MOTORWAY-MONTHLY",
+   "checkedAgainstSheet": false
+  },
+  "motorway_2022": {
+   "file": "traffic_2022_csv.csv",
+   "sha256": "2f0e793f09a628e01dc2daa11c6f242901af13c6370239a12ffe147eac4ae684",
+   "sourceId": "SRC-DOH-MOTORWAY-MONTHLY",
+   "checkedAgainstSheet": false
+  },
+  "motorway_2023": {
+   "file": "traffic_2566.csv",
+   "sha256": "2a833b543a922d695f05931f24afee505b486735c113227b4935b647cb7b8c4a",
+   "sourceId": "SRC-DOH-MOTORWAY-MONTHLY",
+   "checkedAgainstSheet": false
+  },
+  "motorway_2024": {
+   "file": "m_traffic_2567.csv",
+   "sha256": "3db168fa04b3fe8720287891797c356acc6467521530bf4af8a81cdf86c000fa",
+   "sourceId": "SRC-DOH-MOTORWAY-MONTHLY",
+   "checkedAgainstSheet": false
+  },
+  "motorway_2025": {
+   "file": "m_traffic_2568.csv",
+   "sha256": "1123420d2b19723b8b4058e56b3293bd7b41c916df9750cf1d1c8bc25f53bee9",
+   "sourceId": "SRC-DOH-MOTORWAY-MONTHLY",
+   "checkedAgainstSheet": false
   },
   "bma_intersections_2026-09": {
    "file": "Traffic_BMA_Intersections202609_20261204.xlsx",

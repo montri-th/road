@@ -136,6 +136,26 @@ THAI_MONTH_ABBR = {'ม.ค.': 1, 'ก.พ.': 2, 'มี.ค.': 3, 'เม.ย.'
 THAI_MONTH_FULL = ('มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม')
 # Bangkok's province box with a margin (lat, lat, lon, lon): a coordinate outside it is not read as a point.
 BKK_BOX = (13.4, 14.1, 100.2, 101.0)
+# T-36 (traffic plan v1.5): DOH's monthly counts at the toll plazas of motorways 7 and 9 (กองทางหลวงพิเศษระหว่างเมือง,
+# “ปริมาณการจราจรบนทางหลวงพิเศษระหว่างเมือง” on opendata.doh.go.th, mirrored on the MOT catalogue; License not specified,
+# so used by the owner's decision, plan D-06 = C). One CSV a year, 2560–2568, downloaded through the owner's browser on
+# 2026-12-06 with his permission (“download ได้”, 08:13); the SHA-256 below is of those bytes. The files of 2560–2565 are
+# TIS-620 (cp874), the later ones UTF-8. A plaza's count is of the month at that plaza, never a line's volume.
+MOTORWAY_MONTHLY = (
+    (2017, 'traffic_2017_csv.csv', '234fd1f14c237f9ba35bb76b19b446c3266d78a2d56eafacf3f881037e1bbaa4', '2022-08-11'),
+    (2018, 'traffic_2018_csv.csv', 'bd9fbc170c7356a57994261a59bd4f0395f5f5f1668d4cafef016003cdc109c5', '2022-08-11'),
+    (2019, 'traffic_2019_csv.csv', 'c46b43ecd2a37016f67dae3f1499dba41392e36029e58aac1aef8ac29dc80c8b', '2022-08-11'),
+    (2020, 'traffic_2020_csv.csv', '6ab2fe8b56f86786055021a54930b80805d44dfc46b139b51073bb23baa212bc', '2022-08-11'),
+    (2021, 'traffic_2021_csv.csv', '9b327541c885d5a61d1c52a7b3b828f944fc6a4493183d9d30e066520ff79836', '2022-08-11'),
+    (2022, 'traffic_2022_csv.csv', '2f0e793f09a628e01dc2daa11c6f242901af13c6370239a12ffe147eac4ae684', '2023-01-03'),
+    (2023, 'traffic_2566.csv', '2a833b543a922d695f05931f24afee505b486735c113227b4935b647cb7b8c4a', '2024-02-07'),
+    (2024, 'm_traffic_2567.csv', '3db168fa04b3fe8720287891797c356acc6467521530bf4af8a81cdf86c000fa', '2025-03-26'),
+    (2025, 'm_traffic_2568.csv', '1123420d2b19723b8b4058e56b3293bd7b41c916df9750cf1d1c8bc25f53bee9', '2026-04-22'),
+)
+MOTORWAY_SOURCE = {'id': 'SRC-DOH-MOTORWAY-MONTHLY', 'title': 'ปริมาณการจราจรบนทางหลวงพิเศษระหว่างเมือง',
+                   'provider': 'กรมทางหลวง · กองทางหลวงพิเศษระหว่างเมือง', 'url': 'https://opendata.doh.go.th/dataset/traffic-motorway',
+                   'catalogue': 'https://datagov.mot.go.th/en/dataset/fee-traffic-motorway', 'license': 'License not specified', 'checked': '2026-12-06'}
+MOTORWAY_HEADER = ('หมายเลขทางหลวงพิเศษ', 'ด่าน', 'ปริมาณการจราจร')
 PATTAYA_SOURCE_ID = 'SRC-ROAD-PATTAYA-EVIDENCE-20261204'
 PATTAYA_OSM_SOURCE_ID = 'SRC-ROAD-OSM-PATTAYA-20261124'
 # The evidence rows that name the maintainer: Pattaya City or its สำนักช่าง (the unit of the city's own documents).
@@ -517,6 +537,40 @@ def pattaya_monthly(path, check):
         out.append(row)
     years = sorted({y for x in by.values() for y in x['years']})
     return {'rows': out, 'zeros': zeros, 'years': years}
+
+
+def motorway_monthly(path, year, check):
+    """T-36: one year's CSV of DOH's motorway toll plazas → {(route, plaza): twelve monthly counts (null = not in the file)}."""
+    name, raw = Path(path).name, Path(path).read_bytes()
+    try:
+        text, encoding = raw.decode('utf-8-sig'), 'utf-8'
+    except UnicodeDecodeError:
+        text, encoding = raw.decode('cp874'), 'cp874'
+    rows = list(csv.reader(io.StringIO(text)))
+    head = [clean(v) for v in rows[0]]
+    if not check(len(head) == 4 and head[0] in ('เดือน/ปี', 'วัน/เดือน/ปี') and tuple(head[1:]) == MOTORWAY_HEADER,
+                 f'{name}: the header is month, motorway number, plaza and traffic'):
+        sys.exit(f'{name}: header {head}')
+    out, blank, bad = {}, 0, []
+    for i, r in enumerate(rows[1:], start=2):
+        if not any(clean(c) for c in r):
+            blank += 1
+            continue
+        m = re.match(r'^([ก-๙.]+?)\s*(\d{2})$', clean(r[0]) or '')
+        route, plaza, value = clean(r[1]), ' '.join(str(r[2]).split()), (clean(r[3]) or '').replace(',', '')
+        if not m or THAI_MONTH_ABBR.get(m.group(1)) is None or 2500 + int(m.group(2)) - 543 != year:
+            bad.append(f'row {i}: month {r[0]!r} not in {year}')
+            continue
+        if route not in ('7', '9') or not plaza or not re.fullmatch(r'\d+', value) or int(value) <= 0:
+            bad.append(f'row {i}: {r}')
+            continue
+        months = out.setdefault((route, plaza), [None] * 12)
+        k = THAI_MONTH_ABBR[m.group(1)] - 1
+        if months[k] is not None:
+            bad.append(f'row {i}: {route} {plaza} {m.group(1)} twice')
+        months[k] = int(value)
+    check(not bad, f'{name}: every row a month of {year}, motorway 7 or 9, a plaza and a positive count, once' + (f' — {bad[:5]}' if bad else ''))
+    return {'plazas': out, 'blank': blank, 'encoding': encoding, 'rows': len(rows) - 1 - blank}
 
 
 def bma_intersections(path, month, check):
@@ -1850,8 +1904,28 @@ def main():
     check(ptm['zeros'] == 456 and len(ptm['rows']) == 31 and ptm['years'] == [2024, 2025],
           f'{PATTAYA_TRAFFIC[0]}: 31 intersections, 2567–2568, {ptm["zeros"]} zero months written as not counted (null)')
     raw_meta['pattaya_traffic'] = {'file': PATTAYA_TRAFFIC[0], 'sha256': pty_sha, 'sourceId': '29_TRAFFIC_SOURCES', 'checkedAgainstSheet': True}
+    # T-36: DOH's motorway toll plazas, one CSV a year, in the same file.
+    mw_rows, mw_files = {}, []
+    for year, fname, expected, released in MOTORWAY_MONTHLY:
+        digest = sha256_file(raw_dir / fname)
+        check(digest == expected, f'{fname} SHA-256 equals the file downloaded on 2026-12-06 ({expected[:12]}…)')
+        got = motorway_monthly(raw_dir / fname, year, check)
+        for (route, plaza), months in got['plazas'].items():
+            row = mw_rows.setdefault(f'{route}:{plaza}', {'id': f'{route}:{plaza}', 'name': plaza, 'route': route, 'years': {}})
+            row['years'][str(year)] = months
+        mw_files.append({'year': year, 'file': fname, 'sha256': digest, 'released': released, 'encoding': got['encoding'],
+                         'rows': got['rows'], 'plazas': len(got['plazas']), **({'blankRows': got['blank']} if got['blank'] else {})})
+        raw_meta[f'motorway_{year}'] = {'file': fname, 'sha256': digest, 'sourceId': MOTORWAY_SOURCE['id'], 'checkedAgainstSheet': False}
+    mw_values = sum(1 for r in mw_rows.values() for v in r['years'].values() for x in v if x is not None)
+    check(len(mw_rows) == 17 and [f['year'] for f in mw_files] == list(range(2017, 2026)) and mw_values == sum(f['rows'] for f in mw_files),
+          f'motorway plazas: 17 plazas of motorways 7 and 9, 2560–2568, every row one value ({mw_values})')
     sizes['traffic-monthly.json'] = write_json('traffic-monthly.json', {
-        'meta': {'plan': 'docs/traffic-plan/plan.json (T-35)', 'row': '{id, name, years: {CE year: twelve monthly counts, null = not counted}}'},
+        'meta': {'plan': 'docs/traffic-plan/plan.json (T-35, T-36)', 'row': '{id, name, years: {CE year: twelve monthly counts, null = not counted (Pattaya) or not in the file (motorway)}}; a motorway row has its route too'},
+        'motorway': {'meta': {'source': MOTORWAY_SOURCE, 'files': mw_files,
+                              'reuse': {**BMA_REUSE, 'th': 'แหล่งไม่ระบุเงื่อนไขการใช้ซ้ำ · ใช้ตามการตัดสินของเจ้าของเดโม 5 ธ.ค. 2569 · เอาออกเมื่อหน่วยงานขอ'},
+                              'unit': 'คันต่อเดือน', 'boundary': 'ด่านเก็บค่าธรรมเนียมของทางหลวงพิเศษหมายเลข 7 และ 9 ที่กรมทางหลวงเผยแพร่ (ด่านในตารางไม่เท่ากันทุกปี)',
+                              'years': [f['year'] for f in mw_files], 'plazas': len(mw_rows), 'values': mw_values},
+                     'rows': sorted(mw_rows.values(), key=lambda r: (r['route'], r['name']))},
         'pattaya': {'meta': {'source': {**PATTAYA_TRAFFIC_SOURCE, 'file': PATTAYA_TRAFFIC[0], 'sha256': pty_sha},
                              'unit': 'คันต่อเดือน', 'boundary': 'ทางแยกในเมืองพัทยาที่ตารางนับ', 'years': ptm['years'],
                              'intersections': len(ptm['rows']), 'values': 744, 'notCounted': {**PATTAYA_NOT_COUNTED, 'zeros': ptm['zeros']}},

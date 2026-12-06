@@ -33,7 +33,7 @@ import {computeInsight, agencyRanking, buildRouteProfile, buildSectionDetail} fr
 import {renderOverview, renderRoute, renderSection, renderJunction, renderFilterChips, typeSwatch, link, esc, num, dec} from './panel.js';
 import {indexJunctions, junctionSummary, junctionFeatures, hasPoint as junctionPoint, monthsLabel} from './junctions.js';
 import {renderInsightChart} from './charts.js';
-import {loadAccidentPattern, loadSpeedPattern, loadMonthly, SPEED_DISTRICTS, districtByKey} from './time-patterns.js';
+import {loadAccidentPattern, loadSpeedPattern, loadMonthly, MONTHLY_SETS, SPEED_DISTRICTS, districtByKey} from './time-patterns.js';
 import {rankByShare, quantile, hasMotorcycle, sharesFor, pct} from './mix.js';
 import {loadMapLibrary, loadThree} from './vendors.js';
 import {installStationPins} from './pins.js';
@@ -90,7 +90,7 @@ const state = {
   trafficClasses: null, trafficClassesPromise: null, trafficClassesFailed: false,
   // Time patterns (traffic plan T-31, T-33), read from production when the time view is first shown. `source` is ''
   // until the reader picks one: the Bangkok view then opens on the speed drop, any other view on accident reports.
-  time: {source: '', district: SPEED_DISTRICTS[0].key, accidents: {status: 'idle'}, speed: {}, monthly: {status: 'idle'}},
+  time: {source: '', district: SPEED_DISTRICTS[0].key, accidents: {status: 'idle'}, speed: {}, monthly: {status: 'idle'}, year: {}},
   // The BMA intersection counts (traffic plan T-34): read when the reader opens Bangkok, the pins or an intersection.
   junctions: {status: 'idle', index: null}, junctionsOn: false, junctionLayer: null, junctionData: false,
   ready: false,
@@ -165,7 +165,8 @@ function saveURL() {
   if (state.rankBy !== 'volume') p.set('rank', state.rankBy);
   if (state.focusMode === 'none') p.set('focus', 'all');
   if (state.view !== 'traffic') p.set('view', state.view);
-  if (state.view === 'time' && state.time.source) p.set('time', state.time.source === 'speed' ? state.time.district : state.time.source);
+  // f.time: accidents · a district (speed) · monthly or motorway, with the year chosen if any (motorway-2020).
+  if (state.view === 'time' && state.time.source) p.set('time', state.time.source === 'speed' ? state.time.district : `${state.time.source}${state.time.year[state.time.source] ? `-${state.time.year[state.time.source]}` : ''}`);
   if (!state.view3d) p.set('view3d', '0');
   const on = [...REPORT_IDS.filter(k => state.layers[k]), ...(state.junctionsOn ? ['junctions'] : []), ...(state.osmRoads ? [] : ['noosm'])];
   if (on.length) p.set('layers', on.join(','));
@@ -637,12 +638,13 @@ function chartTrafficRows() {
 const timeSource = () => state.time.source || ($('province').value === 'BKK' ? 'speed' : 'accidents');
 function loadTimeData() {
   const settle = () => { if (state.view === 'time') drawChart(); };
-  if (timeSource() === 'monthly') {
+  if (MONTHLY_SETS[timeSource()]) {
     if (state.time.monthly.status !== 'idle') return;
     state.time.monthly = {status: 'loading'};
-    // T-35: the page's own file of the city's open table (built by scripts/build-data.py), read when first opened.
+    // T-35 and T-36: the page's own file of Pattaya City's and DOH's open tables (built by scripts/build-data.py), read
+    // when first opened. Intersection and plaza names stay Thai on the English page.
     loadMonthly(fetchJSON)
-      .then(data => { keepThaiNames(data.pattaya.years.flatMap(y => y.steady.map(r => r.name))); state.time.monthly = {status: 'ready', data}; },
+      .then(data => { keepThaiNames(Object.values(data).flatMap(set => set.years.flatMap(y => [...y.steady, ...y.unsteady].map(r => r.name)))); state.time.monthly = {status: 'ready', data}; },
         e => { console.warn('Monthly counts unavailable', e); state.time.monthly = {status: 'error'}; announce('อ่านไฟล์ปริมาณรถรายเดือนไม่สำเร็จ'); })
       .finally(settle);
     return;
@@ -665,11 +667,12 @@ function loadTimeData() {
     .finally(settle);
 }
 function onTimeSelect(selection) {
-  if (selection.type === 'time-source') state.time.source = ['speed', 'monthly'].includes(selection.id) ? selection.id : 'accidents';
+  if (selection.type === 'time-source') state.time.source = ['speed', 'monthly', 'motorway'].includes(selection.id) ? selection.id : 'accidents';
+  if (selection.type === 'time-year' && MONTHLY_SETS[timeSource()] && /^\d{4}$/.test(selection.id)) state.time.year[timeSource()] = Number(selection.id);
   if (selection.type === 'time-district' && districtByKey(selection.id)) { state.time.source = 'speed'; state.time.district = selection.id; }
   if (selection.type === 'time-retry') {
     if (timeSource() === 'accidents') state.time.accidents = {status: 'idle'};
-    else if (timeSource() === 'monthly') state.time.monthly = {status: 'idle'};
+    else if (MONTHLY_SETS[timeSource()]) state.time.monthly = {status: 'idle'};
     else state.time.speed[state.time.district] = {status: 'idle'};
   }
   saveURL();
@@ -701,12 +704,13 @@ function drawChart() {
   showActiveTab();
   if (state.view === 'time') {
     const source = timeSource(), district = districtByKey(state.time.district) || SPEED_DISTRICTS[0];
-    $('chart-scope').textContent = source === 'speed' ? `ความเร็วลดลง เขต${district.th}` : source === 'monthly' ? 'ปริมาณรถรายเดือน เมืองพัทยา' : 'รายงานอุบัติเหตุทั้งประเทศ';
+    $('chart-scope').textContent = source === 'speed' ? `ความเร็วลดลง เขต${district.th}` : source === 'monthly' ? 'ปริมาณรถรายเดือน เมืองพัทยา'
+      : source === 'motorway' ? 'ปริมาณรถผ่านด่านมอเตอร์เวย์รายเดือน' : 'รายงานอุบัติเหตุทั้งประเทศ';
     if ($('insight-content').hidden) return;
     loadTimeData();
     chartDispose = renderInsightChart({
       elementId: 'chart', view: 'time', theme: theme(),
-      time: {source, district: district.key, accidents: state.time.accidents, speed: state.time.speed[district.key] || {status: 'idle'}, monthly: state.time.monthly},
+      time: {source, district: district.key, year: state.time.year[source] || null, accidents: state.time.accidents, speed: state.time.speed[district.key] || {status: 'idle'}, monthly: state.time.monthly},
     }, onTimeSelect);
     return;
   }
@@ -1333,7 +1337,9 @@ function restoreFromURL() {
   state.rankBy = RANKS.includes(p.get('rank')) ? p.get('rank') : 'volume';
   if (VIEWS.includes(p.get('view'))) state.view = p.get('view');
   const t = p.get('time');
-  state.time.source = ['accidents', 'monthly'].includes(t) ? t : districtByKey(t) ? 'speed' : '';
+  const tm = /^(monthly|motorway)(?:-(\d{4}))?$/.exec(t || '');
+  state.time.source = t === 'accidents' ? t : tm ? tm[1] : districtByKey(t) ? 'speed' : '';
+  state.time.year = tm?.[2] ? {[tm[1]]: Number(tm[2])} : {};
   if (districtByKey(t)) state.time.district = t;
   state.focusMode = p.get('focus') === 'all' ? 'none' : 'auto';
   state.view3d = p.get('view3d') !== '0';
