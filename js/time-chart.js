@@ -13,7 +13,7 @@
  */
 import {FAMILIES, STATE_COLORS} from './scales.js';
 import {WEEKDAYS_TH, MONTHS_TH, DAYPARTS, NMIN, QUALITATIVE_TH, gridSummary, daypartTable, median, mean} from './temporal.js';
-import {SPEED_DISTRICTS, OWNER_DECIDED_ON, STEADY, districtByKey} from './time-patterns.js';
+import {SPEED_DISTRICTS, OWNER_DECIDED_ON, STEADY, districtByKey, daysInMonth} from './time-patterns.js';
 import {thaiDate} from './model.js';
 import {LANG} from './shell/i18n.js';
 
@@ -36,7 +36,13 @@ const bangkokDay = ms => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10);
 /** The source switch: accident reports (the whole country) or the speed drop (some Bangkok districts). */
 function sourceSwitch(source) {
   const b = (id, label) => `<button type="button" class="chip-button" data-time-source="${id}" aria-pressed="${source === id}">${esc(label)}</button>`;
-  return `<div class="metric-switch time-sources" role="group" aria-label="เลือกข้อมูลตามเวลา">${b('accidents', 'รายงานอุบัติเหตุ')}${b('speed', 'ความเร็วลดลง (กทม.)')}${b('monthly', 'รายเดือน (พัทยา)')}</div>`;
+  return `<div class="metric-switch time-sources" role="group" aria-label="เลือกข้อมูลตามเวลา">${b('accidents', 'รายงานอุบัติเหตุ')}${b('speed', 'ความเร็วลดลง (กทม.)')}${b('monthly', 'รายเดือน (พัทยา)')}${b('motorway', 'รายเดือน (มอเตอร์เวย์)')}</div>`;
+}
+/** The years of a monthly set that have a usable row (T-36): one chip each; none when only one year has. */
+function yearSwitch(years, shown) {
+  if (years.length < 2) return '';
+  return `<div class="metric-switch time-districts time-years" role="group" aria-label="เลือกปี">${years.map(y =>
+    `<button type="button" class="chip-button" data-time-year="${y.year}" aria-pressed="${y.year === shown}">${esc(yearLabel(y.year))}</button>`).join('')}</div>`;
 }
 function districtSwitch(key) {
   return `<div class="metric-switch time-districts" role="group" aria-label="เลือกเขต">${SPEED_DISTRICTS.map(d =>
@@ -183,39 +189,73 @@ function speedBody(sp, districtKey, theme) {
     ${tail}`;
 }
 
-/* ---------- monthly counts at Pattaya City's intersections (T-35) ---------- */
-function monthlyBody(mo, theme) {
+/* ---------- monthly counts: Pattaya City's intersections (T-35) and DOH's motorway toll plazas (T-36) ---------- */
+const caption = text => `<p class="chart-caption">${esc(text)}</p>`;
+/**
+ * What differs between the two monthly sets: their unit, their captions and their source line. Pattaya's zero is a month
+ * not counted (owner); a motorway's month is the whole month's toll-plaza count (February has fewer days).
+ */
+const MONTHLY_KINDS = {
+  monthly: {set: 'pattaya', unit: 'แยก', of: 'ของแยก', what: 'ทางแยก', title: 'ปริมาณรถที่ทางแยกรายเดือน เมืองพัทยา',
+    caption: shown => `ปริมาณรถที่ทางแยกของเมืองพัทยา ปี ${be(shown.year)} แต่ละเดือนเทียบกับเดือนเฉลี่ยของแยกนั้น`,
+    empty: 'ยังไม่มีแยกที่นับครบ 12 เดือนและใช้ได้',
+    yearLine: y => [`ปี ${be(y.year)}`, `มีค่า ${num(y.counted)} จาก ${num(y.rows)} แยก`, `นับครบ 12 เดือน ${num(y.complete)} แยก`, `ใช้ ${num(y.steady.length)} แยก`,
+      ...(y.complete && !y.steady.length ? [`ทุกแยกที่นับครบมีเดือนที่ต่างจากเดือนกลางเกิน ${num1(STEADY)} เท่า น่าจะนับไม่เต็มเดือน (การตีความ)`] : [])],
+    notes: meta => [
+      `ค่า 0 ในตารางของเมืองพัทยาคือเดือนที่ไม่ได้นับ แสดงเป็น “ไม่ได้นับ” ไม่ใช่ 0 · เจ้าของยืนยัน ${thaiDate(meta.notCounted?.decidedOn)} · ยังไม่มีเอกสารของเมืองพัทยาระบุ · เดือนที่นับแล้วก็ยังไม่ยืนยันว่านับเต็มเดือน`,
+      'ใช้เฉพาะแยกที่นับครบ 12 เดือนในปีนั้น และทุกเดือนอยู่ระหว่างสองในสามถึงหนึ่งเท่าครึ่งของเดือนกลางของแยก · แต่ละแยกเทียบกับเดือนเฉลี่ยของตัวเอง ไม่รวมข้ามปี'],
+    source: src => `ที่มา ${src.provider || 'เมืองพัทยา'} · ${src.title || ''} · ${src.license || ''} · ตรวจ ${thaiDate(src.checked)}`,
+    cell: (r, m, year, d, say) => `${r.name} · ${MONTHS_TH[m.month]} ${be(year)} · ${num(m.value)} คัน · ${say}`,
+  },
+  motorway: {set: 'motorway', unit: 'ด่าน', of: 'ของด่าน', what: 'ด่าน', title: 'ปริมาณรถผ่านด่านมอเตอร์เวย์รายเดือน',
+    caption: shown => `ปริมาณรถผ่านด่านของทางหลวงพิเศษหมายเลข 7 และ 9 ปี ${be(shown.year)} แต่ละเดือนเทียบกับเดือนเฉลี่ยของด่านนั้น`,
+    empty: 'ยังไม่มีด่านที่มีค่าครบ 12 เดือนและใช้ได้',
+    yearLine: y => [`ปี ${be(y.year)}`, `ในตาราง ${num(y.counted)} ด่าน`, `ครบ 12 เดือน ${num(y.complete)} ด่าน`, `ใช้ ${num(y.steady.length)} ด่าน`,
+      ...(y.unsteady.length ? [`ไม่ใช้ ${y.unsteady.map(r => r.name).join(' ')} (มีเดือนที่ต่างจากเดือนกลางเกิน ${num1(STEADY)} เท่า)`] : [])],
+    notes: meta => [
+      'ยอดรถผ่านด่านเก็บค่าธรรมเนียมในเดือนนั้น ไม่ใช่ปริมาณของทั้งสาย · ค่าเป็นยอดทั้งเดือน ก.พ. มี 28–29 วัน ยอดจึงต่ำกว่าเดือนที่มี 31 วันราว 7–10% ด้วยจำนวนวันเอง (ค่าเฉลี่ยต่อวันอยู่ในรายละเอียดของแต่ละช่อง)',
+      `ใช้เฉพาะด่านที่มีค่าครบ 12 เดือนในปีนั้น และทุกเดือนอยู่ระหว่างสองในสามถึงหนึ่งเท่าครึ่งของเดือนกลางของด่าน · แต่ละด่านเทียบกับเดือนเฉลี่ยของตัวเอง ไม่รวมข้ามปี · ด่านที่ไม่ใช้มักมีเหตุการณ์พิเศษในปีนั้น เช่น โควิด-19 หรือเปิดด่านกลางปี (การตีความ)`,
+      meta.reuse?.th || 'แหล่งไม่ระบุเงื่อนไขการใช้ซ้ำ'],
+    source: (src, meta) => `ที่มา ${src.provider || 'กรมทางหลวง'} · ${src.title || ''} · ปี ${be(meta.years?.[0])}–${be(meta.years?.at(-1))} · ตรวจ ${thaiDate(src.checked)}`,
+    cell: (r, m, year, d, say) => `${r.name} · ทล.พ. ${r.route} · ${MONTHS_TH[m.month]} ${be(year)} · ${num(m.value)} คัน · เฉลี่ยวันละ ${num(Math.round(m.value / daysInMonth(year, m.month)))} คัน · ${say}`,
+  },
+};
+function monthlyBody(mo, theme, {kind = 'monthly', year = null} = {}) {
   if (!mo || mo.status === 'loading' || mo.status === 'idle') return message('กำลังอ่านปริมาณรถรายเดือน');
   if (mo.status === 'error') return message('อ่านไฟล์ปริมาณรถรายเดือนไม่สำเร็จในขณะนี้ ส่วนอื่นของหน้ายังใช้ได้', true);
-  const p = mo.data.pattaya, meta = p.meta || {}, src = meta.source || {};
-  const shown = [...p.years].reverse().find(y => y.steady.length) || null;
-  const title = `<p class="time-title"><strong>ปริมาณรถที่ทางแยกรายเดือน เมืองพัทยา</strong>${shown ? ` <span>${esc(`· ปี ${be(shown.year)} · ${num(shown.steady.length)} แยก`)}</span>` : ''}</p>`;
-  const notCounted = meta.notCounted || {};
-  const zero = `<p class="chart-caption">${esc(`ค่า 0 ในตารางของเมืองพัทยาคือเดือนที่ไม่ได้นับ แสดงเป็น “ไม่ได้นับ” ไม่ใช่ 0 · เจ้าของยืนยัน ${thaiDate(notCounted.decidedOn)} · ยังไม่มีเอกสารของเมืองพัทยาระบุ · เดือนที่นับแล้วก็ยังไม่ยืนยันว่านับเต็มเดือน`)}</p>`;
-  const rule = `<p class="chart-caption">${esc('ใช้เฉพาะแยกที่นับครบ 12 เดือนในปีนั้น และทุกเดือนอยู่ระหว่างสองในสามถึงหนึ่งเท่าครึ่งของเดือนกลางของแยก · แต่ละแยกเทียบกับเดือนเฉลี่ยของตัวเอง ไม่รวมข้ามปี')}</p>`;
-  const years = [...p.years].reverse().map(y => `<p class="chart-caption">${esc([`ปี ${be(y.year)}`, `มีค่า ${num(y.counted)} จาก ${num(y.rows)} แยก`, `นับครบ 12 เดือน ${num(y.complete)} แยก`, `ใช้ ${num(y.steady.length)} แยก`,
-    ...(y.complete && !y.steady.length ? [`ทุกแยกที่นับครบมีเดือนที่ต่างจากเดือนกลางเกิน ${num1(STEADY)} เท่า น่าจะนับไม่เต็มเดือน (การตีความ)`] : [])].join(' · '))}</p>`).join('');
-  const source = `<p class="chart-source">${esc(`ที่มา ${src.provider || 'เมืองพัทยา'} · ${src.title || ''} · ${src.license || ''} · ตรวจ ${thaiDate(src.checked)}`)}</p>`;
-  if (!shown) return `${title}${message('ยังไม่มีแยกที่นับครบ 12 เดือนและใช้ได้')}${years}${zero}${rule}${source}`;
+  const K = MONTHLY_KINDS[kind] || MONTHLY_KINDS.monthly;
+  const p = mo.data[K.set], meta = p?.meta || {}, src = meta.source || {};
+  if (!p) return message('อ่านไฟล์ปริมาณรถรายเดือนไม่สำเร็จในขณะนี้ ส่วนอื่นของหน้ายังใช้ได้', true);
+  const usable = p.years.filter(y => y.steady.length);
+  const shown = usable.find(y => y.year === Number(year)) || usable.at(-1) || null;
+  const title = `<p class="time-title"><strong>${esc(K.title)}</strong>${shown ? ` <span>${esc(`· ปี ${be(shown.year)} · ${num(shown.steady.length)} ${K.unit}`)}</span>` : ''}</p>`;
+  const notes = K.notes(meta).map(caption).join('');
+  const years = [...p.years].reverse().map(y => caption(K.yearLine(y).join(' · '))).join('');
+  const source = `<p class="chart-source">${esc(K.source(src, meta))}</p>`;
+  if (!shown) return `${title}${message(K.empty)}${years}${notes}${source}`;
   const family = FAMILIES.anomaly;
   const dev = index => (index - 1) * 100;
   const all = [...shown.steady.flatMap(r => r.months.map(m => dev(m.index))), ...shown.medianIndex.map(dev)];
   const span = Math.max(1, Math.ceil(Math.max(...all.map(Math.abs))));
   const say = (d, of) => (Math.abs(d) < 0.5 ? `เท่าเดือนเฉลี่ย${of}` : `${d > 0 ? 'สูงกว่า' : 'ต่ำกว่า'}เดือนเฉลี่ย${of} ${num(Math.round(Math.abs(d)))}%`);
   const cell = (d, text) => `<td style="background-color:${family.lut[20 + Math.round((20 * d) / span)]}" data-cell><span class="sr-only">${esc(text)}</span></td>`;
-  const medianLabel = `มัธยฐาน ${num(shown.steady.length)} แยก`;
-  const rows = shown.steady.map(r => `<tr><th scope="row" title="${esc(r.name)}">${esc(r.name)}</th>${r.months.map(m =>
-    cell(dev(m.index), `${r.name} · ${MONTHS_TH[m.month]} ${be(shown.year)} · ${num(m.value)} คัน · ${say(dev(m.index), 'ของแยก')}`)).join('')}</tr>`).join('')
-    + `<tr class="is-summary"><th scope="row">มัธยฐาน<span class="sr-only"> ${esc(`${num(shown.steady.length)} แยก`)}</span></th>${shown.medianIndex.map((v, m) => cell(dev(v), `${medianLabel} · ${MONTHS_TH[m]} ${be(shown.year)} · ${say(dev(v), '')}`)).join('')}</tr>`;
+  const medianLabel = `มัธยฐาน ${num(shown.steady.length)} ${K.unit}`;
+  const row = r => `<tr><th scope="row" title="${esc(r.name)}">${esc(r.name)}</th>${r.months.map(m =>
+    cell(dev(m.index), K.cell(r, m, shown.year, dev(m.index), say(dev(m.index), K.of)))).join('')}</tr>`;
+  // A motorway's plazas stand under their route (7, 9); Pattaya's intersections in one list.
+  const routes = [...new Set(shown.steady.map(r => r.route).filter(Boolean))].sort((a, b) => Number(a) - Number(b));
+  const rows = (routes.length ? routes.map(rt => `<tr class="is-group"><th scope="colgroup" colspan="13">${esc(`ทางหลวงพิเศษหมายเลข ${rt}`)}</th></tr>${shown.steady.filter(r => r.route === rt).map(row).join('')}`).join('')
+    : shown.steady.map(row).join(''))
+    + `<tr class="is-summary"><th scope="row">มัธยฐาน<span class="sr-only"> ${esc(`${num(shown.steady.length)} ${K.unit}`)}</span></th>${shown.medianIndex.map((v, m) => cell(dev(v), `${medianLabel} · ${MONTHS_TH[m]} ${be(shown.year)} · ${say(dev(v), '')}`)).join('')}</tr>`;
   const order = shown.medianIndex.map((v, m) => ({m, v})).sort((a, b) => b.v - a.v);
   const top = order[0], low = order.at(-1);
-  return `${title}
-    <div class="time-figure"><table class="time-grid month-grid is-named"><caption class="sr-only">${esc(`ปริมาณรถที่ทางแยกของเมืองพัทยา ปี ${be(shown.year)} แต่ละเดือนเทียบกับเดือนเฉลี่ยของแยกนั้น`)}</caption>
-      <thead><tr><th scope="col"><span class="sr-only">ทางแยก</span></th>${MONTHS_TH.map(m => `<th scope="col">${esc(m)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>${READOUT}</div>
-    ${legend(family, [`ต่ำกว่า ${num(span)}%`, 'เท่าเดือนเฉลี่ย', `สูงกว่า ${num(span)}%`], 'เทียบเดือนเฉลี่ยของแยกนั้นในปีเดียวกัน', {}, {theme})}
+  return `${yearSwitch(usable, shown.year)}${title}
+    <div class="time-figure"><table class="time-grid month-grid is-named"><caption class="sr-only">${esc(K.caption(shown))}</caption>
+      <thead><tr><th scope="col"><span class="sr-only">${esc(K.what)}</span></th>${MONTHS_TH.map(m => `<th scope="col">${esc(m)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>${READOUT}</div>
+    ${legend(family, [`ต่ำกว่า ${num(span)}%`, 'เท่าเดือนเฉลี่ย', `สูงกว่า ${num(span)}%`], `เทียบเดือนเฉลี่ย${K.of}นั้นในปีเดียวกัน`, {}, {theme})}
     <p class="time-summary">${esc(`${medianLabel} · สูงสุด ${MONTHS_TH[top.m]} · ${say(dev(top.v), '')}`)}</p>
     <p class="time-summary">${esc(`${medianLabel} · ต่ำสุด ${MONTHS_TH[low.m]} · ${say(dev(low.v), '')}`)}</p>
-    ${zero}${rule}${years}${source}`;
+    ${notes}${years}${source}`;
 }
 
 /**
@@ -225,6 +265,7 @@ function monthlyBody(mo, theme) {
 function bind(element, select) {
   element.querySelectorAll('[data-time-source]').forEach(b => b.addEventListener('click', () => select({type: 'time-source', id: b.dataset.timeSource})));
   element.querySelectorAll('[data-time-district]').forEach(b => b.addEventListener('click', () => select({type: 'time-district', id: b.dataset.timeDistrict})));
+  element.querySelectorAll('[data-time-year]').forEach(b => b.addEventListener('click', () => select({type: 'time-year', id: b.dataset.timeYear})));
   element.querySelector('[data-time-retry]')?.addEventListener('click', () => select({type: 'time-retry'}));
   element.querySelectorAll('.time-figure').forEach(fig => {
     const out = fig.querySelector('.time-readout');
@@ -236,19 +277,20 @@ function bind(element, select) {
 }
 
 /**
- * Render the time view. model = {source: 'accidents' | 'speed' | 'monthly', district: key, accidents: {status, data},
- * speed: {status, data}, monthly: {status, data}} (data from js/time-patterns.js).
+ * Render the time view. model = {source: 'accidents' | 'speed' | 'monthly' | 'motorway', district: key, year (a monthly
+ * set's year; else its latest usable), accidents: {status, data}, speed: {status, data}, monthly: {status, data}} (data from
+ * js/time-patterns.js; `monthly` holds both monthly sets).
  */
 export function renderTimeView(element, model, select = () => {}, {theme = 'light'} = {}) {
-  const source = ['speed', 'monthly'].includes(model.source) ? model.source : 'accidents';
+  const source = ['speed', 'monthly', 'motorway'].includes(model.source) ? model.source : 'accidents';
   const body = source === 'speed' ? speedBody(model.speed, model.district, theme)
-    : source === 'monthly' ? monthlyBody(model.monthly, theme) : accidentBody(model.accidents, theme);
+    : source === 'monthly' || source === 'motorway' ? monthlyBody(model.monthly, theme, {kind: source, year: model.year}) : accidentBody(model.accidents, theme);
   element.innerHTML = `${sourceSwitch(source)}${source === 'speed' ? districtSwitch(model.district) : ''}${body}`;
   bind(element, select);
   // The source and district chips scroll sideways on a phone: keep the chosen ones in view, measured after the page's
   // English has replaced the names (a frame later: the translation runs on the mutation, before the next frame).
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
-    for (const row of element.querySelectorAll('.time-sources, .time-districts')) {
+    for (const row of element.querySelectorAll('.time-sources, .time-districts, .time-years')) {
       const chosen = row.querySelector('[aria-pressed="true"]');
       if (!chosen || row.scrollWidth <= row.clientWidth) continue;
       const c = chosen.getBoundingClientRect(), r = row.getBoundingClientRect();
