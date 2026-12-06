@@ -4,10 +4,11 @@
  * here is stored in the repository: the page reads, folds with js/temporal.js and draws.
  *
  *  - Accident reports (production Traffic Incidents, iTIC via Longdo): the month index of every year whose twelve
- *    months all lie in an `observed` coverage span (bin=MONTH, each year against its own average month, never pooled
- *    across years) and whose months all stay within two-thirds to one and a half times the year's median month — a
- *    month far outside that is mostly a change in who reports (several years jump two or three times within a year),
- *    not a season, so such a year is listed apart and not drawn; and the 7×24 of report counts of the latest such year (bin=HOUR, two requests of
+ *    months all lie in an `observed` coverage span (bin=MONTH, each month's reports per day against the same year's
+ *    average day, never pooled across years: plan D-09) and whose months' reports per day all stay within two-thirds to
+ *    one and a half times the year's median month — a month far outside that is mostly a change in who reports (several
+ *    years jump two or three times within a year), not a season, so such a year is listed apart and not drawn; and the
+ *    7×24 of report counts of the latest such year (bin=HOUR, two requests of
  *    at most 4,416 bins under production's limit of 5,000). Accident reports only (type code 3); trafficjam reports
  *    are no measure of congestion and are never read.
  *  - Speed drop (production Traffic, TomTom): one district's hourly rows (congestion = % the speed is below free flow,
@@ -17,7 +18,7 @@
  *
  * Pure apart from the `get` function the caller passes (fetch → JSON).
  */
-import {bangkokParts, localParts, foldCounts, foldValues, monthIndex, dateRange, median, NMIN, ZONE_OFFSET_MS} from './temporal.js';
+import {bangkokParts, localParts, foldCounts, foldValues, monthIndex, daysInMonth, dateRange, median, NMIN, ZONE_OFFSET_MS} from './temporal.js';
 
 export const CITYMETER_API = 'https://landometer.com/api/v2/citymeter-v3';
 /** production: type_code 3 = accident (web-v3 dataset-trafficIncident typeCodeMap). */
@@ -35,10 +36,13 @@ export const SPEED_DISTRICTS = Object.freeze([
 ].map(d => Object.freeze(d)));
 export const districtByKey = key => SPEED_DISTRICTS.find(d => d.key === key) || null;
 
-/** A complete year is drawn in the month view only when every month lies within [median ÷ STEADY, median × STEADY]. */
+/**
+ * A complete year (or row) is drawn in the month view only when every month's average day lies within [median ÷ STEADY,
+ * median × STEADY] of the twelve (per day since plan D-09: a short month is not off for its days).
+ */
 export const STEADY = 1.5;
 export function steadyYear(year) {
-  const values = year.months.map(m => m.value).sort((a, b) => a - b);
+  const values = year.months.map(m => m.perDay).sort((a, b) => a - b);
   const mid = (values[5] + values[6]) / 2;
   return mid > 0 && values[0] >= mid / STEADY && values[11] <= mid * STEADY;
 }
@@ -161,10 +165,11 @@ export async function loadSpeedPattern(get, district) {
 
 /**
  * T-35: Pattaya City's monthly counts per intersection (data/traffic-monthly.json, built from the city's open table) → per
- * year, the intersections counted in all twelve months; of those, the steady ones (every month within two-thirds to one
- * and a half times the intersection's median month: a month far outside it is most likely not counted in full, which the
- * city does not say either way) get a month index against their own average month, and the median index of each month
- * across them. A month not counted (the city's zero) is null and never enters a sum.
+ * year, the intersections counted in all twelve months; of those, the steady ones (every month's average day within
+ * two-thirds to one and a half times the intersection's median month: a month far outside it is most likely not counted
+ * in full, which the city does not say either way) get a month index — each month's average day against the row's own
+ * average day of the year (plan D-09) — and the median index of each month across them. A month not counted (the city's
+ * zero) is null and never enters a sum.
  */
 export function monthlySeasonality(set) {
   const years = [];
@@ -201,6 +206,6 @@ export async function loadMonthly(get, url = 'data/traffic-monthly.json') {
 
 /** The monthly sets of the time view: the page's source id → the key of loadMonthly's answer. */
 export const MONTHLY_SETS = Object.freeze({monthly: 'pattaya', motorway: 'motorway'});
-/** A month's days (a motorway month's count ÷ its days = its average day, shown beside the count). */
-export const daysInMonth = (year, month) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+/** A month's days on the calendar (js/temporal.js; kept here for the callers that import it from this module). */
+export {daysInMonth};
 

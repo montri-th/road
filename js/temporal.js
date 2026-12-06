@@ -9,7 +9,8 @@
  *      thin       0 < n < nMin — drawn as an outline, not filled
  *      none       covered hours with no report (incident reports only)
  *      notCovered outside the hours the source covers — not zero
- *  - Month index = the month's value ÷ the average month of the same year, only for years with all twelve months.
+ *  - Month index = the month's average day ÷ the same year's average day (the year's total ÷ its 365 or 366 days: FHWA's
+ *    MADT ÷ AADT), only for years with all twelve months (plan D-09, owner 2026-12-06), so February is not low for its days.
  *
  * The grid is a qualitative daypart pattern, not footfall (the plan's locked rule).
  */
@@ -138,9 +139,15 @@ export function daypartTable(grid, {valueKey = 'value', combine = median, states
 export const sum = values => values.reduce((a, b) => a + b, 0);
 export const mean = values => (values.length ? sum(values) / values.length : null);
 
+/** The days of a month on the calendar (month 0–11; February has 29 in a leap year). */
+export const daysInMonth = (year, month) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+
 /**
- * Month index within a year: months [{year, month (0–11), value}] → years with all twelve finite months get
- * index = value ÷ that year's average month; other years are listed in `skipped` with the months they miss.
+ * Month index within a year (plan D-09): months [{year, month (0–11), value}] → years with all twelve finite months get,
+ * for each month, its average day (value ÷ the month's days) ÷ the year's average day (the twelve months' total ÷ the
+ * year's days), so a short month is not low for its days; other years are listed in `skipped` with the months they miss.
+ * A year keeps `mean` (its average day), `total` and `days`; a month keeps `value`, `days` and `perDay` beside `index`.
+ * Weighted by days, a year's indexes average to 1.
  */
 export function monthIndex(months) {
   const byYear = new Map();
@@ -152,8 +159,13 @@ export function monthIndex(months) {
   for (const [year, values] of [...byYear].sort((a, b) => a[0] - b[0])) {
     const missing = values.map((v, i) => (v == null ? i : null)).filter(i => i != null);
     if (missing.length) { skipped.push({year, missing}); continue; }
-    const mean = values.reduce((a, b) => a + b, 0) / 12;
-    years.push({year, mean, months: values.map((value, month) => ({month, value, index: mean > 0 ? value / mean : null}))});
+    const days = values.map((_, month) => daysInMonth(year, month));
+    const total = sum(values), yearDays = sum(days);
+    const mean = total / yearDays;
+    years.push({year, mean, total, days: yearDays, months: values.map((value, month) => {
+      const perDay = value / days[month];
+      return {month, value, days: days[month], perDay, index: mean > 0 ? perDay / mean : null};
+    })});
   }
   return {years, skipped};
 }
