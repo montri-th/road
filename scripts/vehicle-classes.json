@@ -257,7 +257,7 @@
   },
   "bma": {
    "total": "แต่ละช่วงเวลา",
-   "status": "not shown yet (T-34); the source states no reuse terms and is used by the owner’s decision (D-06 = C)",
+   "status": "shown from release 0.6.1 (T-34): the intersection panel splits each daypart into light · heavy · other; the source states no reuse terms and is used by the owner’s decision (D-06 = C)",
    "columns": [
     {
      "sourceColumn": "รถยนต์นั่ง",

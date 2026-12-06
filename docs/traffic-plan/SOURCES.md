@@ -1,6 +1,6 @@
 # แหล่งที่แผนนี้อ้าง
 
-แผน `road-traffic-vehicle-mix-demand-plan` v1.5 · สร้างจาก `docs/traffic-plan/plan.json` (`document.sources` ที่ publication = public) · ไฟล์ข้อมูลดิบไม่อยู่ใน repo นี้ ตรวจด้วย SHA-256 ตอน build
+แผน `road-traffic-vehicle-mix-demand-plan` v1.6 · สร้างจาก `docs/traffic-plan/plan.json` (`document.sources` ที่ publication = public) · ไฟล์ข้อมูลดิบไม่อยู่ใน repo นี้ ตรวจด้วย SHA-256 ตอน build
 
 | ID | ชนิด | แหล่ง | ผู้ให้ข้อมูล | ที่อยู่ | commit หรือ SHA-256 | สัญญาอนุญาต | ตรวจเมื่อ |
 |---|---|---|---|---|---|---|---|
@@ -21,6 +21,9 @@
 | SRC-WEB-LONGDO-TERMS | web | Longdo Map API Terms of Use | — | https://map.longdo.com/api/terms | — | — | 2026-12-05 |
 | SRC-WEB-GOOGLE-TERMS | web | Google Maps Platform Service Specific Terms | — | https://cloud.google.com/maps-platform/terms/maps-service-terms | — | — | 2026-12-05 |
 | SRC-WEB-WAZE | web | Waze for Cities: Get traffic data with the Waze Data Feed | — | https://support.google.com/waze/partners/answer/10618035 | — | — | 2026-12-05 |
+| SRC-WEB-FHWA-TMG-GLOSSARY | web | FHWA Traffic Monitoring Guide (2013), Glossary: MADT = ยอดรายวันของเดือน ÷ จำนวนวันของเดือน · seasonal (monthly) factor | — | https://www.fhwa.dot.gov/policyinformation/tmguide/tmg_2013/glossary-of-terms.cfm | — | — | 2026-12-06 |
+| SRC-WEB-FHWA-TMG-L | web | FHWA Traffic Monitoring Guide (2022), Appendix L: AADT = ปริมาณรถทั้งปี ÷ 365 วัน (และวิธีของ AASHTO) | — | https://www.fhwa.dot.gov/policyinformation/tmguide/tmg_2022/appendix-l.cfm | — | — | 2026-12-06 |
+| SRC-WEB-FHWA-TMG-J | web | FHWA Traffic Monitoring Guide (2022), Appendix J: รูปแบบเดือนในปีทำให้เทียบกันได้ด้วย MADT ÷ AADT | — | https://www.fhwa.dot.gov/policyinformation/tmguide/tmg_2022/appendix-j.cfm | — | — | 2026-12-06 |
 | SRC-WEB-TOMTOM-SRTI | web | TomTom Safety Related Traffic Information API terms (2022) | — | https://developer.tomtom.com/documentation-assets/TomTom_SRTI_API_Terms_and_Conditions_Final_September_2022.pdf | — | — | 2026-12-05 |
 | SRC-WEB-TOMTOM-TERMS | web | TomTom License Agreement (Maps APIs) | — | https://developer.tomtom.com/terms-and-conditions | — | — | 2026-12-05 |
 | SRC-LDS | normative | Landometer-Design-System-v0.9.7.md | — | — | `d3085cbc0a50195f1cbf0c77b1d77c0d19b84364daf2948eb367348d65432d96` | — | — |
