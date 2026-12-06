@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import {
   observedRanges, isObserved, gaps, seriesMonths, yearHalves, accidentGrid, loadAccidentPattern, speedPattern,
   loadSpeedPattern, monthStartMs, SPEED_DISTRICTS, districtByKey, ACCIDENT_CODE, CITYMETER_API, steadyYear, STEADY,
-  monthlySeasonality,
+  monthlySeasonality, loadMonthly, MONTHLY_SETS, daysInMonth,
 } from '../js/time-patterns.js';
 import { bangkokParts } from '../js/temporal.js';
 import { REPORT_KINDS } from '../js/map-layers.js';
@@ -180,6 +180,24 @@ test('monthly counts (Pattaya, T-35): complete and steady intersections only, ea
   assert.ok(Math.abs(a.months[0].index - 130 / a.mean) < 1e-9);
   assert.ok(Math.abs(y25.medianIndex[0] - (1 + 130 / a.mean) / 2) < 1e-9, 'the median of each month across the year’s steady intersections');
   assert.ok(Math.abs(y25.medianIndex[5] - (1 + 100 / a.mean) / 2) < 1e-9);
+});
+
+test('monthly counts (motorways, T-36): a plaza keeps its route; a month missing from the year is null, never a sum', async () => {
+  const flat = v => new Array(12).fill(v);
+  const set = {meta: {years: [2020, 2025]}, rows: [
+    {id: '7:ก', name: 'ด่านก', route: '7', years: {2020: [100, 100, 100, 40, ...flat(100).slice(4)], 2025: flat(300)}},
+    {id: '9:ข', name: 'ด่านข', route: '9', years: {2020: [null, null, null, null, null, null, null, 90, 100, 110, 100, 100], 2025: [310, ...flat(300).slice(1)]}},
+  ]};
+  const r = monthlySeasonality(set);
+  const [y20, y25] = r.years;
+  assert.deepEqual([y20.counted, y20.complete, y20.steady.length, y20.unsteady], [2, 1, 0, [{id: '7:ก', name: 'ด่านก', route: '7'}]],
+    'April at 40% of the median: complete, not steady (a lockdown month) · ข opened in August: not complete');
+  assert.deepEqual(y25.steady.map(x => [x.id, x.route]), [['9:ข', '9'], ['7:ก', '7']], 'busiest first, route kept');
+  assert.deepEqual(MONTHLY_SETS, {monthly: 'pattaya', motorway: 'motorway'});
+  assert.deepEqual([daysInMonth(2024, 1), daysInMonth(2025, 1), daysInMonth(2025, 0), daysInMonth(2025, 3)], [29, 28, 31, 30]);
+  const both = await loadMonthly(async () => ({pattaya: {meta: {years: [2025]}, rows: []}, motorway: set}));
+  assert.deepEqual(Object.keys(both), ['pattaya', 'motorway']);
+  await assert.rejects(loadMonthly(async () => ({pattaya: {rows: []}})), /unexpected file/, 'a file without the motorways is refused');
 });
 
 test('no answer of production is stored in the repository', () => {

@@ -178,8 +178,9 @@ export function monthlySeasonality(set) {
       const one = monthIndex(values.map((value, month) => ({year, month, value}))).years[0];
       if (!one) continue;
       complete += 1;
-      if (steadyYear(one)) steady.push({id: r.id, name: r.name, mean: one.mean, months: one.months});
-      else unsteady.push({id: r.id, name: r.name});
+      const who = {id: r.id, name: r.name, ...(r.route ? {route: r.route} : {})};
+      if (steadyYear(one)) steady.push({...who, mean: one.mean, months: one.months});
+      else unsteady.push(who);
     }
     steady.sort((a, b) => b.mean - a.mean);
     const medianIndex = steady.length ? Array.from({length: 12}, (_, m) => median(steady.map(x => x.months[m].index))) : null;
@@ -188,9 +189,18 @@ export function monthlySeasonality(set) {
   return {meta: set?.meta || {}, years};
 }
 
+/**
+ * T-35 and T-36: the page's own file of monthly counts → Pattaya City's intersections and DOH's motorway toll plazas, each
+ * per year by monthlySeasonality (the same rule; a motorway plaza's month missing from the year's file is null too).
+ */
 export async function loadMonthly(get, url = 'data/traffic-monthly.json') {
   const json = await get(url);
-  if (!Array.isArray(json?.pattaya?.rows)) throw new Error('unexpected file');
-  return {pattaya: monthlySeasonality(json.pattaya)};
+  if (!Array.isArray(json?.pattaya?.rows) || !Array.isArray(json?.motorway?.rows)) throw new Error('unexpected file');
+  return {pattaya: monthlySeasonality(json.pattaya), motorway: monthlySeasonality(json.motorway)};
 }
+
+/** The monthly sets of the time view: the page's source id → the key of loadMonthly's answer. */
+export const MONTHLY_SETS = Object.freeze({monthly: 'pattaya', motorway: 'motorway'});
+/** A month's days (a motorway month's count ÷ its days = its average day, shown beside the count). */
+export const daysInMonth = (year, month) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
 

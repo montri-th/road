@@ -302,3 +302,23 @@ test('traffic-monthly.json (T-35): the city’s table, a zero written as not cou
   assert.deepEqual([p.meta.notCounted.meaning, p.meta.notCounted.evidence], ['ไม่ได้นับ', 'Owner-stated']);
 });
 
+test('traffic-monthly.json (T-36): DOH’s motorway toll plazas, the nine files of 2560–2568 by SHA-256, a month per row', () => {
+  const d = JSON.parse(readFileSync(new URL('../data/traffic-monthly.json', import.meta.url), 'utf8'));
+  const m = d.motorway, build = readFileSync(new URL('../scripts/build-data.py', import.meta.url), 'utf8');
+  assert.equal(m.meta.source.url, 'https://opendata.doh.go.th/dataset/traffic-motorway');
+  assert.equal(m.meta.source.license, 'License not specified');
+  assert.deepEqual([m.meta.reuse.decision, m.meta.reuse.evidence], ['D-06', 'Owner-stated'], 'no reuse terms: the owner’s decision');
+  assert.deepEqual(m.meta.years, [2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]);
+  assert.equal(m.meta.files.length, 9);
+  for (const f of m.meta.files) assert.ok(build.includes(f.sha256), `${f.file}: the build checks its SHA-256`);
+  assert.equal(m.rows.length, 17, 'snapshot: 13 plazas of motorway 7 and 4 of motorway 9');
+  assert.ok(m.rows.every(r => ['7', '9'].includes(r.route) && r.id === `${r.route}:${r.name}`));
+  const values = m.rows.flatMap(r => Object.values(r.years).flat());
+  assert.ok(values.every(v => v === null || (Number.isInteger(v) && v > 0)), 'a count or null (a month not in the file)');
+  assert.equal(values.filter(v => v !== null).length, m.meta.values);
+  assert.equal(m.meta.values, m.meta.files.reduce((s, f) => s + f.rows, 0), 'every row of every file is one value');
+  const full2025 = m.rows.filter(r => (r.years['2025'] || []).every(v => v !== null) && r.years['2025']?.length === 12);
+  assert.equal(full2025.length, 16, 'snapshot: 16 plazas with all twelve months of 2568');
+  assert.ok(!/drive\.google|docs\.google|\/home\/|\/Users\//.test(JSON.stringify(d)), 'no Drive link or local path');
+});
+
