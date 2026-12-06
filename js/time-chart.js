@@ -6,14 +6,15 @@
  *
  * Colours are the exact 41-sample LDS 0.9.7 LUTs, the same HEX on both themes (DATAVIZ-02/03): `count` for report counts
  * (0 → the year's largest cell), `duration` for the speed drop (0 → the district's largest cell), `anomaly` for the month
- * index (the pivot, sample 20, is the year's average month; symmetric to the largest deviation shown, never clamped).
+ * index (each month's average day against the year's average day, plan D-09: the pivot, sample 20, is the year's average
+ * day; symmetric to the largest deviation shown, never clamped).
  * A thin cell (n below the plan's minimum) is an outline without fill; a covered hour with no report is the scale's zero
  * with the zero outline; an hour outside the coverage is no-data, hatched. Theme decides only the no-data fill, the zero
  * outline and the UI ink (STATE_COLORS, theme tokens).
  */
 import {FAMILIES, STATE_COLORS} from './scales.js';
 import {WEEKDAYS_TH, MONTHS_TH, DAYPARTS, NMIN, QUALITATIVE_TH, gridSummary, daypartTable, median, mean} from './temporal.js';
-import {SPEED_DISTRICTS, OWNER_DECIDED_ON, STEADY, districtByKey, daysInMonth} from './time-patterns.js';
+import {SPEED_DISTRICTS, OWNER_DECIDED_ON, STEADY, districtByKey} from './time-patterns.js';
 import {thaiDate} from './model.js';
 import {LANG} from './shell/i18n.js';
 
@@ -22,6 +23,10 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
 const num = n => NUMBER.format(n);
 const num1 = n => new Intl.NumberFormat('th-TH', {maximumFractionDigits: 1}).format(n);
 const pct = n => `${NUMBER.format(Math.round(n))}%`;
+/** A month's average day: one decimal below 100 (a country's accident reports a day), whole numbers above. */
+const perDayNum = n => (n < 100 ? num1(n) : num(Math.round(n)));
+/** A month index's deviation (−9 … +9 %) read against the year's average day (plan D-09); `of` names whose year it is. */
+const sayDay = (d, of = '') => (Math.abs(d) < 0.5 ? `เท่าค่าเฉลี่ยต่อวันตลอดปี${of}` : `${d > 0 ? 'สูงกว่า' : 'ต่ำกว่า'}ค่าเฉลี่ยต่อวันตลอดปี${of} ${num(Math.round(Math.abs(d)))}%`);
 const hh = h => String(h).padStart(2, '0');
 const hourTh = h => `${hh(h)}.00 น.`;
 const whenTh = (w, h) => `${WEEKDAYS_TH[w]} ${hourTh(h)}`;
@@ -101,31 +106,32 @@ const qualitative = `<p class="hint">${esc(QUALITATIVE_TH)}</p>`;
 /* ---------- accident reports (T-31) ---------- */
 function monthBlock(months, gaps, theme) {
   const unsteady = months.unsteady?.length
-    ? `<p class="chart-caption">${esc(`ไม่แสดง ${months.unsteady.map(be).join(' ')} · บางเดือนมีรายงานต่างจากเดือนกลางของปีเกิน ${num1(STEADY)} เท่า มักมาจากการเปลี่ยนแปลงผู้รายงาน ไม่ใช่ฤดูกาล (การตีความ)`)}</p>` : '';
+    ? `<p class="chart-caption">${esc(`ไม่แสดง ${months.unsteady.map(be).join(' ')} · บางเดือนมีรายงานต่อวันต่างจากเดือนกลางของปีเกิน ${num1(STEADY)} เท่า มักมาจากการเปลี่ยนแปลงผู้รายงาน ไม่ใช่ฤดูกาล (การตีความ)`)}</p>` : '';
   if (!months.years.length) return `<h3 class="time-heading">เดือนในปี</h3>${message('ยังไม่มีปีที่มีข้อมูลครบ 12 เดือน')}${unsteady}`;
   const family = FAMILIES.anomaly;
   const years = [...months.years].reverse();
   const devs = years.flatMap(y => y.months.map(m => (m.index - 1) * 100));
   const span = Math.max(1, Math.ceil(Math.max(...devs.map(Math.abs))));
-  const say = d => (Math.abs(d) < 0.5 ? 'เท่าเดือนเฉลี่ย' : `${d > 0 ? 'สูงกว่า' : 'ต่ำกว่า'}เดือนเฉลี่ย ${num(Math.round(Math.abs(d)))}%`);
+  const say = d => sayDay(d);
   const latest = years[0];
   const sorted = [...latest.months].sort((a, b) => b.index - a.index);
   const top = sorted[0], low = sorted.at(-1);
   const rows = years.map(y => `<tr><th scope="row">${esc(yearLabel(y.year))}</th>${y.months.map(m => {
     const d = (m.index - 1) * 100;
-    return `<td style="background-color:${family.lut[20 + Math.round((20 * d) / span)]}" data-cell><span class="sr-only">${esc(`ปี ${be(y.year)} · ${MONTHS_TH[m.month]} · ${say(d)}`)}</span></td>`;
+    const text = `ปี ${be(y.year)} · ${MONTHS_TH[m.month]} · วันละ ${perDayNum(m.perDay)} รายงาน · ทั้งเดือน ${num(m.value)} รายงาน · ${say(d)}`;
+    return `<td style="background-color:${family.lut[20 + Math.round((20 * d) / span)]}" data-cell><span class="sr-only">${esc(text)}</span></td>`;
   }).join('')}</tr>`).join('');
   const gapText = gaps.map(g => g.state === 'partial'
     ? `ข้อมูลสดบางส่วน ตั้งแต่ ${thaiDate(bangkokDay(g.fromMs))}`
     : g.state === 'not_loaded' ? `ยังไม่โหลดเข้าระบบ ${thaiDate(bangkokDay(g.fromMs))} – ${thaiDate(bangkokDay(g.toMs - 1))}`
       : `ไม่มีข้อมูล ก่อน ${thaiDate(bangkokDay(g.toMs))}`);
   return `<h3 class="time-heading">เดือนในปี</h3>
-    <p class="chart-caption">${esc('แต่ละเดือนเทียบกับเดือนเฉลี่ยของปีเดียวกัน · ใช้เฉพาะปีที่มีข้อมูลครบ 12 เดือน · ไม่รวมข้ามปี เพราะวิธีรายงานเปลี่ยนตามปี')}</p>
+    <p class="chart-caption">${esc('รายงานต่อวันของแต่ละเดือนเทียบกับค่าเฉลี่ยต่อวันตลอดปีเดียวกัน · ใช้เฉพาะปีที่มีข้อมูลครบ 12 เดือน · ไม่รวมข้ามปี เพราะวิธีรายงานเปลี่ยนตามปี')}</p>
     <p class="time-summary">${esc(`ปี ${be(latest.year)} · สูงสุด ${MONTHS_TH[top.month]} · ${say((top.index - 1) * 100)}`)}</p>
     <p class="time-summary">${esc(`ปี ${be(latest.year)} · ต่ำสุด ${MONTHS_TH[low.month]} · ${say((low.index - 1) * 100)}`)}</p>
-    <div class="time-figure"><table class="time-grid month-grid"><caption class="sr-only">${esc('รายงานอุบัติเหตุแต่ละเดือนเทียบกับเดือนเฉลี่ยของปีเดียวกัน')}</caption>
+    <div class="time-figure"><table class="time-grid month-grid"><caption class="sr-only">${esc('รายงานอุบัติเหตุต่อวันของแต่ละเดือนเทียบกับค่าเฉลี่ยต่อวันตลอดปีเดียวกัน')}</caption>
       <thead><tr><th scope="col"><span class="sr-only">ปี</span></th>${MONTHS_TH.map(m => `<th scope="col">${esc(m)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>${READOUT}</div>
-    ${legend(family, [`ต่ำกว่า ${num(span)}%`, 'เท่าเดือนเฉลี่ย', `สูงกว่า ${num(span)}%`], 'เทียบเดือนเฉลี่ยของปีเดียวกัน', {}, {theme})}
+    ${legend(family, [`ต่ำกว่า ${num(span)}%`, 'เท่าค่าเฉลี่ย', `สูงกว่า ${num(span)}%`], 'รายงานต่อวัน เทียบค่าเฉลี่ยต่อวันตลอดปีเดียวกัน', {}, {theme})}
     ${unsteady}
     ${gapText.length ? `<p class="chart-caption">${esc(['ช่วงที่ไม่นับ', ...gapText].join(' · '))}</p>` : ''}`;
 }
@@ -152,7 +158,7 @@ function accidentBody(acc, theme) {
     ${legend(family, ['0', num(Math.round(max / 2)), num(max)], 'รายงานต่อช่องตลอดปี', sumy.states, {thin: `ข้อมูลน้อย (น้อยกว่า ${NMIN.incidentReports} รายงาน)`, theme})}
     ${extreme('ชั่วโมงที่มีรายงานมากที่สุด', sumy.max)}${extreme('ชั่วโมงที่มีรายงานน้อยที่สุด', sumy.min)}
     ${about}
-    ${d.yearSteady === false ? `<p class="chart-caption">${esc(`ปีนี้บางเดือนมีรายงานต่างจากเดือนกลางของปีเกิน ${num1(STEADY)} เท่า`)}</p>` : ''}
+    ${d.yearSteady === false ? `<p class="chart-caption">${esc(`ปีนี้บางเดือนมีรายงานต่อวันต่างจากเดือนกลางของปีเกิน ${num1(STEADY)} เท่า`)}</p>` : ''}
     <h3 class="time-heading">ตามช่วงเวลา</h3>
     ${daypartTableHtml(table, {caption: `รายงานอุบัติเหตุ ปี ${be(d.year)} ตามช่วงเวลาและวัน`, note: 'รายงานเฉลี่ยต่อช่องชั่วโมงของช่วงนั้น ตลอดปี', fmt: v => num(Math.round(v))})}
     ${tail}`;
@@ -193,31 +199,32 @@ function speedBody(sp, districtKey, theme) {
 const caption = text => `<p class="chart-caption">${esc(text)}</p>`;
 /**
  * What differs between the two monthly sets: their unit, their captions and their source line. Pattaya's zero is a month
- * not counted (owner); a motorway's month is the whole month's toll-plaza count (February has fewer days).
+ * not counted (owner); a motorway's month is the whole month's toll-plaza count. Both are read per day (plan D-09): each
+ * cell gives the month's average day beside its whole count.
  */
 const MONTHLY_KINDS = {
   monthly: {set: 'pattaya', unit: 'แยก', of: 'ของแยก', what: 'ทางแยก', title: 'ปริมาณรถที่ทางแยกรายเดือน เมืองพัทยา',
-    caption: shown => `ปริมาณรถที่ทางแยกของเมืองพัทยา ปี ${be(shown.year)} แต่ละเดือนเทียบกับเดือนเฉลี่ยของแยกนั้น`,
+    caption: shown => `ปริมาณรถที่ทางแยกของเมืองพัทยา ปี ${be(shown.year)} รถต่อวันของแต่ละเดือนเทียบกับค่าเฉลี่ยต่อวันตลอดปีของแยกนั้น`,
     empty: 'ยังไม่มีแยกที่นับครบ 12 เดือนและใช้ได้',
     yearLine: y => [`ปี ${be(y.year)}`, `มีค่า ${num(y.counted)} จาก ${num(y.rows)} แยก`, `นับครบ 12 เดือน ${num(y.complete)} แยก`, `ใช้ ${num(y.steady.length)} แยก`,
-      ...(y.complete && !y.steady.length ? [`ทุกแยกที่นับครบมีเดือนที่ต่างจากเดือนกลางเกิน ${num1(STEADY)} เท่า น่าจะนับไม่เต็มเดือน (การตีความ)`] : [])],
+      ...(y.complete && !y.steady.length ? [`ทุกแยกที่นับครบมีเดือนที่ค่าต่อวันต่างจากเดือนกลางเกิน ${num1(STEADY)} เท่า น่าจะนับไม่เต็มเดือน (การตีความ)`] : [])],
     notes: meta => [
-      `ค่า 0 ในตารางของเมืองพัทยาคือเดือนที่ไม่ได้นับ แสดงเป็น “ไม่ได้นับ” ไม่ใช่ 0 · เจ้าของยืนยัน ${thaiDate(meta.notCounted?.decidedOn)} · ยังไม่มีเอกสารของเมืองพัทยาระบุ · เดือนที่นับแล้วก็ยังไม่ยืนยันว่านับเต็มเดือน`,
-      'ใช้เฉพาะแยกที่นับครบ 12 เดือนในปีนั้น และทุกเดือนอยู่ระหว่างสองในสามถึงหนึ่งเท่าครึ่งของเดือนกลางของแยก · แต่ละแยกเทียบกับเดือนเฉลี่ยของตัวเอง ไม่รวมข้ามปี'],
+      `ค่า 0 ในตารางของเมืองพัทยาคือเดือนที่ไม่ได้นับ แสดงเป็น “ไม่ได้นับ” ไม่ใช่ 0 · เจ้าของยืนยัน ${thaiDate(meta.notCounted?.decidedOn)} · ยังไม่มีเอกสารของเมืองพัทยาระบุ · เดือนที่นับแล้วก็ยังไม่ยืนยันว่านับเต็มเดือน · ค่าต่อวันหารยอดของเดือนด้วยจำนวนวันในเดือน จึงถือว่านับทั้งเดือน`,
+      'ใช้เฉพาะแยกที่นับครบ 12 เดือนในปีนั้น และทุกเดือนมีค่าต่อวันอยู่ระหว่างสองในสามถึงหนึ่งเท่าครึ่งของเดือนกลางของแยก · แต่ละแยกเทียบรถต่อวันของเดือนกับค่าเฉลี่ยต่อวันตลอดปีของตัวเอง ไม่รวมข้ามปี'],
     source: src => `ที่มา ${src.provider || 'เมืองพัทยา'} · ${src.title || ''} · ${src.license || ''} · ตรวจ ${thaiDate(src.checked)}`,
-    cell: (r, m, year, d, say) => `${r.name} · ${MONTHS_TH[m.month]} ${be(year)} · ${num(m.value)} คัน · ${say}`,
+    cell: (r, m, year, d, say) => `${r.name} · ${MONTHS_TH[m.month]} ${be(year)} · วันละ ${perDayNum(m.perDay)} คัน · ทั้งเดือน ${num(m.value)} คัน · ${say}`,
   },
   motorway: {set: 'motorway', unit: 'ด่าน', of: 'ของด่าน', what: 'ด่าน', title: 'ปริมาณรถผ่านด่านมอเตอร์เวย์รายเดือน',
-    caption: shown => `ปริมาณรถผ่านด่านของทางหลวงพิเศษหมายเลข 7 และ 9 ปี ${be(shown.year)} แต่ละเดือนเทียบกับเดือนเฉลี่ยของด่านนั้น`,
+    caption: shown => `ปริมาณรถผ่านด่านของทางหลวงพิเศษหมายเลข 7 และ 9 ปี ${be(shown.year)} รถต่อวันของแต่ละเดือนเทียบกับค่าเฉลี่ยต่อวันตลอดปีของด่านนั้น`,
     empty: 'ยังไม่มีด่านที่มีค่าครบ 12 เดือนและใช้ได้',
     yearLine: y => [`ปี ${be(y.year)}`, `ในตาราง ${num(y.counted)} ด่าน`, `ครบ 12 เดือน ${num(y.complete)} ด่าน`, `ใช้ ${num(y.steady.length)} ด่าน`,
-      ...(y.unsteady.length ? [`ไม่ใช้ ${y.unsteady.map(r => r.name).join(' ')} (มีเดือนที่ต่างจากเดือนกลางเกิน ${num1(STEADY)} เท่า)`] : [])],
+      ...(y.unsteady.length ? [`ไม่ใช้ ${y.unsteady.map(r => r.name).join(' ')} (มีเดือนที่ค่าต่อวันต่างจากเดือนกลางเกิน ${num1(STEADY)} เท่า)`] : [])],
     notes: meta => [
-      'ยอดรถผ่านด่านเก็บค่าธรรมเนียมในเดือนนั้น ไม่ใช่ปริมาณของทั้งสาย · ค่าเป็นยอดทั้งเดือน ก.พ. มี 28–29 วัน ยอดจึงต่ำกว่าเดือนที่มี 31 วันราว 7–10% ด้วยจำนวนวันเอง (ค่าเฉลี่ยต่อวันอยู่ในรายละเอียดของแต่ละช่อง)',
-      `ใช้เฉพาะด่านที่มีค่าครบ 12 เดือนในปีนั้น และทุกเดือนอยู่ระหว่างสองในสามถึงหนึ่งเท่าครึ่งของเดือนกลางของด่าน · แต่ละด่านเทียบกับเดือนเฉลี่ยของตัวเอง ไม่รวมข้ามปี · ด่านที่ไม่ใช้มักมีเหตุการณ์พิเศษในปีนั้น เช่น โควิด-19 หรือเปิดด่านกลางปี (การตีความ)`,
+      'ยอดรถผ่านด่านเก็บค่าธรรมเนียมในเดือนนั้น ไม่ใช่ปริมาณของทั้งสาย · เทียบเป็นรถต่อวัน (ยอดของเดือน ÷ จำนวนวันในเดือน) ก.พ. ที่มี 28–29 วันจึงไม่ต่ำลงเพราะจำนวนวัน · ยอดทั้งเดือนอยู่ในรายละเอียดของแต่ละช่อง',
+      `ใช้เฉพาะด่านที่มีค่าครบ 12 เดือนในปีนั้น และทุกเดือนมีค่าต่อวันอยู่ระหว่างสองในสามถึงหนึ่งเท่าครึ่งของเดือนกลางของด่าน · แต่ละด่านเทียบรถต่อวันของเดือนกับค่าเฉลี่ยต่อวันตลอดปีของตัวเอง ไม่รวมข้ามปี · ด่านที่ไม่ใช้มักมีเหตุการณ์พิเศษในปีนั้น เช่น โควิด-19 หรือเปิดด่านกลางปี (การตีความ)`,
       meta.reuse?.th || 'แหล่งไม่ระบุเงื่อนไขการใช้ซ้ำ'],
     source: (src, meta) => `ที่มา ${src.provider || 'กรมทางหลวง'} · ${src.title || ''} · ปี ${be(meta.years?.[0])}–${be(meta.years?.at(-1))} · ตรวจ ${thaiDate(src.checked)}`,
-    cell: (r, m, year, d, say) => `${r.name} · ทล.พ. ${r.route} · ${MONTHS_TH[m.month]} ${be(year)} · ${num(m.value)} คัน · เฉลี่ยวันละ ${num(Math.round(m.value / daysInMonth(year, m.month)))} คัน · ${say}`,
+    cell: (r, m, year, d, say) => `${r.name} · ทล.พ. ${r.route} · ${MONTHS_TH[m.month]} ${be(year)} · วันละ ${perDayNum(m.perDay)} คัน · ทั้งเดือน ${num(m.value)} คัน · ${say}`,
   },
 };
 function monthlyBody(mo, theme, {kind = 'monthly', year = null} = {}) {
@@ -237,7 +244,7 @@ function monthlyBody(mo, theme, {kind = 'monthly', year = null} = {}) {
   const dev = index => (index - 1) * 100;
   const all = [...shown.steady.flatMap(r => r.months.map(m => dev(m.index))), ...shown.medianIndex.map(dev)];
   const span = Math.max(1, Math.ceil(Math.max(...all.map(Math.abs))));
-  const say = (d, of) => (Math.abs(d) < 0.5 ? `เท่าเดือนเฉลี่ย${of}` : `${d > 0 ? 'สูงกว่า' : 'ต่ำกว่า'}เดือนเฉลี่ย${of} ${num(Math.round(Math.abs(d)))}%`);
+  const say = sayDay;
   const cell = (d, text) => `<td style="background-color:${family.lut[20 + Math.round((20 * d) / span)]}" data-cell><span class="sr-only">${esc(text)}</span></td>`;
   const medianLabel = `มัธยฐาน ${num(shown.steady.length)} ${K.unit}`;
   const row = r => `<tr><th scope="row" title="${esc(r.name)}">${esc(r.name)}</th>${r.months.map(m =>
@@ -252,7 +259,7 @@ function monthlyBody(mo, theme, {kind = 'monthly', year = null} = {}) {
   return `${yearSwitch(usable, shown.year)}${title}
     <div class="time-figure"><table class="time-grid month-grid is-named"><caption class="sr-only">${esc(K.caption(shown))}</caption>
       <thead><tr><th scope="col"><span class="sr-only">${esc(K.what)}</span></th>${MONTHS_TH.map(m => `<th scope="col">${esc(m)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>${READOUT}</div>
-    ${legend(family, [`ต่ำกว่า ${num(span)}%`, 'เท่าเดือนเฉลี่ย', `สูงกว่า ${num(span)}%`], `เทียบเดือนเฉลี่ย${K.of}นั้นในปีเดียวกัน`, {}, {theme})}
+    ${legend(family, [`ต่ำกว่า ${num(span)}%`, 'เท่าค่าเฉลี่ย', `สูงกว่า ${num(span)}%`], `รถต่อวัน เทียบค่าเฉลี่ยต่อวันตลอดปี${K.of}นั้น`, {}, {theme})}
     <p class="time-summary">${esc(`${medianLabel} · สูงสุด ${MONTHS_TH[top.m]} · ${say(dev(top.v), '')}`)}</p>
     <p class="time-summary">${esc(`${medianLabel} · ต่ำสุด ${MONTHS_TH[low.m]} · ${say(dev(low.v), '')}`)}</p>
     ${notes}${years}${source}`;

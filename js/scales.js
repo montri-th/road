@@ -15,9 +15,10 @@
  *  - `duration` (sequential, elapsed time): the share by which TomTom's speed
  *               falls below free flow, a delay measure (traffic plan T-33);
  *               longer is not called worse.
- *  - `anomaly`  (diverging, below / above a named reference): a month against
- *               the average month of the same year (T-31); the pivot (sample
- *               20) is that average, the sign is not danger.
+ *  - `anomaly`  (diverging, below / above a named reference): a month's
+ *               average day against the same year's average day (T-31, T-38;
+ *               plan D-09); the pivot (sample 20) is that average, the sign is
+ *               not danger.
  *
  * The consumer declares the classification method: equal-interval classes over
  * [1, max] of the current selection with integer thresholds (countThresholds),

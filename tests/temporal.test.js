@@ -1,11 +1,12 @@
 // The temporal model (traffic plan T-30): Bangkok time, Monday-first weeks, five dayparts with the BMA's labels, 7×24
-// grids that keep n and never show a zero for what was not observed, and month indexes inside complete years.
+// grids that keep n and never show a zero for what was not observed, and month indexes inside complete years — each
+// month's average day against the same year's average day (plan D-09, owner 2026-12-06 09:13).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   bangkokParts, localParts, daypartOf, DAYPARTS, NMIN, foldValues, foldCounts, gridSummary, daypartTable, monthIndex,
-  dateRange, median, QUALITATIVE_TH, WEEKDAYS_TH,
+  daysInMonth, dateRange, median, QUALITATIVE_TH, WEEKDAYS_TH,
 } from '../js/temporal.js';
 
 const plan = JSON.parse(readFileSync(new URL('../docs/traffic-plan/plan.json', import.meta.url), 'utf8'));
@@ -96,17 +97,43 @@ test('daypart table: medians of measured cells only; a daypart with none stays e
   assert.equal(t[4].byWeekday[6], 21, 'median of 19–23');
 });
 
-test('month index: inside one complete year only', () => {
+test('month index (D-09): a month’s average day against the year’s average day, inside one complete year only', () => {
   const months = [];
   for (let m = 0; m < 12; m++) months.push({year: 2025, month: m, value: m === 11 ? 200 : 100});
   for (let m = 0; m < 9; m++) months.push({year: 2026, month: m, value: 50});
   const {years, skipped} = monthIndex(months);
   assert.equal(years.length, 1);
-  assert.equal(years[0].year, 2025);
-  const idx = years[0].months.map(x => x.index);
-  assert.ok(Math.abs(idx.reduce((a, b) => a + b, 0) - 12) < 1e-9, 'indexes average to 1');
-  assert.ok(idx[11] > idx[0]);
+  const y = years[0];
+  assert.deepEqual([y.year, y.total, y.days], [2025, 1300, 365]);
+  assert.ok(Math.abs(y.mean - 1300 / 365) < 1e-12, 'the year’s average day = its total ÷ its days (FHWA’s AADT)');
+  assert.ok(Math.abs(y.months[0].index - (100 / 31) / (1300 / 365)) < 1e-12, 'January: its count ÷ 31 days ÷ the year’s average day');
+  assert.deepEqual([y.months[1].days, y.months[1].value], [28, 100], 'a month keeps its count and its days');
+  assert.ok(Math.abs(y.months[1].perDay - 100 / 28) < 1e-12);
+  assert.ok(y.months[1].index > y.months[0].index, 'the same count in 28 days is more a day than in 31');
+  assert.ok(y.months[11].index > y.months[0].index);
+  const weighted = y.months.reduce((s, m) => s + m.index * m.days, 0) / y.days;
+  assert.ok(Math.abs(weighted - 1) < 1e-12, 'weighted by days, a year’s indexes average to 1');
   assert.deepEqual(skipped, [{year: 2026, missing: [9, 10, 11]}], 'an incomplete year is skipped and says which months');
+});
+
+test('month index: the same traffic every day is 1 in every month, February and leap years included', () => {
+  for (const year of [2023, 2024]) {
+    const [y] = monthIndex(Array.from({length: 12}, (_, m) => ({year, month: m, value: 1000 * daysInMonth(year, m)}))).years;
+    assert.equal(y.days, year === 2024 ? 366 : 365);
+    assert.equal(y.months[1].days, year === 2024 ? 29 : 28);
+    for (const m of y.months) assert.ok(Math.abs(m.index - 1) < 1e-12, `${year}-${m.month + 1}: ${m.index}`);
+  }
+  assert.deepEqual([daysInMonth(2024, 1), daysInMonth(2025, 1), daysInMonth(2025, 0), daysInMonth(2025, 3)], [29, 28, 31, 30]);
+  const [none] = monthIndex(Array.from({length: 12}, (_, m) => ({year: 2025, month: m, value: 0}))).years;
+  assert.ok(none.months.every(m => m.index === null), 'a year with nothing counted has no index, never 0');
+});
+
+test('the plan’s contract states the per-day month index (D-09)', () => {
+  assert.match(contract.seasonality, /^ดัชนีเดือน = ค่าเฉลี่ยต่อวันของเดือน ÷ ค่าเฉลี่ยต่อวันตลอดปีเดียวกัน/);
+  assert.match(contract.seasonality, /ค่าของเดือน ÷ จำนวนวันของเดือนตามปฏิทิน/);
+  assert.match(contract.seasonality, /ค่ารวม 12 เดือน ÷ จำนวนวันของปี/);
+  assert.match(contract.seasonality, /\(D-09\)/);
+  assert.ok(plan.decision.ownerDecisions.some(d => d.id === 'D-09' && d.status === 'decided' && /ได้ครับ ลุย$/.test(d.ownerWords)));
 });
 
 test('helpers', () => {

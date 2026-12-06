@@ -74,8 +74,8 @@ function fakeProduction() {
   return {get, calls};
 }
 
-test('steady years: every month within two-thirds to one and a half times the year’s median month', () => {
-  const year = values => ({months: values.map((value, month) => ({month, value}))});
+test('steady years: every month’s average day within two-thirds to one and a half times the year’s median month', () => {
+  const year = values => ({months: values.map((perDay, month) => ({month, perDay}))});
   assert.equal(STEADY, 1.5);
   assert.equal(steadyYear(year([100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 150])), true, 'one and a half times the median is steady');
   assert.equal(steadyYear(year([100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 151])), false);
@@ -91,7 +91,7 @@ test('accident reports: month index of steady complete years, 7×24 of the lates
   assert.deepEqual(r.months.skipped.map(s => s.year), [2023, 2024], 'years with a month not observed are skipped');
   assert.deepEqual(r.months.skipped[0].missing, [8, 9, 10, 11]);
   const dec = r.months.years[1].months[11].index, jan = r.months.years[1].months[0].index;
-  assert.ok(Math.abs(dec / jan - 1.4) < 1e-9, 'each year against its own average month');
+  assert.ok(Math.abs(dec / jan - 1.4) < 1e-9, 'each year against its own average day (January and December have 31 days each)');
   assert.equal(r.year, 2021, 'the 7×24 reads the latest steady complete year');
   assert.equal(r.yearSteady, true);
   assert.ok(calls.filter(u => u.includes('bin=HOUR')).every(u => new URL(u).searchParams.get('from') >= String(monthStartMs(2021, 0))));
@@ -163,7 +163,7 @@ test('districts: the importer’s five, unique keys and ids', () => {
   assert.equal(districtByKey('nowhere'), null);
 });
 
-test('monthly counts (Pattaya, T-35): complete and steady intersections only, each against its own average month', () => {
+test('monthly counts (Pattaya, T-35): complete and steady intersections only, each against its own average day of the year', () => {
   const flat = v => new Array(12).fill(v);
   const set = {meta: {years: [2024, 2025]}, rows: [
     {id: 'a', name: 'แยกหนึ่ง', years: {2024: [50, 2, 10, ...flat(100).slice(3)], 2025: [130, ...flat(100).slice(1, 11), 120]}},
@@ -177,9 +177,15 @@ test('monthly counts (Pattaya, T-35): complete and steady intersections only, ea
   assert.equal(y24.medianIndex, null);
   assert.deepEqual([y25.counted, y25.complete, y25.steady.map(x => x.id)], [2, 2, ['b', 'a']], 'busiest first');
   const a = y25.steady.find(x => x.id === 'a');
-  assert.ok(Math.abs(a.months[0].index - 130 / a.mean) < 1e-9);
-  assert.ok(Math.abs(y25.medianIndex[0] - (1 + 130 / a.mean) / 2) < 1e-9, 'the median of each month across the year’s steady intersections');
-  assert.ok(Math.abs(y25.medianIndex[5] - (1 + 100 / a.mean) / 2) < 1e-9);
+  // D-09: a month's count ÷ its days ÷ the row's average day of the year (2025: 365 days).
+  const ix = (value, days, total) => (value / days) / (total / 365);
+  assert.ok(Math.abs(a.mean - 1250 / 365) < 1e-9, 'a’s average day: its 1,250 vehicles over 365 days');
+  assert.ok(Math.abs(a.months[0].index - ix(130, 31, 1250)) < 1e-9);
+  assert.ok(Math.abs(y25.medianIndex[0] - (ix(130, 31, 1250) + ix(200, 31, 2400)) / 2) < 1e-9, 'the median of each month across the year’s steady intersections');
+  assert.ok(Math.abs(y25.medianIndex[5] - (ix(100, 30, 1250) + ix(200, 30, 2400)) / 2) < 1e-9);
+  const bFeb = y25.steady.find(x => x.id === 'b').months[1];
+  assert.ok(Math.abs(bFeb.index - ix(200, 28, 2400)) < 1e-9 && bFeb.index > 1,
+    'b counts 200 every month: February’s 28 days make more a day than the year’s average, not less');
 });
 
 test('monthly counts (motorways, T-36): a plaza keeps its route; a month missing from the year is null, never a sum', async () => {
