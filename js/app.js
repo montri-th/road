@@ -1306,8 +1306,11 @@ function closeMobilePanel() {
 }
 
 /* ---------- data loading ---------- */
+// citymeter-shell 0.7.1 (2026-12-13): right after a release a large file can take tens of seconds to arrive, so each
+// data file may take at least 90 s before the page gives up on it; the launch card then reloads the page once.
+const DATA_WAIT_MS = 90000;
 async function fetchJSON(resource) {
-  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 20000);
+  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), DATA_WAIT_MS);
   try {
     const r = await fetch(resource, {signal: controller.signal, cache: 'no-cache'});
     if (!r.ok) { const e = new Error('โหลดข้อมูลไม่สำเร็จ'); e.status = r.status; throw e; }
