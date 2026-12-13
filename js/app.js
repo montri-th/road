@@ -33,7 +33,9 @@ import {computeInsight, agencyRanking, buildRouteProfile, buildSectionDetail} fr
 import {renderOverview, renderRoute, renderSection, renderJunction, renderFilterChips, typeSwatch, link, esc, num, dec} from './panel.js';
 import {indexJunctions, junctionSummary, junctionFeatures, hasPoint as junctionPoint, monthsLabel} from './junctions.js';
 import {renderInsightChart} from './charts.js';
-import {loadAccidentPattern, loadSpeedPattern, loadMonthly, MONTHLY_SETS, SPEED_DISTRICTS, districtByKey} from './time-patterns.js';
+import {loadAccidentPattern, loadSpeedPattern, loadMonthlyFile, MONTHLY_SETS, SPEED_DISTRICTS, districtByKey} from './time-patterns.js';
+import {plazaDocs, lengthDocs, vehiclesHtml, VEHICLES_FILE} from './trend-view.js';
+import {LANG} from './shell/i18n.js';
 import {rankByShare, quantile, hasMotorcycle, sharesFor, pct} from './mix.js';
 import {loadMapLibrary, loadThree} from './vendors.js';
 import {installStationPins} from './pins.js';
@@ -91,6 +93,9 @@ const state = {
   // Time patterns (traffic plan T-31, T-33), read from production when the time view is first shown. `source` is ''
   // until the reader picks one: the Bangkok view then opens on the speed drop, any other view on accident reports.
   time: {source: '', district: SPEED_DISTRICTS[0].key, accidents: {status: 'idle'}, speed: {}, monthly: {status: 'idle'}, year: {}},
+  // TS-20: readings over several years — a motorway plaza (f.plaza) and its range, a length category and its range, and
+  // the new-vehicle context of the overview read from Administrative Area's shared file.
+  trend: {plaza: '', chip: '', cat: '', lengthChip: '', vehicles: {status: 'idle', doc: null}, vehiclesChip: ''}, lengths: null,
   // The BMA intersection counts (traffic plan T-34): read when the reader opens Bangkok, the pins or an intersection.
   junctions: {status: 'idle', index: null}, junctionsOn: false, junctionLayer: null, junctionData: false,
   ready: false,
@@ -148,7 +153,7 @@ function sectionLabel(s) {
 // production links carry no `d`.
 const nav = createNavigator(createCodec({
   dataset: 'road', levels: ['P'], place: {province: 'province'},
-  items: {section: 'section', intersection: 'intersection'}, networks: {route: 'route'}, filters: ['q', 'type', 'agency', 'series', 'layers', 'rank', 'time'],
+  items: {section: 'section', intersection: 'intersection'}, networks: {route: 'route'}, filters: ['q', 'type', 'agency', 'series', 'layers', 'rank', 'time', 'plaza'],
   rename: {focus: 'focus', view: 'view', view3d: 'v3d'},
 }), {onPop: restoreFromHistory});
 
@@ -167,6 +172,8 @@ function saveURL() {
   if (state.view !== 'traffic') p.set('view', state.view);
   // f.time: accidents · a district (speed) · monthly or motorway, with the year chosen if any (motorway-2020).
   if (state.view === 'time' && state.time.source) p.set('time', state.time.source === 'speed' ? state.time.district : `${state.time.source}${state.time.year[state.time.source] ? `-${state.time.year[state.time.source]}` : ''}`);
+  // f.plaza (TS-20): the motorway plaza whose years the time view shows, by the DOH table's own id (7:บางบ่อ).
+  if (state.view === 'time' && state.time.source === 'motorway' && state.trend.plaza) p.set('plaza', state.trend.plaza);
   if (!state.view3d) p.set('view3d', '0');
   const on = [...REPORT_IDS.filter(k => state.layers[k]), ...(state.junctionsOn ? ['junctions'] : []), ...(state.osmRoads ? [] : ['noosm'])];
   if (on.length) p.set('layers', on.join(','));
@@ -398,6 +405,8 @@ function renderPanel() {
       lao: values().agency === 'lao' ? state.data.meta.lao : null,
       // T-34: the intersections สจส. surveyed, in the Bangkok view or the country view with their pins on.
       junctions: junctionListShown() ? {index: state.junctions.index, on: state.junctionsOn, status: state.junctions.status} : null,
+      // TS-20: new vehicle registrations of the province in view (or the country), when the shared file is there.
+      vehicles: vehiclesBlock(),
     });
     renderMapAha(insight);
   } else {
@@ -564,6 +573,8 @@ function clearFilter(key) {
 }
 
 function onPanelAction(event) {
+  const chip = event.target.closest('[data-trend-chip]');
+  if (chip) { state.trend.vehiclesChip = chip.dataset.trendChip; renderPanel(); return; }
   const target = event.target.closest('[data-action]');
   if (!target) return;
   const {action, id} = target.dataset;
@@ -633,6 +644,29 @@ function chartTrafficRows() {
   }
   return out;
 }
+/* ---------- new vehicles in the area (TS-20: Administrative Area's shared file, read beside this page) ---------- */
+/**
+ * The new-vehicle context of the overview: the province in view against the country, or the country. The file is
+ * optional: read once when the overview first shows; a site without it (404) does not offer the section and says
+ * nothing; another failure is said like any optional file.
+ */
+function vehiclesBlock() {
+  const v = state.trend.vehicles;
+  if (v.status === 'idle') {
+    state.trend.vehicles = {status: 'loading', doc: null};
+    fetchJSON(VEHICLES_FILE)
+      .then(doc => { state.trend.vehicles = {status: 'ready', doc}; if (state.panel.mode === 'overview') renderPanel(); })
+      .catch(e => {
+        state.trend.vehicles = {status: e?.status === 404 ? 'absent' : 'error', doc: null};
+        if (e?.status !== 404) { partial('vehicles'); console.warn('Optional dataset unavailable', VEHICLES_FILE, e); }
+      });
+    return '';
+  }
+  if (v.status !== 'ready') return '';
+  const nameOf = at => (at === 'TH' ? (LANG === 'en' ? 'Thailand' : 'ประเทศไทย') : (LANG === 'en' ? provinceByCode(at)?.en : provinceByCode(at)?.th) || at);
+  return vehiclesHtml(v.doc, {province: $('province').value, chip: state.trend.vehiclesChip, lang: LANG, nameOf});
+}
+
 /* ---------- time patterns (traffic plan T-31, T-33: production, read when opened) ---------- */
 /** The Bangkok view opens on the speed drop of some of its districts; any other view on the country's accident reports. */
 const timeSource = () => state.time.source || ($('province').value === 'BKK' ? 'speed' : 'accidents');
@@ -643,8 +677,14 @@ function loadTimeData() {
     state.time.monthly = {status: 'loading'};
     // T-35 and T-36: the page's own file of Pattaya City's and DOH's open tables (built by scripts/build-data.py), read
     // when first opened. Intersection and plaza names stay Thai on the English page.
-    loadMonthly(fetchJSON)
-      .then(data => { keepThaiNames(Object.values(data).flatMap(set => set.years.flatMap(y => [...y.steady, ...y.unsteady].map(r => r.name)))); state.time.monthly = {status: 'ready', data}; },
+    loadMonthlyFile(fetchJSON)
+      .then(({sets: data, file}) => {
+        keepThaiNames(Object.values(data).flatMap(set => set.years.flatMap(y => [...y.steady, ...y.unsteady].map(r => r.name))));
+        // TS-20: each plaza's months over every year of the table (a plaza named in the address that the file lacks falls back).
+        const plazas = plazaDocs(file.motorway);
+        if (state.trend.plaza && !plazas.byId.has(state.trend.plaza)) state.trend.plaza = '';
+        state.time.monthly = {status: 'ready', data, plazas};
+      },
         e => { console.warn('Monthly counts unavailable', e); state.time.monthly = {status: 'error'}; announce('อ่านไฟล์ปริมาณรถรายเดือนไม่สำเร็จ'); })
       .finally(settle);
     return;
@@ -670,6 +710,8 @@ function onTimeSelect(selection) {
   if (selection.type === 'time-source') state.time.source = ['speed', 'monthly', 'motorway'].includes(selection.id) ? selection.id : 'accidents';
   if (selection.type === 'time-year' && MONTHLY_SETS[timeSource()] && /^\d{4}$/.test(selection.id)) state.time.year[timeSource()] = Number(selection.id);
   if (selection.type === 'time-district' && districtByKey(selection.id)) { state.time.source = 'speed'; state.time.district = selection.id; }
+  if (selection.type === 'time-plaza' && state.time.monthly.plazas?.byId.has(selection.id)) { state.trend.plaza = selection.id; state.trend.chip = ''; }
+  if (selection.type === 'trend-chip') state.trend.chip = selection.id;
   if (selection.type === 'time-retry') {
     if (timeSource() === 'accidents') state.time.accidents = {status: 'idle'};
     else if (MONTHLY_SETS[timeSource()]) state.time.monthly = {status: 'idle'};
@@ -710,7 +752,7 @@ function drawChart() {
     loadTimeData();
     chartDispose = renderInsightChart({
       elementId: 'chart', view: 'time', theme: theme(),
-      time: {source, district: district.key, year: state.time.year[source] || null, accidents: state.time.accidents, speed: state.time.speed[district.key] || {status: 'idle'}, monthly: state.time.monthly},
+      time: {source, district: district.key, year: state.time.year[source] || null, plaza: state.trend.plaza, chip: state.trend.chip, accidents: state.time.accidents, speed: state.time.speed[district.key] || {status: 'idle'}, monthly: state.time.monthly},
     }, onTimeSelect);
     return;
   }
@@ -726,7 +768,11 @@ function drawChart() {
     elementId: 'chart', view: state.view, theme: theme(),
     traffic: {rows: rows.slice(0, CHART_LIMIT), meta, series: state.series, selectedId: currentSection()?.id || '', fillFor, labelFor, rank: rankInfo(ranking)},
     groups: agencyRanking(state.data.agencyGroups), measures: state.data.measures, measuresMeta: state.data.meta.measures,
+    lengths: state.lengths ? {set: state.lengths, cat: state.trend.cat, chip: state.trend.lengthChip} : null,
   }, selection => {
+    // TS-20: the length view's category and range (one category at a time, never added into one total).
+    if (selection.type === 'length-cat' && state.lengths?.byKey.has(selection.id)) { state.trend.cat = selection.id; state.trend.lengthChip = ''; drawChart(); }
+    if (selection.type === 'trend-chip' && state.view === 'length') { state.trend.lengthChip = selection.id; drawChart(); }
     if (selection.type === 'section') selectSection(selection.id, {fromMap: true});
     if (selection.type === 'series') setSeries(selection.id);
     if (selection.type === 'rank') setRank(selection.id);
@@ -1344,6 +1390,7 @@ function restoreFromURL() {
   state.time.source = t === 'accidents' ? t : tm ? tm[1] : districtByKey(t) ? 'speed' : '';
   state.time.year = tm?.[2] ? {[tm[1]]: Number(tm[2])} : {};
   if (districtByKey(t)) state.time.district = t;
+  state.trend.plaza = state.time.source === 'motorway' ? (p.get('plaza') || '') : '';
   state.focusMode = p.get('focus') === 'all' ? 'none' : 'auto';
   state.view3d = p.get('view3d') !== '0';
   const listed = (p.get('layers') || '').split(',');
@@ -1496,6 +1543,7 @@ const PARTIAL = {
   'data/lines-pty.json': ['แนวถนนพัทยา', 'แผนที่ไม่แสดงแนวถนนในหลักฐานเมืองพัทยา', 'Pattaya road lines', 'The map shows no Pattaya City road lines'],
   'data/agency-logos.json': ['ตราหน่วยงาน', 'หน่วยงานแสดงด้วยชื่ออย่างเดียว ไม่มีตรา', 'Agency marks', 'Agencies are shown by name only, without marks'],
   'data/lines-osm.json': ['ถนนใน OSM ระดับ C1–C5 ที่ตัดเส้นซ้ำแล้ว', 'เส้นเทาระดับ C1–C5 มาจากแผนที่ฐานแบบเดิม จึงซ้อนกับแนวของหน่วยงานได้', 'OSM roads C1–C5 without duplicates', 'The grey C1–C5 lines come from the basemap as before, so they can overlap the agencies’ lines'],
+  'vehicles': ['รถจดทะเบียนใหม่ในพื้นที่ (จาก Administrative Area)', 'ภาพรวมไม่แสดงบริบทรถจดทะเบียนใหม่ ส่วนอื่นของหน้ายังครบ', 'New vehicles in the area (from Administrative Area)', 'The overview shows no new-vehicle context; the rest of the page is complete'],
   'data/traffic-classes.json': ['ประเภทรถของแต่ละระเบียน', 'ไม่แสดงประเภทรถ ปริมาณจราจรรวมยังครบ', 'Vehicle classes of each record', 'Vehicle classes are not shown; traffic totals are complete'],
 };
 /**
@@ -1564,6 +1612,8 @@ async function init() {
     // A file that did not load is said on the page (citymeter-shell 0.6.0).
     resources.forEach((r, i) => { if (results[i].status === 'rejected') { partial(r); console.warn('Optional dataset unavailable', r, results[i].reason); } });
     indexData();
+    // TS-20: the OTP's lengths by category as year-by-year readings (the length view's lower half).
+    state.lengths = lengthDocs(state.data.measures, state.data.meta.measures);
     for (const i of [1, 2, 3, 6, 7, 8]) if (results[i].status === 'fulfilled') addLines(results[i].value);
     buildFeatures();
     const provinces = results[4].status === 'fulfilled' ? results[4].value : null;

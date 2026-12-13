@@ -5,7 +5,8 @@
  *               fill = the value's sample of the LDS `activity` 41-value LUT within this series, same HEX on both
  *               themes. The other series is a switch, never bars on the same axis (two agencies count differently).
  *  - agencies : source observations per responsible-agency group (LDS `count` classes) — records, not lengths.
- *  - length   : the official network lengths one source reports per category for one year (OTP, km; LDS `count`).
+ *  - length   : the official network lengths one source reports per category for one year (OTP, km; LDS `count`), and
+ *               under them one category year by year with the shared trend module (time-series plan TS-20).
  *  - time     : time patterns read from CityMETER production when opened (js/time-chart.js, traffic plan T-31, T-33).
  *
  * Every mark is a real <button> (keyboard and screen readers get the same actions). Clicks emit {type, id}.
@@ -13,6 +14,8 @@
 import {buildCountClasses, classify, FAMILIES} from './scales.js';
 import {pct} from './mix.js';
 import {renderTimeView} from './time-chart.js';
+import {lengthHtml} from './trend-view.js';
+import {LANG} from './shell/i18n.js';
 
 const NUMBER = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 0});
 const DECIMAL = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 1});
@@ -113,7 +116,7 @@ function agencyBars(element, groups) {
     <p class="chart-legend"><span class="legend-title">ระดับสี (ระเบียนต่อกลุ่ม, ${num(classes.classCount)} ระดับเท่าช่วง):</span>${classes.classes.map(c => `<span class="legend-step"><i style="background:${c.fill}" aria-hidden="true"></i>${esc(c.label)}</span>`).join('')}</p>`;
 }
 
-function lengthBars(element, measures, meta) {
+function lengthBars(element, measures, meta, trend = null) {
   const years = [...new Set(measures.map(m => m.yearBe))].sort((a, b) => b - a);
   const year = years[0];
   const rows = measures.filter(m => m.yearBe === year && Number.isFinite(m.value)).sort((a, b) => b.value - a.value);
@@ -129,11 +132,12 @@ function lengthBars(element, measures, meta) {
         <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:${Math.max(1, Math.round((r.value / max) * 100))}%;background:${cls.fill}"></span></span>
         <span class="bar-value" aria-hidden="true"><b class="data-number">${num(Math.round(r.value))}</b><small>กม.</small></span></div></li>`;
     }).join('')}</ol>
-    <p class="chart-legend">ยอดรวมทางการแยกปีจากแหล่งเดียว ไม่บวกกับความยาวของแนวเส้นบนแผนที่ · ${esc(meta.license || '')}</p>`;
+    <p class="chart-legend">ยอดรวมทางการแยกปีจากแหล่งเดียว ไม่บวกกับความยาวของแนวเส้นบนแผนที่ · ${esc(meta.license || '')}</p>`
+    + (trend?.set?.cats?.length ? lengthHtml(trend.set, {cat: trend.cat, chip: trend.chip, lang: LANG}) : '');
 }
 
 /** Render one view into #elementId. Returns an idempotent disposer. */
-export function renderInsightChart({elementId, view = 'traffic', traffic = {}, groups = [], measures = [], measuresMeta = {}, time = null, theme} = {}, onSelect = () => {}) {
+export function renderInsightChart({elementId, view = 'traffic', traffic = {}, groups = [], measures = [], measuresMeta = {}, lengths = null, time = null, theme} = {}, onSelect = () => {}) {
   const element = document.getElementById(elementId);
   if (!element) return () => {};
   const select = typeof onSelect === 'function' ? onSelect : () => {};
@@ -144,7 +148,11 @@ export function renderInsightChart({elementId, view = 'traffic', traffic = {}, g
   try {
     if (view === 'time') renderTimeView(element, time || {}, select, {theme: theme === 'dark' ? 'dark' : 'light'});
     else if (view === 'agencies') agencyBars(element, groups);
-    else if (view === 'length') lengthBars(element, measures, measuresMeta);
+    else if (view === 'length') {
+      lengthBars(element, measures, measuresMeta, lengths);
+      element.querySelectorAll('[data-length-cat]').forEach(b => b.addEventListener('click', () => select({type: 'length-cat', id: b.dataset.lengthCat})));
+      element.querySelectorAll('[data-trend-chip]').forEach(b => b.addEventListener('click', () => select({type: 'trend-chip', id: b.dataset.trendChip})));
+    }
     else if (traffic.rank?.by && traffic.rank.by !== 'volume') shareBars(element, traffic, select);
     else trafficBars(element, traffic, select);
   } catch (error) {

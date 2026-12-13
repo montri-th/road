@@ -66,7 +66,7 @@ const routeLabel = (s, route) => {
 /* ---------- Overview ---------- */
 
 export function renderOverview({insight, series = 'doh', seriesMeta = {}, summary, agencies = [], logos = {}, types = [], typeCounts = new Map(), provinces = [],
-  status = [], focusMode = 'auto', asOf = '', provinceName = '', counts = {}, routeById = new Map(), fillFor = () => null, filtered = false, pattaya = null, bma = null, lao = null, junctions = null} = {}) {
+  status = [], focusMode = 'auto', asOf = '', provinceName = '', counts = {}, routeById = new Map(), fillFor = () => null, filtered = false, pattaya = null, bma = null, lao = null, junctions = null, vehicles = ''} = {}) {
   const meta = seriesMeta[series] || {};
   let aha;
   if (!summary.sections) {
@@ -145,7 +145,18 @@ export function renderOverview({insight, series = 'doh', seriesMeta = {}, summar
     <div class="section-heading"><h3 id="province-title">จังหวัด</h3><span class="hint">${num(provinces.length)} จังหวัด · ตอนและสายบนแผนที่</span></div>
     <ul class="province-list">${provinces.slice(0, 20).map(p => `<li><button type="button" class="province-row" data-action="select-province" data-id="${esc(p.code)}" aria-label="${esc(p.name)} ${num(p.stations)} ตอนและสาย กดเพื่อดูจังหวัด"><i class="province-frame" aria-hidden="true"></i><span class="province-name">${esc(p.name)}</span><span class="province-count data-number">${num(p.stations)}<small>${num(p.lines)} สายทาง</small></span></button></li>`).join('')}</ul>
   </section>` : '';
-  return `${aha}${metrics}${pattaya ? renderPattayaBlock(pattaya) : ''}${lao ? renderLaoBlock(lao) : ''}${junctions ? renderJunctionList(junctions.index, junctions) : ''}${filtered ? '' : agencyList}${typeList}${upcoming}${provinceList}<p class="hint panel-foot">CityMETER Road · ข้อมูล ${esc(thaiDate(asOf))}</p>`;
+  return `${aha}${metrics}${pattaya ? renderPattayaBlock(pattaya) : ''}${lao ? renderLaoBlock(lao) : ''}${junctions ? renderJunctionList(junctions.index, junctions) : ''}${filtered ? '' : agencyList}${typeList}${upcoming}${provinceList}${vehicles ? vehiclesSection(vehicles, provinceName) : ''}<p class="hint panel-foot">CityMETER Road · ข้อมูล ${esc(thaiDate(asOf))}</p>`;
+}
+
+/**
+ * TS-20: new vehicle registrations of the province in view (or the country) by month, from CityMETER · Administrative
+ * Area's shared file — the place's context, never a measure of a road. `html` is the trend block (js/trend-view.js).
+ */
+function vehiclesSection(html, provinceName = '') {
+  return `<section class="panel-section trend-section" aria-labelledby="vehicles-title">
+    <div class="section-heading"><h3 id="vehicles-title">บริบทพื้นที่: รถจดทะเบียนใหม่</h3><span class="hint">${provinceName ? esc(provinceName) : 'ทั้งประเทศ'} · รย.1–3 · คันต่อเดือน</span></div>
+    ${html}
+  </section>`;
 }
 
 /**

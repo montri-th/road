@@ -16,6 +16,7 @@ import {FAMILIES, STATE_COLORS} from './scales.js';
 import {WEEKDAYS_TH, MONTHS_TH, DAYPARTS, NMIN, QUALITATIVE_TH, gridSummary, daypartTable, median, mean} from './temporal.js';
 import {SPEED_DISTRICTS, OWNER_DECIDED_ON, STEADY, districtByKey} from './time-patterns.js';
 import {thaiDate} from './model.js';
+import {plazaHtml} from './trend-view.js';
 import {LANG} from './shell/i18n.js';
 
 const NUMBER = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 0});
@@ -224,22 +225,25 @@ const MONTHLY_KINDS = {
       `ใช้เฉพาะด่านที่มีค่าครบ 12 เดือนในปีนั้น และทุกเดือนมีค่าต่อวันอยู่ระหว่างสองในสามถึงหนึ่งเท่าครึ่งของเดือนกลางของด่าน · แต่ละด่านเทียบรถต่อวันของเดือนกับค่าเฉลี่ยต่อวันตลอดปีของตัวเอง ไม่รวมข้ามปี · ด่านที่ไม่ใช้มักมีเหตุการณ์พิเศษในปีนั้น เช่น โควิด-19 หรือเปิดด่านกลางปี (การตีความ)`,
       meta.reuse?.th || 'แหล่งไม่ระบุเงื่อนไขการใช้ซ้ำ'],
     source: (src, meta) => `ที่มา ${src.provider || 'กรมทางหลวง'} · ${src.title || ''} · ปี ${be(meta.years?.[0])}–${be(meta.years?.at(-1))} · ตรวจ ${thaiDate(src.checked)}`,
-    cell: (r, m, year, d, say) => `${r.name} · ทล.พ. ${r.route} · ${MONTHS_TH[m.month]} ${be(year)} · วันละ ${perDayNum(m.perDay)} คัน · ทั้งเดือน ${num(m.value)} คัน · ${say}`,
+    cell: (r, m, year, d, say) => `${r.name} · ทล.พ. ${r.route} · ${MONTHS_TH[m.month]} ${be(year)} · วันละ ${perDayNum(m.perDay)} คัน-ครั้ง · ทั้งเดือน ${num(m.value)} คัน-ครั้ง · ${say}`,
   },
 };
-function monthlyBody(mo, theme, {kind = 'monthly', year = null} = {}) {
+function monthlyBody(mo, theme, {kind = 'monthly', year = null, plaza = '', chip = ''} = {}) {
   if (!mo || mo.status === 'loading' || mo.status === 'idle') return message('กำลังอ่านปริมาณรถรายเดือน');
   if (mo.status === 'error') return message('อ่านไฟล์ปริมาณรถรายเดือนไม่สำเร็จในขณะนี้ ส่วนอื่นของหน้ายังใช้ได้', true);
   const K = MONTHLY_KINDS[kind] || MONTHLY_KINDS.monthly;
   const p = mo.data[K.set], meta = p?.meta || {}, src = meta.source || {};
   if (!p) return message('อ่านไฟล์ปริมาณรถรายเดือนไม่สำเร็จในขณะนี้ ส่วนอื่นของหน้ายังใช้ได้', true);
+  // TS-20: a plaza's months over every year of the table, read with the shared trend module, above the season of one year;
+  // written in the page's language by js/trend-view.js (plaza names stay Thai), so the page's translator skips it.
+  const trend = kind === 'motorway' && mo.plazas?.plazas?.length ? `<div class="time-trend" data-i18n-skip>${plazaHtml(mo.plazas, {plaza, chip, lang: LANG})}</div>` : '';
   const usable = p.years.filter(y => y.steady.length);
   const shown = usable.find(y => y.year === Number(year)) || usable.at(-1) || null;
   const title = `<p class="time-title"><strong>${esc(K.title)}</strong>${shown ? ` <span>${esc(`· ปี ${be(shown.year)} · ${num(shown.steady.length)} ${K.unit}`)}</span>` : ''}</p>`;
   const notes = K.notes(meta).map(caption).join('');
   const years = [...p.years].reverse().map(y => caption(K.yearLine(y).join(' · '))).join('');
   const source = `<p class="chart-source">${esc(K.source(src, meta))}</p>`;
-  if (!shown) return `${title}${message(K.empty)}${years}${notes}${source}`;
+  if (!shown) return `${trend}${title}${message(K.empty)}${years}${notes}${source}`;
   const family = FAMILIES.anomaly;
   const dev = index => (index - 1) * 100;
   const all = [...shown.steady.flatMap(r => r.months.map(m => dev(m.index))), ...shown.medianIndex.map(dev)];
@@ -256,7 +260,7 @@ function monthlyBody(mo, theme, {kind = 'monthly', year = null} = {}) {
     + `<tr class="is-summary"><th scope="row">มัธยฐาน<span class="sr-only"> ${esc(`${num(shown.steady.length)} ${K.unit}`)}</span></th>${shown.medianIndex.map((v, m) => cell(dev(v), `${medianLabel} · ${MONTHS_TH[m]} ${be(shown.year)} · ${say(dev(v), '')}`)).join('')}</tr>`;
   const order = shown.medianIndex.map((v, m) => ({m, v})).sort((a, b) => b.v - a.v);
   const top = order[0], low = order.at(-1);
-  return `${yearSwitch(usable, shown.year)}${title}
+  return `${trend}${yearSwitch(usable, shown.year)}${title}
     <div class="time-figure"><table class="time-grid month-grid is-named"><caption class="sr-only">${esc(K.caption(shown))}</caption>
       <thead><tr><th scope="col"><span class="sr-only">${esc(K.what)}</span></th>${MONTHS_TH.map(m => `<th scope="col">${esc(m)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>${READOUT}</div>
     ${legend(family, [`ต่ำกว่า ${num(span)}%`, 'เท่าค่าเฉลี่ย', `สูงกว่า ${num(span)}%`], `รถต่อวัน เทียบค่าเฉลี่ยต่อวันตลอดปี${K.of}นั้น`, {}, {theme})}
@@ -274,6 +278,8 @@ function bind(element, select) {
   element.querySelectorAll('[data-time-district]').forEach(b => b.addEventListener('click', () => select({type: 'time-district', id: b.dataset.timeDistrict})));
   element.querySelectorAll('[data-time-year]').forEach(b => b.addEventListener('click', () => select({type: 'time-year', id: b.dataset.timeYear})));
   element.querySelector('[data-time-retry]')?.addEventListener('click', () => select({type: 'time-retry'}));
+  element.querySelectorAll('[data-time-plaza]').forEach(b => b.addEventListener('click', () => select({type: 'time-plaza', id: b.dataset.timePlaza})));
+  element.querySelectorAll('[data-trend-chip]').forEach(b => b.addEventListener('click', () => select({type: 'trend-chip', id: b.dataset.trendChip})));
   element.querySelectorAll('.time-figure').forEach(fig => {
     const out = fig.querySelector('.time-readout');
     if (!out) return;
@@ -285,19 +291,20 @@ function bind(element, select) {
 
 /**
  * Render the time view. model = {source: 'accidents' | 'speed' | 'monthly' | 'motorway', district: key, year (a monthly
- * set's year; else its latest usable), accidents: {status, data}, speed: {status, data}, monthly: {status, data}} (data from
- * js/time-patterns.js; `monthly` holds both monthly sets).
+ * set's year; else its latest usable), plaza (a motorway plaza's id), chip (its range), accidents: {status, data}, speed:
+ * {status, data}, monthly: {status, data, plazas}} (data from js/time-patterns.js; `monthly` holds both monthly sets and,
+ * TS-20, the plazas put together by js/trend-view.js).
  */
 export function renderTimeView(element, model, select = () => {}, {theme = 'light'} = {}) {
   const source = ['speed', 'monthly', 'motorway'].includes(model.source) ? model.source : 'accidents';
   const body = source === 'speed' ? speedBody(model.speed, model.district, theme)
-    : source === 'monthly' || source === 'motorway' ? monthlyBody(model.monthly, theme, {kind: source, year: model.year}) : accidentBody(model.accidents, theme);
+    : source === 'monthly' || source === 'motorway' ? monthlyBody(model.monthly, theme, {kind: source, year: model.year, plaza: model.plaza, chip: model.chip}) : accidentBody(model.accidents, theme);
   element.innerHTML = `${sourceSwitch(source)}${source === 'speed' ? districtSwitch(model.district) : ''}${body}`;
   bind(element, select);
   // The source and district chips scroll sideways on a phone: keep the chosen ones in view, measured after the page's
   // English has replaced the names (a frame later: the translation runs on the mutation, before the next frame).
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
-    for (const row of element.querySelectorAll('.time-sources, .time-districts, .time-years')) {
+    for (const row of element.querySelectorAll('.time-sources, .time-districts, .time-years, .time-plazas')) {
       const chosen = row.querySelector('[aria-pressed="true"]');
       if (!chosen || row.scrollWidth <= row.clientWidth) continue;
       const c = chosen.getBoundingClientRect(), r = row.getBoundingClientRect();
