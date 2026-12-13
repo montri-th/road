@@ -199,9 +199,17 @@ export function monthlySeasonality(set) {
  * per year by monthlySeasonality (the same rule; a motorway plaza's month missing from the year's file is null too).
  */
 export async function loadMonthly(get, url = 'data/traffic-monthly.json') {
+  return (await loadMonthlyFile(get, url)).sets;
+}
+
+/**
+ * The same file read once for both readings (TS-20): {sets: loadMonthly's answer, file: the file as read}. The time view
+ * folds the seasonality from `sets` and puts each plaza's years together from `file.motorway` (js/trend-view.js).
+ */
+export async function loadMonthlyFile(get, url = 'data/traffic-monthly.json') {
   const json = await get(url);
   if (!Array.isArray(json?.pattaya?.rows) || !Array.isArray(json?.motorway?.rows)) throw new Error('unexpected file');
-  return {pattaya: monthlySeasonality(json.pattaya), motorway: monthlySeasonality(json.motorway)};
+  return {sets: {pattaya: monthlySeasonality(json.pattaya), motorway: monthlySeasonality(json.motorway)}, file: json};
 }
 
 /** The monthly sets of the time view: the page's source id → the key of loadMonthly's answer. */
