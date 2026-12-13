@@ -1381,7 +1381,7 @@ function restoreFromURL() {
   $('search').value = p.get('q') || '';
   set('type', p.get('type'));
   set('agency', p.get('agency'));
-  set('province', (p.get('province') || '').toUpperCase());
+  set('province', provinceByCode(p.get('province'))?.code || ''); // an old letter (UTD, NRT) opens its province (0.7.1)
   state.series = SERIES_IDS.includes(p.get('series')) ? p.get('series') : 'doh';
   state.rankBy = RANKS.includes(p.get('rank')) ? p.get('rank') : 'volume';
   if (VIEWS.includes(p.get('view'))) state.view = p.get('view');
