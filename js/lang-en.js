@@ -798,6 +798,7 @@ export default {
     [/^([\d,]+) อันดับของ(.+)$/, (m, t) => withAgency(m[2], t, a => `${m[1]} ranked records of the ${a}`)],
     [/^สีเดียวกันทั้งสองธีม$/, 'same colours on both themes'],
     [/^(.+): ([\d,]+) ระเบียน$/, (m, t) => withAgency(m[1], t, a => `${a}: ${m[2]} records`)],
+    [/^(.+): ([\d,]+) ระเบียน · กดเพื่อแสดงเฉพาะผู้ดูแลนี้บนแผนที่$/, (m, t) => withAgency(m[1], t, a => `${a}: ${m[2]} records · select to show only this agency on the map`)],
     [/^ระดับสี \(ระเบียนต่อกลุ่ม, (\d+) ระดับเท่าช่วง\):$/, 'Colour steps (records per group, $1 equal intervals):'],
     [/^ความยาวโครงข่ายที่(.+)รายงาน ปี (25\d\d)$/, (m, t) => withAgency(m[1], t, a => `Network length reported by the ${a}, ${year(m[2])}`)],
     [/^(.+) \((.+)\): ([\d,.]+) กิโลเมตร$/, (m, t) => withAgency(m[2], t, a => `${t.part(m[1]) ?? m[1]} (${a}): ${m[3]} kilometres`)],
