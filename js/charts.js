@@ -99,7 +99,11 @@ function trafficBars(element, {rows, meta, series, selectedId, fillFor, labelFor
   bindTraffic(element, select);
 }
 
-function agencyBars(element, groups) {
+/** An agency group → the value of the page's ผู้ดูแล filter (owner 2026-12-17: a bar opens the records it counts). The other
+ * local governments and the records without an agency have no filter of their own: their bars stay pictures. */
+const AGENCY_FILTER = Object.freeze({'AGENCY:TH:DOH': 'doh', 'AGENCY:TH:DRR': 'drr', 'AGENCY:TH:EXAT': 'exat', 'AGENCY:TH:BMA': 'bma', 'AGENCY:TH:PATTAYA': 'pty'});
+
+function agencyBars(element, groups, select = () => {}) {
   const list = groups.filter(g => g.records > 0);
   if (!list.length) { empty(element, 'ไม่มีระเบียน'); return; }
   const classes = buildCountClasses(list.map(g => g.records));
@@ -107,13 +111,16 @@ function agencyBars(element, groups) {
   element.innerHTML = `<p class="chart-caption">ระเบียนถนนตามแหล่งในชีตวิจัย แยกตามผู้ดูแลที่แหล่งระบุ · นับระเบียน ไม่ใช่ความยาวหรือถนนไม่ซ้ำ</p>
     <ol class="chart-bars">${list.map((g, i) => {
       const cls = classify(g.records, classes);
-      return `<li><div class="bar-row is-static" role="img" aria-label="${esc(g.th)}: ${num(g.records)} ระเบียน">
-        <span class="bar-rank data-number" aria-hidden="true">${i + 1}</span>
+      const inner = `<span class="bar-rank data-number" aria-hidden="true">${i + 1}</span>
         <span class="bar-label">${esc(g.th)}${g.authorities ? ` <small>${num(g.authorities)} หน่วยงาน</small>` : ''}</span>
         <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:${Math.max(2, Math.round((g.records / max) * 100))}%;background:${cls.fill}"></span></span>
-        <span class="bar-value" aria-hidden="true"><b class="data-number">${num(g.records)}</b><small>ระเบียน</small></span></div></li>`;
+        <span class="bar-value" aria-hidden="true"><b class="data-number">${num(g.records)}</b><small>ระเบียน</small></span>`;
+      const f = AGENCY_FILTER[g.id];
+      return f ? `<li><button type="button" class="bar-row" data-agency="${f}" aria-label="${esc(g.th)}: ${num(g.records)} ระเบียน · กดเพื่อแสดงเฉพาะผู้ดูแลนี้บนแผนที่">${inner}</button></li>`
+        : `<li><div class="bar-row is-static" role="img" aria-label="${esc(g.th)}: ${num(g.records)} ระเบียน">${inner}</div></li>`;
     }).join('')}</ol>
     <p class="chart-legend"><span class="legend-title">ระดับสี (ระเบียนต่อกลุ่ม, ${num(classes.classCount)} ระดับเท่าช่วง):</span>${classes.classes.map(c => `<span class="legend-step"><i style="background:${c.fill}" aria-hidden="true"></i>${esc(c.label)}</span>`).join('')}</p>`;
+  element.querySelectorAll('[data-agency]').forEach(b => b.addEventListener('click', () => select({type: 'agency', id: b.dataset.agency})));
 }
 
 function lengthBars(element, measures, meta, trend = null) {
@@ -147,7 +154,7 @@ export function renderInsightChart({elementId, view = 'traffic', traffic = {}, g
   element.setAttribute('aria-label', labels[view] || labels.traffic);
   try {
     if (view === 'time') renderTimeView(element, time || {}, select, {theme: theme === 'dark' ? 'dark' : 'light'});
-    else if (view === 'agencies') agencyBars(element, groups);
+    else if (view === 'agencies') agencyBars(element, groups, select);
     else if (view === 'length') {
       lengthBars(element, measures, measuresMeta, lengths);
       element.querySelectorAll('[data-length-cat]').forEach(b => b.addEventListener('click', () => select({type: 'length-cat', id: b.dataset.lengthCat})));

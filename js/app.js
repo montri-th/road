@@ -776,6 +776,8 @@ function drawChart() {
     if (selection.type === 'section') selectSection(selection.id, {fromMap: true});
     if (selection.type === 'series') setSeries(selection.id);
     if (selection.type === 'rank') setRank(selection.id);
+    // a bar of «ผู้ดูแล» shows that agency's records (owner 2026-12-17: a chart's bars open what they count)
+    if (selection.type === 'agency' && [...$('agency').options].some(o => o.value === selection.id)) { $('agency').value = selection.id; state.history = []; update({fit: true}); }
   });
 }
 function openInsights(open) {
