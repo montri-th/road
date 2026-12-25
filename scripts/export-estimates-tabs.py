@@ -20,7 +20,7 @@ from pathlib import Path
 from openpyxl import Workbook
 
 TIER_TH = {0: 'ยังไม่ประมาณ', 2: 'ยอดนับปีก่อนหน้า (ตัวเลข + ปี)', 3: 'ประมาณการ (ระดับ + ช่วง 80%)'}
-EVIDENCE = {0: '', 2: 'Observed fact — ยอดนับของแหล่งในปีที่ระบุ ไม่ใช่ปีของชุด', 3: 'Project evidence — ประมาณการที่ทดสอบโดยซ่อนยอดจริง ไม่ใช่ยอดนับ'}
+EVIDENCE = {0: '', 2: 'Observed fact — ยอดนับของแหล่งในปีที่ระบุ ไม่ใช่ปีของชุด', 3: 'Inference — ประมาณการของผู้จัดทำ ทดสอบโดยซ่อนยอดจริง ไม่ใช่ยอดนับ'}
 
 
 def level_band(levels, i):

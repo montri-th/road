@@ -220,6 +220,11 @@ test('every word of the layer has English (the draft dictionary), numbers and na
     'เส้นที่ไม่มียอดนับ', 'ค่าที่เติมของเส้นที่ไม่มียอดนับ', 'เส้นที่ไม่มียอดนับไม่แสดงยอดปีก่อนหน้าหรือค่าประมาณ ยอดนับของหน่วยงานยังครบ']) seen.add(p);
   const missing = [...seen].filter(p => translate(p) == null);
   assert.deepEqual(missing, []);
+  // A translation that still holds Thai is a pattern that swallowed the rest of a sentence (0.8.0: the survey point
+  // of a carried count read “survey point km 37+992 · ยอดล่าสุด…” while the missing list stayed empty).
+  // A DRR route code keeps its Thai letters (“code ส.”), as everywhere on the page.
+  const halfThai = [...seen].map(p => [p, translate(p)]).filter(([, en]) => /[ก-๙]/.test(en.replace(/\(code [ก-๙]{1,3}\.\)/g, ''))).map(([p, en]) => `${p} → ${en}`);
+  assert.deepEqual(halfThai, []);
   assert.equal(translate('ช่วงที่เป็นไปได้ 80%: 1,200–7,400 คัน/วัน'), 'likely range (80%): 1,200–7,400 vehicles/day');
   assert.equal(translate('ปริมาณจราจร · กรมทางหลวง ยอดนับปี 2567 (ไม่ใช่ปี 2568)'), 'Traffic volume · Department of Highways count of 2024 (not 2025)');
   assert.equal(translate('ทช. เคยเผยแพร่ 2,244 คัน/วัน รวมจักรยานยนต์ ในตารางปีงบ 2568 และไม่มีในตารางปีงบ 2570'), 'the DRR once published 2,244 vehicles/day, motorcycles included, in its FY2025 table; its FY2027 table has none');
