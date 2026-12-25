@@ -245,8 +245,9 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 
 /* Aha: series switch and the next ranks */
 .aha-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.series-switch { display: inline-flex; gap: 0; border: 1px solid var(--border-default); border-radius: 999px; overflow: hidden; }
-.series-button { min-height: 44px; padding: 4px 14px; border: 0; border-radius: 0; font-size: 12px; font-weight: 600; background: transparent; color: var(--text-secondary); }
+/* Four series since 0.9.0: the switch keeps inside the card on the desktop panel and on a phone, each label on one line. */
+.series-switch { display: flex; flex: 0 1 auto; max-width: 100%; gap: 0; border: 1px solid var(--border-default); border-radius: 999px; overflow: hidden; }
+.series-button { flex: 1 1 auto; min-width: 0; white-space: normal; min-height: 44px; padding: 4px 8px; line-height: 1.25; border: 0; border-radius: 0; font-size: 12px; font-weight: 600; background: transparent; color: var(--text-secondary); }
 .series-button + .series-button { border-left: 1px solid var(--border-default); }
 .series-button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-canvas); }
 .aha h2 { margin-top: 6px; }
@@ -731,6 +732,14 @@ td small { display: block; color: var(--text-metadata); font-size: 12px; margin-
 .junction-table abbr { text-decoration: none; }
 .junction-table tfoot th, .junction-table tfoot td { border-top: 1px solid var(--border-default); font-weight: 600; color: var(--text-primary); }
 .junction-notes { margin: 10px 0 0; padding-left: 18px; font-size: 12px; color: var(--text-metadata); display: grid; gap: 2px; }
+/* 0.9.0: the surveys of a road or a place, one row a day (Bangkok's counts). */
+.at-least { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.survey-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; }
+.survey-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: inherit; text-align: left; font: inherit; font-size: 13px; white-space: normal; cursor: pointer; }
+.survey-row small { display: block; color: var(--text-secondary); font-size: 12px; }
+.survey-row:hover { background: var(--surface-alt); border-color: var(--border-default); }
+.survey-row:focus-visible { outline: 2px solid var(--interaction-focus-ring); outline-offset: 1px; }
+.survey-row.is-current { font-weight: 600; border-color: var(--border-default); }
 .junction-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; }
 .junction-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: inherit; text-align: left; font: inherit; white-space: normal; cursor: pointer; }
 .junction-row:hover { background: var(--surface-alt); border-color: var(--border-default); }
@@ -741,3 +750,24 @@ td small { display: block; color: var(--text-metadata); font-size: 12px; margin-
 .junction-more summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
 .junction-more summary:focus-visible { outline: 2px solid var(--interaction-focus-ring); outline-offset: 1px; }
 .junction-block .btn[aria-pressed="true"] { border-color: var(--map-selected-stroke); }
+/* 0.9.0 · Bangkok's counts: ten years at one place, and how the same places changed */
+.ten-block { display: grid; gap: 4px; margin-top: 6px; }
+.ten-year { margin: 6px 0 0; }
+.ten-year figcaption { font-size: 13px; font-weight: 600; }
+.ten-bars { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; height: 92px; margin-top: 4px; }
+.ten-col { display: grid; grid-template-rows: minmax(0, 1fr) 18px; align-items: end; justify-items: stretch; min-width: 0; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--text-secondary); }
+.ten-col i { display: block; border-radius: 3px 3px 0 0; box-shadow: 0 0 0 1px var(--border-emphasis); }
+.ten-col.is-none i { height: 0; border-top: 1px dashed var(--border-emphasis); border-radius: 0; box-shadow: none; }
+.ten-col small { font-size: 11px; line-height: 18px; text-align: center; }
+button.ten-col { cursor: pointer; }
+button.ten-col:hover small, button.ten-col[aria-pressed="true"] small { color: var(--text-primary); font-weight: 600; }
+button.ten-col[aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--text-primary); }
+button.ten-col:focus-visible { outline: 2px solid var(--interaction-focus-ring); outline-offset: 1px; }
+.change-bar { display: flex; gap: 2px; margin: 8px 0 2px; }
+.change-bar button { flex: 1 1 0; min-width: 32px; min-height: 32px; padding: 0 4px; border: 1px solid var(--border-emphasis); border-radius: 4px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.change-bar button:focus-visible { outline: 2px solid var(--interaction-focus-ring); outline-offset: 2px; }
+.change-group summary { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; cursor: pointer; }
+.change-group .survey-list, .volume-card .survey-list { max-height: 320px; overflow: auto; overscroll-behavior: contain; }
+.change-mark { display: block; flex: 0 0 14px; width: 14px; height: 14px; border: 1px solid var(--border-emphasis); border-radius: 3px; }
+.survey-row.is-static { cursor: default; }
+.survey-row.is-static:hover { background: transparent; border-color: transparent; }

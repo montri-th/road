@@ -1,6 +1,6 @@
 {
   "artifact": "CityMETER Road — 3D map of Thailand's public roads (agency lines, the BMA official road map and Pattaya City roads from 0.3.0): types, reported traffic volumes and their vehicle mix (0.5.0) per agency series from the agencies' full tables, who maintains them and what is changing",
-  "productVersion": "0.8.1",
+  "productVersion": "0.9.0",
   "updatedOn": "2026-12-25",
   "ldsVersion": "0.9.7",
   "release": "v0.9.7-owner.1",
@@ -17,7 +17,7 @@
   },
   "colors": {
     "applied": "assets/theme.css — foundation pairs, map roles, data states, categorical series 1–10 (fill and ink); --basemap-* and --scene-* are context tokens, never data",
-    "analytical": "js/scales.js — activity (a traffic series in its own unit — vehicles/day DOH and DRR, vehicles/year EXAT — sample of the 41-value LUT on a log scale within one series' min–max, 0.3.0) and count (records per agency, official lengths; equal-interval classes round(i×40/(n−1))), identical HEX on both themes; 0.8.0: the filled-in layer reads five fixed bands of vehicles with four wheels or more per day (<1,000 · 1,000–2,999 · 3,000–9,999 · 10,000–29,999 · ≥30,000) on the activity classes round(i×40/4) = LUT 0·10·20·30·40 (js/estimates.js LEVEL_FILLS), with a legend of its own; the dash is the non-colour cue for “not a count of the series year”",
+    "analytical": "js/scales.js — activity (a traffic series in its own unit — vehicles/day DOH and DRR, vehicles/year EXAT — sample of the 41-value LUT on a log scale within one series' min–max, 0.3.0) and count (records per agency, official lengths; equal-interval classes round(i×40/(n−1))), identical HEX on both themes; 0.8.0: the filled-in layer reads five fixed bands of vehicles with four wheels or more per day (<1,000 · 1,000–2,999 · 3,000–9,999 · 10,000–29,999 · ≥30,000) on the activity classes round(i×40/4) = LUT 0·10·20·30·40 (js/estimates.js LEVEL_FILLS), with a legend of its own; the dash is the non-colour cue for “not a count of the series year”; 0.9.0: Bangkok's counts (vehicles/12 h) use activity on their own log scale from 100 (a count below it takes the first sample, the legend writes ≤100) and the same five bands per 12 hours for the main roads without one; the change of the same places over ten years is three classes of anomaly, LUT 0·20·40 (fewer · within the usual difference of two survey days · more), direction only, neither good nor bad",
     "roadTypes": "LDS categorical series: motorway series-1, national highway series-8, expressway series-2, rural highway series-10, local road series-6 (BMA map, Pattaya City evidence), type not confirmed series-9 — identity, resolved per theme"
   },
   "firstAha": "the busiest three records of the chosen traffic series in the scope (DOH 2568 by default; DRR FY2569 and EXAT FY2568 on the switch, never compared), framed in the 3D city preset with their bars; the province share of the ranked records by the DOH table's province (DRR: by the drawn line, labelled)",
@@ -30,8 +30,8 @@
     "reports": "optional production layer (CityMETER Traffic Incidents, iTIC via Longdo): accident ●, road closed ■, works ◆ in the marker ink, last 30 days, fetched when switched on",
     "camera": "plan / city (56/28) / model (60, FOV 14) with pitch ≤ 90 − fov/2 − 3; a record keeps zoom ≥ 8, the first finding ≥ 7; room above the ground box for the bars"
   },
-  "chartContract": "traffic: one series at a time in its own unit, the busiest 30 ranked bars in the LUT sample (\"first 30 of N\"), unmatched rows listed (disabled) only without filters; agencies: records per responsible-agency group (count classes); length: OTP official lengths of the latest year per category, never one total",
-  "copy": "short natural Thai; units ตอนควบคุม (DOH) / สาย (DRR) / ระบบ (EXAT) / ระเบียน / คัน/วัน; provenance short and factual (title · provider · source link · checked date); methodology in DATA_METHOD.md",
+  "chartContract": "traffic: one series at a time in its own unit, the busiest 30 ranked bars in the LUT sample (\"first 30 of N\"), unmatched rows listed (disabled) only without filters; agencies: records per responsible-agency group (count classes); length: OTP official lengths of the latest year per category, never one total; 0.9.0: ten years at one place = one column per year in the LUT sample of its count, a year without a count a dashed gap, every column a button that says its year and count and leads to the survey; the change bar = three parts, each a button that opens its places, each place opening its road",
+  "copy": "short natural Thai; units ตอนควบคุม (DOH) / สาย (DRR) / ระบบ (EXAT) / ระเบียน / คัน/วัน; provenance short and factual (title · provider · source link · checked date); methodology in DATA_METHOD.md; คัน/12 ชม. for Bangkok's counts, “อย่างน้อย” for a road counted where it ends",
   "accessibility": "keyboard reachable pins, charts and panel; visible focus; 44 px targets; reduced motion honoured; Thai and English (draft) checked at 393 px and desktop in light and dark",
   "publication": "no Google Drive/Docs links, local paths or credentials in published files (build guard + tests); noindex; release on main after the gate; verify the live site before claiming a release"
 }

@@ -83,17 +83,17 @@ function trafficBars(element, {rows, meta, series, selectedId, fillFor, labelFor
   const max = Math.max(1, ...rows.map(r => r.v));
   const unit = meta.unit || 'คัน/วัน';
   const switcher = `${seriesSwitcher(meta, series)}${rankSwitch(rank)}`;
-  element.innerHTML = `${switcher}<p class="chart-caption">${esc(meta.label || '')} ${meta.fiscal ? 'ปีงบประมาณ' : 'ปี'} ${esc(String(meta.year || ''))} · ${esc(unit)} ตามตาราง · ${meta.total > rows.length ? `${num(rows.length)} แรกจาก ${num(meta.total)}` : num(rows.length)} อันดับในตัวกรอง${meta.url ? ` · <a class="source-link" href="${esc(meta.url)}" target="_blank" rel="noopener">แหล่ง</a>` : ''}</p>
+  element.innerHTML = `${switcher}<p class="chart-caption">${esc(meta.label || '')} ${meta.fiscal ? 'ปีงบประมาณ' : 'ปี'} ${esc(String(meta.year || ''))} · ${esc(unit)} ตามตาราง · ${meta.total > rows.length ? `${num(rows.length)} แรกจาก ${num(meta.total)}` : num(rows.filter(r => !r.end).length)} อันดับในตัวกรอง${meta.url ? ` · <a class="source-link" href="${esc(meta.url)}" target="_blank" rel="noopener">แหล่ง</a>` : ''}</p>
     <ol class="chart-bars">${rows.map(r => {
       const pressed = r.id && r.id === selectedId;
       const c = fillFor(r.v, series);
       const label = labelFor(r);
       return `<li><button type="button" class="bar-row${pressed ? ' is-selected' : ''}${r.id ? '' : ' is-unmapped'}" data-section="${esc(r.id || '')}" aria-pressed="${Boolean(pressed)}"${r.id ? '' : ' disabled'}
-        aria-label="อันดับ ${num(r.rank)} ${esc(label)}: ${num(r.v)} ${esc(unit)}${r.id ? ' กดเพื่อดูช่วงทางนี้' : ' ยังไม่มีแนวเส้นที่จับคู่ได้'}">
-        <span class="bar-rank data-number" aria-hidden="true">${num(r.rank)}</span>
+        aria-label="${r.end ? '' : `อันดับ ${num(r.rank)} `}${esc(label)}: ${r.end ? 'อย่างน้อย ' : ''}${num(r.v)} ${esc(unit)}${r.id ? ' กดเพื่อดูช่วงทางนี้' : ' ยังไม่มีแนวเส้นที่จับคู่ได้'}">
+        <span class="bar-rank data-number" aria-hidden="true">${r.end ? '–' : num(r.rank)}</span>
         <span class="bar-label">${esc(label)}</span>
         <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:${Math.max(2, Math.round((r.v / max) * 100))}%;background:${esc(c?.fill || '')}"></span></span>
-        <span class="bar-value" aria-hidden="true"><b class="data-number">${num(r.v)}</b><small>${esc(unit)}</small></span></button></li>`;
+        <span class="bar-value" aria-hidden="true"><b class="data-number">${r.end ? '≥' : ''}${num(r.v)}</b><small>${esc(unit)}</small></span></button></li>`;
     }).join('')}</ol>
     <p class="chart-legend">สีตามค่าในชุดนี้ (LDS activity 41 ระดับ สเกลลอการิทึม ค่าต่ำสุด–สูงสุดของ ${num(meta.rows || rows.length)} อันดับ) · ความยาวแท่งตามค่าจริง · ${esc(meta.note || '')}</p>`;
   bindTraffic(element, select);

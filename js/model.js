@@ -37,8 +37,11 @@ export const KIND = Object.freeze({
   pty: {th: 'ถนนในหลักฐานเมืองพัทยา', short: 'พัทยา', en: 'Pattaya City evidence', period: 'เอกสารเมืองพัทยา ตรวจ 4 ธ.ค. 2569 · แนวจาก OpenStreetMap', unitTh: 'สาย', unitEn: 'roads'},
 });
 
-/** Traffic series, never mixed: DOH 2568 and DRR FY2569 (vehicles/day), EXAT FY2568 (vehicles/year at toll plazas, 0.3.0). */
-export const SERIES = Object.freeze(['doh', 'drr', 'exat']);
+/**
+ * Traffic series, never mixed: DOH 2568 and DRR FY2570 (vehicles/day), EXAT FY2568 (vehicles/year at toll plazas, 0.3.0) and
+ * Bangkok's own counts (vehicles in 12 hours of one survey day, 0.9.0; data/bma-traffic.json, js/bma-counts.js).
+ */
+export const SERIES = Object.freeze(['doh', 'drr', 'exat', 'bma']);
 
 /** Kind of a record from its observation id. */
 export const kindOf = id => (/^ROADOBS:DOH:/.test(id) ? 'doh' : /^ROADOBS:DRR:/.test(id) ? 'drr' : /^ROADOBS:EXAT:/.test(id) ? 'exat' : /^BMAMAP:/.test(id) ? 'bma' : /^PTYOSM:/.test(id) ? 'pty' : /^LAOOSM:/.test(id) ? 'lao' : '');

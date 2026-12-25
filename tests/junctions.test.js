@@ -1,10 +1,11 @@
-// BMA intersection counts (traffic plan T-34, 0.6.1): one survey day per intersection, 07.00–19.00 in the source's
-// three dayparts, per ถนน/ซอย and the six classes of the vehicle-class contract. Every number carries its survey day;
-// none is drawn on a line of the BMA map; a coordinate that does not read as a point in Bangkok is never guessed.
+// BMA intersection counts (traffic plan T-34, 0.6.1; every monthly file since 0.9.0): one survey day per survey, 07.00–19.00
+// in the source's three dayparts, per ถนน/ซอย and the six classes of the vehicle-class contract. Every number carries its
+// survey day. A point the file does not give is computed from the table's own roads or from another survey of the same
+// junction and says so, never guessed. What a road's count says about its line is in tests/bma-counts.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { indexJunctions, junctionSummary, junctionFeatures, monthsLabel, windowLabel, daypartName, classInfo, WEEKDAY_FULL_TH } from '../js/junctions.js';
+import { indexJunctions, junctionSummary, junctionFeatures, surveysAt, latestSurveys, monthsLabel, windowLabel, daypartName, classInfo, WEEKDAY_FULL_TH } from '../js/junctions.js';
 import { DAYPARTS } from '../js/temporal.js';
 import { renderJunction, renderJunctionList, renderSection } from '../js/panel.js';
 import { junctionAt, roadLinesAttribution } from '../js/map-layers.js';
@@ -14,9 +15,10 @@ import ROAD_EN from '../js/lang-en.js';
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const set = JSON.parse(read('../data/bma-intersections.json'));
 const contract = JSON.parse(read('../scripts/vehicle-classes.json'));
+const files = JSON.parse(read('../scripts/bma-counts-files.json'));
 const sum = list => list.reduce((s, v) => s + v, 0);
 
-test('the file: its source, the owner’s basis, the two monthly files by SHA-256', () => {
+test('the file: its source, the owner’s basis, the monthly files by SHA-256', () => {
   const {meta} = set;
   assert.equal(meta.source.provider, 'สำนักการจราจรและขนส่ง กรุงเทพมหานคร');
   assert.equal(meta.source.title, 'ปริมาณการจราจรบริเวณทางแยก');
@@ -25,11 +27,13 @@ test('the file: its source, the owner’s basis, the two monthly files by SHA-25
   assert.deepEqual({decision: meta.reuse.decision, decidedOn: meta.reuse.decidedOn, evidence: meta.reuse.evidence}, {decision: 'D-06', decidedOn: '2026-12-05', evidence: 'Owner-stated'});
   assert.match(meta.reuse.th, /แหล่งไม่ระบุเงื่อนไขการใช้ซ้ำ/);
   assert.match(meta.reuse.th, /เอาออกเมื่อหน่วยงานขอ/);
-  const build = read('../scripts/build-data.py');
-  assert.deepEqual(meta.files.map(f => f.month), ['2026-09', '2026-10']);
+  assert.deepEqual(meta.files.map(f => [f.month, f.sha256, f.download]), files.months.map(f => [f.month, f.sha256, f.url]), 'the files the build was written for');
+  assert.equal(meta.files.length, 53, 'snapshot: June 2565 to November 2569');
+  assert.deepEqual(meta.missing, ['2026-06'], 'the month the page does not offer is said');
+  assert.deepEqual(meta.yearly.map(f => [f.year, f.sha256, f.download]), files.yearly.map(f => [f.year, f.sha256, f.url]), 'the yearly list of 2564');
   for (const f of meta.files) {
-    assert.ok(build.includes(f.sha256), `${f.file}: its SHA-256 is the build's constant`);
-    assert.match(f.download, /^https:\/\/traffic\.bangkok\.go\.th\/re_intersection\/intersection\/2569\/(Sep|Oct)2026\.xlsx$/);
+    assert.match(f.sha256, /^[0-9a-f]{64}$/);
+    assert.match(f.download, /^https:\/\/traffic\.bangkok\.go\.th\/re_intersection\/intersection\//);
   }
   assert.equal(meta.motorcycle, null);
   assert.ok(!/drive\.google|docs\.google|\/home\/|\/Users\//.test(JSON.stringify(set)), 'no Drive link or local path');
@@ -47,14 +51,13 @@ test('the source’s dayparts, word for word, and the contract’s six classes',
 });
 
 test('every row: its survey day in its file’s month, three dayparts × six classes, totals that add up', () => {
-  assert.equal(set.rows.length, 44, 'snapshot: 24 in September, 20 in October 2569');
-  const ids = new Set();
+  assert.equal(set.rows.length, 1721, 'snapshot: 254 of the yearly list of 2564, 1,467 of the monthly files');
+  const ids = new Set(), otherMonth = [];
   for (const r of set.rows) {
-    assert.match(r.id, /^\d{6}-\d{2}$/);
+    assert.match(r.id, r.id.startsWith('2021') ? /^\d{6}-\d{3}$/ : /^\d{6}-\d{2}$/);
     assert.ok(!ids.has(r.id)); ids.add(r.id);
-    assert.equal(r.date.slice(0, 7).replace('-', ''), r.id.slice(0, 6), `${r.id}: surveyed in its file's month`);
+    if (r.date.slice(0, 7).replace('-', '') !== r.id.slice(0, 6)) otherMonth.push(r.id);
     assert.equal((new Date(`${r.date}T12:00:00Z`).getUTCDay() + 6) % 7, r.weekday, `${r.id}: Monday = 0`);
-    assert.ok(r.weekday <= 4, `${r.id}: a weekday (snapshot)`);
     assert.ok(r.approaches.length >= 1);
     let total = 0;
     for (const a of r.approaches) {
@@ -69,15 +72,32 @@ test('every row: its survey day in its file’s month, three dayparts × six cla
     assert.equal(total, r.total, `${r.id}: the classes add up to รวมทั้งแยก`);
     if (r.lat === null) {
       assert.equal(r.lon, null);
-      assert.ok(r.coordText, `${r.id}: the file's text is kept`);
+      assert.equal(typeof r.coordText, 'string', `${r.id}: the file's text is kept, empty when it gives none`);
+      assert.ok(!r.where || r.where === 'conflict');
+      assert.ok(r.approaches.every(a => !a.lines), `${r.id}: on no line without a point`);
     } else {
       assert.ok(r.lat > 13.4 && r.lat < 14.1 && r.lon > 100.2 && r.lon < 101, `${r.id}: a point in Bangkok`);
-      assert.equal(r.coordText, undefined);
+      if (r.coordText !== undefined) assert.ok(['crossing', 'same'].includes(r.where), `${r.id}: the file's text did not give this point, and the row says how it was found`);
     }
-    for (const k of ['sid', 'section', 'line', 'route']) assert.ok(!(k in r), `${r.id}: never tied to a line (${k})`);
   }
-  const unread = set.rows.filter(r => r.lat === null).map(r => [r.id, r.coordText]);
-  assert.deepEqual(unread, [['202610-14', '1313.650 100.481394']], 'snapshot: one coordinate of the October file is not a point');
+  assert.deepEqual(otherMonth, ['202208-20'], 'snapshot: one survey is dated outside its file’s month, as the file has it');
+  const how = Object.fromEntries(['file', 'crossing', 'same', 'conflict', 'none'].map(k => [k, set.rows.filter(r => (r.lat !== null && !r.where ? 'file' : r.where || 'none') === k).length]));
+  assert.deepEqual(how, {file: 955, crossing: 375, same: 97, conflict: 2, none: 292}, 'snapshot');
+  for (const [k, n] of Object.entries(how)) assert.equal(set.meta.located[k], n, `meta.located.${k}`);
+});
+
+test('places: surveys of one spot point to its latest survey, which alone carries the pin', () => {
+  const ix = indexJunctions(set);
+  for (const r of ix.rows) {
+    if (!r.place) continue;
+    const head = ix.byId.get(r.place);
+    assert.ok(head && !head.place && head.id !== r.id, `${r.id} → ${r.place}`);
+    assert.ok(head.date >= r.date, `${r.id}: the place is named by its latest survey`);
+  }
+  const again = ix.rows.find(r => r.place), list = surveysAt(ix, again);
+  assert.ok(list.length >= 1 && list.every(r => r.id !== again.id && (r.place || r.id) === again.place));
+  assert.deepEqual(list.map(r => r.date), [...list.map(r => r.date)].sort().reverse(), 'latest first');
+  assert.deepEqual(surveysAt(ix, ix.rows.find(r => r.lat === null)), [], 'a survey without a point has no neighbours');
 });
 
 test('one intersection: vehicles per hour, the mix of each daypart, roads and classes', () => {
@@ -99,6 +119,9 @@ test('one intersection: vehicles per hour, the mix of each daypart, roads and cl
   assert.ok(Math.abs(m.light.share + m.heavy.share + m.other.share - 1) < 1e-9);
   assert.equal(j.dayparts[0].mix.motorcycle.state, 'none', 'the table has no motorcycle class');
   assert.deepEqual(j.approaches.map(a => [a.name, a.total]), [['ถนนก', 730], ['ถนนข', 560]]);
+  const early = junctionSummary({...row, early: 1}, {...meta, daypartsEarly: set.meta.daypartsEarly});
+  assert.deepEqual(early.dayparts.map(d => d.hours), [2, 7, 3], 'the 2565 files cut the day at 16:00');
+  assert.deepEqual([early.day.hours, early.day.count], [12, 1290], 'the same twelve hours');
   assert.deepEqual(j.point, [100.5, 13.75]);
   assert.equal(j.file, null, 'no file of that month');
   assert.equal(junctionSummary({...row, total: 1}, meta).matches, false);
@@ -113,8 +136,9 @@ test('one intersection: vehicles per hour, the mix of each daypart, roads and cl
 test('the map: a point per readable coordinate, carrying only its id and name', () => {
   const ix = indexJunctions(set);
   const fc = junctionFeatures(ix.rows);
-  assert.equal(fc.features.length, ix.points);
-  assert.equal(ix.points, set.rows.length - 1);
+  assert.equal(fc.features.length, ix.places);
+  assert.equal(ix.places, set.meta.places);
+  assert.equal(ix.points, set.rows.filter(r => r.lat !== null).length);
   for (const f of fc.features) assert.deepEqual(Object.keys(f.properties), ['id', 'name']);
   assert.deepEqual(ix.rows.map(r => r.date), [...ix.rows.map(r => r.date)].sort(), 'survey order');
   assert.equal(junctionAt({getLayer: () => undefined}, {x: 0, y: 0}), false, 'no layer, no pin under the pointer');
@@ -133,16 +157,23 @@ test('the panel: the survey day on every reading, no point guessed, no line’s 
   const html = renderJunction(j, {meta: ix.meta});
   assert.match(html, /<span class="status-pill tone-neutral">สำรวจวันเดียว<\/span> <span class="status-pill tone-neutral">วันอังคาร 1 ก\.ย\. 2569<\/span>/);
   assert.match(html, /ไม่ใช่ค่าเฉลี่ยรายวัน/);
-  assert.match(html, /ไม่ใช่ปริมาณรถของแนวถนนบนแผนที่/);
+  assert.match(html, /ถนนที่ผ่านแยกนับรถที่เข้าแยกจากทั้งสองด้าน จึงใช้เป็นยอดของแนวถนนได้ · ถนนที่สิ้นสุดที่แยกมีเฉพาะรถที่เข้าแยก/);
   assert.match(html, /แหล่งไม่ระบุเงื่อนไขการใช้ซ้ำ<br><span class="hint">ใช้ตามการตัดสินของเจ้าของเดโม 5 ธ\.ค\. 2569 · เอาออกเมื่อหน่วยงานขอ<\/span>/);
   assert.match(html, /data-action="back"/);
   assert.match(html, /<td class="data-number"><b>74,383<\/b><\/td><\/tr><\/tfoot>/, 'the whole day, as the source totals it');
-  const lost = renderJunction(junctionSummary(ix.byId.get('202610-14'), ix.meta), {meta: ix.meta});
-  assert.match(lost, /ไม่ปักบนแผนที่/);
-  assert.match(lost, /“1313\.650 100\.481394”/);
-  const list = renderJunctionList(ix, {on: false});
-  assert.equal((list.match(/data-action="select-junction"/g) || []).length, 44);
-  assert.match(list, /44 แยก · ก\.ย\.–ต\.ค\. 2569/);
+  const show = id => renderJunction(junctionSummary(ix.byId.get(id), ix.meta), {meta: ix.meta});
+  assert.match(show('202610-14'), /คำนวณจากจุดที่ถนนในตารางตัดกันบนแผนที่ กทม\. เพราะไฟล์ไม่มีพิกัดที่อ่านได้/, 'the mistyped coordinate of October 2569');
+  assert.match(show(ix.rows.find(r => r.where === 'same').id), /ตำแหน่งของการสำรวจครั้งอื่นที่แยกชื่อเดียวกันและถนนเดียวกัน/);
+  assert.match(show('202101-001'), /ปริมาณการจราจรบริเวณทางแยก · ปี 2564<br>[\s\S]*TrafficStat\/015\.pdf[\s\S]*ไฟล์ของปี 2564/, 'the yearly list says its year');
+  const conflict = ix.rows.find(r => r.where === 'conflict'), none = ix.rows.find(r => r.lat === null && !r.where && !r.coordText), typo = ix.rows.find(r => r.lat === null && !r.where && r.coordText);
+  assert.match(show(conflict.id), /ไม่ปักบนแผนที่<br><span class="hint">พิกัดในไฟล์ \([\d., ]+\) ไม่อยู่บนถนนที่ตารางระบุ จึงไม่ใช้/);
+  assert.match(show(none.id), /ไฟล์ของเดือนนี้ไม่มีพิกัด และหาจุดตัดของถนนในตารางไม่ได้/);
+  assert.match(show(typo.id), /อ่านเป็นจุดในกรุงเทพฯ ไม่ได้ \(“[^”]+”\) จึงไม่เดาตำแหน่ง/);
+  const list = renderJunctionList(ix, {on: false}), month = latestSurveys(ix);
+  assert.ok(month.length && month.every(r => r.id.startsWith('202611')));
+  assert.equal((list.match(/data-action="select-junction"/g) || []).length, month.length, 'the list keeps to the latest month');
+  assert.match(list, /881 จุด · ปี 2564 · มิ\.ย\. 2565–พ\.ย\. 2569/);
+  assert.match(list, /เดือนล่าสุด พ\.ย\. 2569 · 24 แยก/);
   assert.match(list, /data-action="toggle-layer" data-id="junctions" aria-pressed="false">ดูบนแผนที่/);
   assert.match(renderJunctionList(null, {status: 'loading'}), /กำลังโหลด/);
 });
@@ -156,11 +187,11 @@ test('English: every Thai part of the panel, the list and the menu reads, names 
   const parts = html => [...html.replace(/<[^>]+>/g, '\n').split('\n'), ...[...html.matchAll(/(?:title|aria-label)="([^"]+)"/g)].map(m => m[1])]
     .map(x => x.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').trim()).filter(x => /[ก-๙]/.test(x));
   const missing = new Set();
-  for (const id of ['202609-01', '202610-14', '202609-02']) {
+  for (const id of ['202609-01', '202610-14', '202609-02', '202206-01', '202101-001', ...['same', 'conflict'].map(w => ix.rows.find(r => r.where === w).id), ix.rows.find(r => r.lat === null && !r.where && !r.coordText).id]) {
     for (const p of parts(renderJunction(junctionSummary(ix.byId.get(id), ix.meta), {meta: ix.meta}))) if (translate(p) == null) missing.add(p);
   }
   for (const p of parts(renderJunctionList(ix, {on: true}))) if (translate(p) == null) missing.add(p);
-  for (const p of ['ทางแยกที่ สจส. สำรวจ', 'กรุงเทพมหานคร · ปริมาณรถตามประเภทรถ แยกละหนึ่งวัน · 44 แยก ก.ย.–ต.ค. 2569', 'แสดงทางแยกที่ สจส. สำรวจ 43 จุด',
+  for (const p of ['ทางแยกที่ สจส. สำรวจ', 'กรุงเทพมหานคร · ปริมาณรถตามประเภทรถ ครั้งละหนึ่งวัน · 881 จุด · ปี 2564 · มิ.ย. 2565–พ.ย. 2569', 'แสดงทางแยกที่ สจส. สำรวจ 43 จุด',
     'ซ่อนทางแยกที่ สจส. สำรวจ', 'กำลังโหลดทางแยกที่ สจส. สำรวจ', 'โหลดทางแยกที่ สจส. สำรวจไม่สำเร็จ']) if (translate(p) == null) missing.add(p);
   assert.deepEqual([...missing], []);
   assert.equal(translate('วันอังคาร 1 ก.ย. 2569'), 'Tuesday 1 Sep 2026');
@@ -179,15 +210,13 @@ test('English: every Thai part of the panel, the list and the menu reads, names 
   assert.ok(first && !/[ก-๙]/.test(first), first);
 });
 
-test('a BMA line points to the intersections and says they are not its volume', () => {
+test('a BMA line leads to the intersections, and says so when it has no count', () => {
   const d = {section: {kind: 'bma', id: 'BMAMAP:0:1', name: 'ซอยทดสอบ', checkedOn: '2026-12-04'}, provinces: [], status: [], source: null};
   const off = renderSection(d, {}), on = renderSection(d, {junctionsOn: true});
-  assert.match(off, /ไม่ใช่ปริมาณของแนวนี้/);
-  assert.doesNotMatch(off, /ยังไม่ได้นำเข้า/, 'the counts are in since 0.6.1');
+  assert.match(off, /แนวนี้ไม่มียอดนับของ สจส\./);
   assert.match(off, /data-action="toggle-layer" data-id="junctions" aria-pressed="false">ดูทางแยกที่ สจส\. สำรวจ</);
-  assert.match(on, /aria-pressed="true">ซ่อนทางแยกบนแผนที่</);
-  assert.equal(translate('ซ่อนทางแยกบนแผนที่'), 'Hide the intersections on the map');
-  assert.equal(translate('ปริมาณรถที่ทางแยกซึ่ง สจส. สำรวจเป็นยอดของวันสำรวจที่ทางแยก ไม่ใช่ปริมาณของแนวนี้'), 'the BMA Traffic and Transportation Department’s intersection counts are of their survey day at the intersection, never this line’s volume');
+  assert.match(on, /aria-pressed="true">ซ่อนทางแยกที่ สจส\. สำรวจ</);
+  assert.equal(translate('แนวนี้ไม่มียอดนับของ สจส.'), 'The BMA has not counted this line');
 });
 
 test('English contexts: a layer that is off reads Off, a fact row reads Source', async () => {

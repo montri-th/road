@@ -31,7 +31,7 @@ import {decodeSections, buildRoutes, filterSections, summarize, lutIndex, lutVal
 import {decodePolyline} from './polyline.js';
 import {computeInsight, agencyRanking, buildRouteProfile, buildSectionDetail} from './profile-model.js';
 import {renderOverview, renderRoute, renderSection, renderJunction, renderFilterChips, typeSwatch, link, esc, num, dec} from './panel.js';
-import {indexJunctions, junctionSummary, junctionFeatures, hasPoint as junctionPoint, monthsLabel} from './junctions.js';
+import {indexJunctions, junctionSummary, junctionFeatures, surveysAt, hasPoint as junctionPoint, periodLabel} from './junctions.js';
 import {renderInsightChart} from './charts.js';
 import {loadAccidentPattern, loadSpeedPattern, loadMonthlyFile, MONTHLY_SETS, SPEED_DISTRICTS, districtByKey} from './time-patterns.js';
 import {plazaDocs, lengthDocs, vehiclesHtml, VEHICLES_FILE} from './trend-view.js';
@@ -50,6 +50,7 @@ import {createCodec, createNavigator} from './shell/url.js';
 import {mapBudget, budgetPixelRatio, reloadOnContextLoss} from './shell/maplibre-guard.js';
 import {pageTitle} from './shell/title.js';
 import {FAMILIES, inkFor} from './scales.js';
+import {BMA_TRAFFIC_URL, decodeBmaTraffic, bmaSeriesMeta, bmaClassInfo, bmaCoverage, bmaChangeBlock, tenYearReadout} from './bma-counts.js';
 import {ESTIMATES_URL, LEVEL_FILLS, decodeEstimates, estimateCounts, estimateLegend, osmLevelNote, publishedRow} from './estimates.js';
 
 const $ = id => document.getElementById(id);
@@ -61,6 +62,8 @@ const MARK_LIMIT = 150;
 /** The chart lists the busiest rows of the scope; the table and the lines carry the rest. */
 const CHART_LIMIT = 30;
 const SERIES_IDS = SERIES;
+/** The series the page has: Bangkok's counts are a file of their own, and without it the page keeps the other three. */
+const hasSeries = id => SERIES_IDS.includes(id) && Boolean(state.seriesMeta[id]);
 const VIEWS = Object.freeze(['traffic', 'agencies', 'length', 'time']);
 /** T-11: rank the chosen series by volume, or by the heavy or motorcycle share inside it (never across series). */
 const RANKS = Object.freeze(['volume', 'heavy', 'motorcycle']);
@@ -93,6 +96,9 @@ const state = {
   // fails. On unless the address says `noest`; the expected levels of OSM context roads are experimental and off unless
   // the address says `est4` (no road of that group has a count to test against).
   estimates: null, estimatesOn: true, osmEstimatesOn: false,
+  // Bangkok's own counts on its roads and the estimates of its main roads (0.9.0, data/bma-traffic.json): a fourth series,
+  // read with the page's data. seriesPicked: the reader chose the series (else the Bangkok view opens on Bangkok's).
+  bma: null, seriesPicked: false,
   // Vehicle classes per traffic row (traffic plan T-02): loaded after the first screen, null until then or when it fails.
   trafficClasses: null, trafficClassesPromise: null, trafficClassesFailed: false,
   // Time patterns (traffic plan T-31, T-33), read from production when the time view is first shown. `source` is ''
@@ -129,6 +135,9 @@ const seriesRow = (s, series = state.series) => state.seriesMeta[series]?.rowsBy
 const unitOf = (series = state.series) => state.seriesMeta[series]?.unit || 'คัน/วัน';
 const sheetOpen = () => mobilePortrait() && $('panel').classList.contains('is-open');
 const cameraPreset = () => presetFor({view3d: state.view3d, mode: state.panel.mode === 'overview' ? 'overview' : 'detail', twoPoint: false});
+
+/** A value as a list writes it: “≥” where the survey stood at the road's end and counted one direction (0.9.0). */
+const counted = row => `${row.end ? '≥' : ''}${num(row.v)}`;
 
 /** The LDS `activity` sample of a value inside its own series' range (same HEX on both themes). */
 function fillFor(value, series = state.series) {
@@ -171,7 +180,7 @@ function saveURL() {
   if (state.routeId) p.set('route', state.routeId);
   if (state.panel.mode === 'section' && state.panel.id) p.set('section', state.panel.id);
   if (state.panel.mode === 'junction' && state.panel.id) p.set('intersection', state.panel.id);
-  if (state.series !== 'doh') p.set('series', state.series);
+  if (state.series !== defaultSeries(f)) p.set('series', state.series);
   if (state.rankBy !== 'volume') p.set('rank', state.rankBy);
   if (state.focusMode === 'none') p.set('focus', 'all');
   if (state.view !== 'traffic') p.set('view', state.view);
@@ -211,6 +220,7 @@ function applyTheme() {
 /* ---------- selection ---------- */
 function update({fit = false} = {}) {
   const f = values();
+  if (!state.seriesPicked) state.series = defaultSeries(f);
   state.scope = filterSections(state.sections, filterOf(f), {routeById: state.routeById});
   state.scopeIds = new Set(state.scope.map(s => s.id));
   const route = currentRoute();
@@ -262,7 +272,8 @@ function inScopeTraffic(series = state.series) {
 }
 
 function pinRow(s, row) {
-  return {id: s.id, index: s.index, lng: s.lng, lat: s.lat, name: s.name, value: row?.v ?? null, rank: row?.rank ?? null};
+  // Bangkok's series (0.9.0): a bridge is named by the survey, and a count at a road's end has no rank.
+  return {id: s.id, index: s.index, lng: s.lng, lat: s.lat, name: s.name, value: row?.v ?? null, rank: row?.end ? null : row?.rank ?? null, end: Boolean(row?.end), as: row?.bridge ? row.n : ''};
 }
 
 /**
@@ -377,7 +388,9 @@ function panelContext() {
   return {types: state.typeById, logos: state.logos, agencies: state.agencyById, fillFor, series: state.series, seriesMeta: state.seriesMeta,
     pattaya: state.data.meta.pattaya || {}, lao: state.data.meta.lao || {}, bma: state.data.meta.bma || null, mix: mixContext(), junctionsOn: state.junctionsOn,
     // 0.8.0: the filled-in values of lines with no count, shown while their layer is on.
-    estimates: state.estimatesOn ? state.estimates : null};
+    estimates: state.estimatesOn ? state.estimates : null,
+    // 0.9.0: Bangkok's counts and estimates; the estimates follow the same switch.
+    bmaTraffic: state.bma, showFilled: state.estimatesOn};
 }
 
 function renderPanel() {
@@ -391,7 +404,7 @@ function renderPanel() {
     html = renderSection(buildSectionDetail(currentSection(), {routeById: state.routeById, trafficById: state.trafficById, sourcesById: state.sourcesById, statusByRoute: state.statusByRoute, series: state.seriesMeta}), panelContext());
   } else if (mode === 'junction') {
     const ix = state.junctions.index;
-    html = ix ? renderJunction(junctionSummary(currentJunction(), ix.meta), {meta: ix.meta, mix: mixContext()})
+    html = ix ? renderJunction(junctionSummary(currentJunction(), ix.meta), {meta: ix.meta, mix: mixContext(), others: surveysAt(ix, currentJunction()), hasLine: id => state.sectionById.has(id), bmaTraffic: state.bma, fillFor})
       : '<section class="detail-head station"><button type="button" class="btn quiet back" data-action="back">กลับ</button><p class="hint">กำลังโหลดทางแยกที่ สจส. สำรวจ</p></section>';
   }
   if (wantsJunctions() && state.junctions.status === 'idle') loadJunctions().catch(() => {});
@@ -417,6 +430,8 @@ function renderPanel() {
       vehicles: vehiclesBlock(),
       // 0.8.0: how far the traffic values of the series' own lines go in the filter.
       coverage: coverageOf(state.scope),
+      // 0.9.0: ten years at the same Bangkok places, beside Bangkok's own series.
+      change: state.series === 'bma' && ['', 'BKK'].includes($('province').value) ? bmaChangeBlock(state.bma) : '',
     });
     renderMapAha(insight);
   } else {
@@ -442,11 +457,18 @@ function renderMapAha(insight) {
   // T-11: ranked by a share, the map's first finding says the share (the colour chip of a volume would mislead).
   const by = insight.rank?.by || 'volume';
   const head = by === 'volume'
-    ? `<i class="volume-chip" style="background:${esc(c?.fill || '')}" aria-hidden="true"></i><span class="data-number">${num(first.v)}</span> ${esc(unitOf())}`
+    ? `<i class="volume-chip" style="background:${esc(c?.fill || '')}" aria-hidden="true"></i><span class="data-number">${counted(first)}</span> ${esc(unitOf())}`
     : `<i class="mix-swatch ${by === 'heavy' ? 'is-heavy' : 'is-moto'}" aria-hidden="true"></i><span class="data-number">${esc(pct(first.share))}</span> <span>${by === 'heavy' ? 'รถหนัก' : 'จักรยานยนต์'}</span>`;
   el.innerHTML = `<div>${crumb}<h2>${head} · <span>${esc(routeShort(state.routeById.get(first.section.routeId)))}</span></h2><p>${esc(first.section.name)} · ${esc(meta.label)} ${meta.fiscal ? 'ปีงบ ' : ''}${esc(String(meta.year))}</p></div>${state.focusMode === 'auto'
     ? '<button type="button" class="btn" data-action="clear-focus">ดูทั้งหมด</button>'
     : '<button type="button" class="btn primary" data-action="explore-top">โฟกัส</button>'}`;
+}
+
+/** A year of a ten-year chart: say its count, and lead to the survey when its file is here (js/bma-counts.js). */
+function pickTenYear(button) {
+  const fig = button.closest('.ten-year');
+  for (const b of fig.querySelectorAll('button.ten-col')) b.setAttribute('aria-pressed', String(b === button));
+  fig.querySelector('.ten-readout').innerHTML = tenYearReadout({year: button.dataset.id, v: button.dataset.v, survey: button.dataset.survey});
 }
 
 function pushHistory() { state.history.push({...state.panel, route: state.routeId}); if (state.history.length > 20) state.history.shift(); }
@@ -493,7 +515,9 @@ function refreshJunctionLayer() {
   const ix = state.junctions.index;
   if (ix && !state.junctionData) { layer.setData(junctionFeatures(ix.rows)); state.junctionData = true; }
   layer.setVisible(state.junctionsOn);
-  layer.select(state.panel.mode === 'junction' ? state.panel.id : '');
+  // One pin per place (0.9.0): an earlier survey opens under the pin of the place's latest one.
+  const open = currentJunction();
+  layer.select(open ? open.place || open.id : '');
 }
 function selectJunction(id, {fromMap = false} = {}) {
   if (state.panel.mode !== 'junction' || state.panel.id !== id) pushHistory();
@@ -552,11 +576,15 @@ function selectProvince(code) {
 }
 
 function setSeries(id) {
-  if (!SERIES_IDS.includes(id) || id === state.series) return;
+  if (!hasSeries(id) || id === state.series) return;
   state.series = id;
+  state.seriesPicked = true;
   update({fit: state.panel.mode === 'overview' && state.focusMode === 'auto'});
   announce(`ปริมาณจราจรของ${state.seriesMeta[id].label}`);
 }
+
+/** Bangkok, or its agency, opens on Bangkok's own counts (0.9.0); every other view on DOH's — until the reader picks one. */
+const defaultSeries = f => (hasSeries('bma') && (f.province === 'BKK' || f.agency === 'bma') ? 'bma' : 'doh');
 
 function setRank(id) {
   if (!RANKS.includes(id) || id === state.rankBy) return;
@@ -593,6 +621,8 @@ function onPanelAction(event) {
     case 'select-section': selectSection(id); break;
     case 'select-junction': selectJunction(id); break;
     case 'select-province': selectProvince(id); break;
+    case 'ten-year': pickTenYear(target); break;
+    case 'change-group': { const g = target.closest('.change-block').querySelector(`[data-group="${id}"]`); g.open = !g.open; if (g.open) g.querySelector('summary').focus(); break; }
     case 'select-type': $('type').value = id; state.history = []; update({fit: true}); break;
     case 'series': setSeries(id); break;
     case 'rank': setRank(id); break;
@@ -616,12 +646,12 @@ function onPanelAction(event) {
 function renderLegend() {
   const meta = state.seriesMeta[state.series];
   // Short: the unit, the series as its switch names it (ทล. 2568 · ทช. 2569 · กทพ. 2568) and the scale.
-  $('legend-title').textContent = `${unitOf()} · ${{doh: 'ทล.', drr: 'ทช.', exat: 'กทพ.'}[state.series] || meta.label} ${meta.year} · สีแบบลอการิทึม`;
+  $('legend-title').textContent = `${unitOf()} · ${{doh: 'ทล.', drr: 'ทช.', exat: 'กทพ.', bma: 'กทม.'}[state.series] || meta.label} ${meta.year} · สีแบบลอการิทึม`;
   if ($('legend-bar-text')) $('legend-bar-text').textContent = `แท่งสูงตาม${unitOf()}`;
   $('legend-ramp').innerHTML = FAMILIES.activity.lut.map(c => `<i style="background:${c}"></i>`).join('');
   // Ticks of a series in the millions (EXAT, vehicles/year) read in millions so three fit a phone's legend (0.3.1).
   const tick = v => (meta.max >= 1e6 ? `${dec(v / 1e6)} ล้าน` : num(v));
-  $('legend-min').textContent = tick(meta.min);
+  $('legend-min').textContent = `${meta.floor ? '≤' : ''}${tick(meta.min)}`;
   $('legend-max').textContent = tick(meta.max);
   // The middle tick of the log scale: the value at the ramp's centre.
   const mid = lutValue(0.5, meta.min, meta.max);
@@ -631,7 +661,7 @@ function renderLegend() {
   // 0.8.0: the dashed lines have a legend of their own (five levels, one definition), never the series' ramp.
   const filled = estimatesDrawn() || osmEstimatesDrawn();
   $('legend-estimates').hidden = !filled;
-  $('legend-estimates').innerHTML = filled ? estimateLegend(state.estimates, {osm: osmEstimatesDrawn()}) : '';
+  $('legend-estimates').innerHTML = filled ? estimateLegend(state.series === 'bma' ? state.bma : state.estimates, {osm: osmEstimatesDrawn(), bma: state.series === 'bma'}) : '';
   const inScope = new Set(state.scope.map(s => s.typeId));
   $('type-items').innerHTML = state.data.types.filter(t => inScope.has(t.id)).map(t => `<span>${typeSwatch(t, {wide: true})}${esc(t.th)}</span>`).join('')
     + (state.osmRoads ? `<span><i class="osm-swatch" aria-hidden="true"></i>ถนนใน OSM · ยังไม่ทราบผู้ดูแล</span>` : '');
@@ -772,12 +802,14 @@ function drawChart() {
   }
   const ranking = shareRanking(chartTrafficRows());
   const rows = ranking ? ranking.rows : chartTrafficRows();
-  $('chart-scope').textContent = `${num(rows.length)} อันดับของ${state.seriesMeta[state.series].label}ในตัวกรอง`;
+  $('chart-scope').textContent = `${num(rows.filter(r => !r.end).length)} อันดับของ${state.seriesMeta[state.series].label}ในตัวกรอง`;
   if ($('insight-content').hidden) return;
-  const meta = {...state.seriesMeta[state.series], all: state.seriesMeta, note: state.data.meta.trafficNote, total: rows.length, limit: CHART_LIMIT};
+  const note = state.series === 'bma' ? 'แต่ละจุดนับวันเดียว คนละวันกัน · ≥ คือยอดขั้นต่ำของถนนที่จุดนับอยู่ปลายถนน ไม่จัดอันดับ' : state.data.meta.trafficNote;
+  const meta = {...state.seriesMeta[state.series], all: state.seriesMeta, note, total: rows.filter(r => !r.end).length, limit: CHART_LIMIT};
   // A mapped DRR row reads its name from its record (data/road.json keeps the table's name only where no line is drawn).
   const nameOf = r => r.n || state.sectionById.get(r.id)?.name || '';
-  const labelFor = r => (state.series === 'doh' ? `ทล.${highwayNumber(r.r)} ${nameOf(r)}` : state.series === 'exat' ? nameOf(r) : `${r.r} ${nameOf(r)}`);
+  const labelFor = r => (state.series === 'doh' ? `ทล.${highwayNumber(r.r)} ${nameOf(r)}` : state.series === 'exat' ? nameOf(r)
+    : state.series === 'bma' ? bmaRowLabel(r, nameOf(r)) : `${r.r} ${nameOf(r)}`);
   chartDispose = renderInsightChart({
     elementId: 'chart', view: state.view, theme: theme(),
     traffic: {rows: rows.slice(0, CHART_LIMIT), meta, series: state.series, selectedId: currentSection()?.id || '', fillFor, labelFor, rank: rankInfo(ranking)},
@@ -794,6 +826,8 @@ function drawChart() {
     if (selection.type === 'agency' && [...$('agency').options].some(o => o.value === selection.id)) { $('agency').value = selection.id; state.history = []; update({fit: true}); }
   });
 }
+/** A row of Bangkok's series: the road and the place it was counted at (one road is counted at many), or the bridge. */
+const bmaRowLabel = (r, name) => [name, r.place].filter(Boolean).join(' · ');
 function openInsights(open) {
   $('insight-content').hidden = !open;
   $('insights').classList.toggle('is-collapsed', !open);
@@ -860,7 +894,7 @@ function renderTable() {
       <td>${esc(agency?.short || agency?.th || '')}</td>
       <td>${esc(s.provinceCodes.map(code => provinceByCode(code)?.th || code).join(' · ') || '—')}</td>
       <td class="data-number">${Number.isFinite(s.lengthKm) ? dec(s.lengthKm) : '—'}</td>
-      <td class="data-number">${row ? num(row.v) : '—'}</td>
+      <td class="data-number">${row ? counted(row) : '—'}</td>
       ${shareCells(row)}
       <td class="links">${source?.url ? link(source.url, source.provider || 'แหล่ง') : esc(s.sourceId)}</td></tr>`;
   }).join('') || '<tr><td colspan="10">ไม่พบถนนตามตัวกรอง</td></tr>';
@@ -1096,7 +1130,7 @@ function renderRayStatus(objects = [], cycle = {cycle: 0}) {
   const active = Math.min(list.length - 1, Number(cycle?.cycle) || 0);
   const s = state.sectionById.get(list[active].id);
   const row = seriesRow(s);
-  el.innerHTML = `<span class="ray-dots" aria-hidden="true">${list.map((_, i) => `<i class="ray-dot${i === active ? ' is-active' : ''}"></i>`).join('')}</span><span class="ray-name">${esc(sectionLabel(s))}<small>${row ? `${num(row.v)} ${unitOf()}` : ''}${list.length > 1 ? ` · ${num(active + 1)}/${num(list.length)} กดซ้ำเพื่อสลับ` : ''}</small></span>`;
+  el.innerHTML = `<span class="ray-dots" aria-hidden="true">${list.map((_, i) => `<i class="ray-dot${i === active ? ' is-active' : ''}"></i>`).join('')}</span><span class="ray-name">${esc(sectionLabel(s))}<small>${row ? `${counted(row)} ${unitOf()}` : ''}${list.length > 1 ? ` · ${num(active + 1)}/${num(list.length)} กดซ้ำเพื่อสลับ` : ''}</small></span>`;
   el.hidden = false;
 }
 
@@ -1202,11 +1236,11 @@ async function toggleJunctions(on) {
   renderLegend();
   renderPanel();
   saveURL();
-  announce(on ? `แสดงทางแยกที่ สจส. สำรวจ ${num(state.junctions.index?.points || 0)} จุด` : 'ซ่อนทางแยกที่ สจส. สำรวจ');
+  announce(on ? `แสดงทางแยกที่ สจส. สำรวจ ${num(state.junctions.index?.places || 0)} จุด` : 'ซ่อนทางแยกที่ สจส. สำรวจ');
 }
 const junctionNote = () => {
   const ix = state.junctions.index;
-  return ['กรุงเทพมหานคร · ปริมาณรถตามประเภทรถ แยกละหนึ่งวัน', ix ? `${num(ix.rows.length)} แยก ${monthsLabel(ix.months)}` : ''].filter(Boolean).join(' · ');
+  return ['กรุงเทพมหานคร · ปริมาณรถตามประเภทรถ ครั้งละหนึ่งวัน', ix ? `${num(ix.places)} จุด · ${periodLabel(ix)}` : ''].filter(Boolean).join(' · ');
 };
 
 const reportNote = k => {
@@ -1217,9 +1251,10 @@ const reportNote = k => {
 };
 /** 0.8.0: the filled-in layer's two switches (the second one experimental, under the grey context it colours). */
 function estimateMenuItem() {
-  if (!state.estimates) return '';
+  if (!state.estimates && !state.bma) return '';
   const c = estimateCounts(state.estimates);
-  return `<li><button type="button" class="mode-item" data-layer="est" aria-pressed="${state.estimatesOn}"><i class="est-swatch" style="--level:${LEVEL_FILLS[2]}" aria-hidden="true"></i><span class="mode-text"><strong>ค่าที่เติมของ ทล. และ ทช.</strong><small>เส้นประบนเส้นที่ไม่มียอดนับปีล่าสุด · ยอดนับปีก่อนหน้า ${num(c.carried)} เส้น · ประมาณการ ${num(c.estimated)} เส้น · ไม่ใช่ยอดนับของปีล่าสุด ไม่อยู่ในอันดับ</small></span><span class="mode-state" aria-hidden="true">${state.estimatesOn ? 'เปิด' : 'ปิด'}</span></button></li>`;
+  const bkk = state.bma?.meta.publish?.works === true ? [...state.bma.byId.values()].filter(r => r.tier === 3).length : 0;
+  return `<li><button type="button" class="mode-item" data-layer="est" aria-pressed="${state.estimatesOn}"><i class="est-swatch" style="--level:${LEVEL_FILLS[2]}" aria-hidden="true"></i><span class="mode-text"><strong>ค่าที่เติมของเส้นที่ไม่มียอดนับ</strong><small>เส้นประ · ทล. และ ทช. ยอดนับปีก่อนหน้า ${num(c.carried)} เส้น ประมาณการ ${num(c.estimated)} เส้น${bkk ? ` · ถนนสายหลักของ กทม. ประมาณการ ${num(bkk)} แนว` : ''} · ไม่ใช่ยอดนับ ไม่อยู่ในอันดับ</small></span><span class="mode-state" aria-hidden="true">${state.estimatesOn ? 'เปิด' : 'ปิด'}</span></button></li>`;
 }
 function estimateOsmMenuItem() {
   if (!state.estimates?.osm) return '';
@@ -1329,8 +1364,8 @@ function initMap() {
       const s = state.sectionById.get(row.id), route = state.routeById.get(s.routeId);
       const c = Number.isFinite(row.value) ? fillFor(row.value) : null;
       return {
-        label: `${row.rank ? `อันดับ ${row.rank} · ` : ''}${sectionLabel(s)}${c ? ` · ${num(row.value)} ${unitOf()}` : ''}`,
-        shortLabel: row.rank ? `${row.rank} · ${routeShort(route)}` : s.name,
+        label: `${row.rank ? `อันดับ ${row.rank} · ` : ''}${row.as || sectionLabel(s)}${c ? ` · ${row.end ? 'อย่างน้อย ' : ''}${num(row.value)} ${unitOf()}` : ''}`,
+        shortLabel: row.rank ? `${row.rank} · ${row.as || routeShort(route)}` : s.name,
         color: c?.fill || typeColor(s.typeId), priority: row.rank ? 200 - row.rank : 1,
       };
     },
@@ -1428,7 +1463,8 @@ function restoreFromURL() {
   set('type', p.get('type'));
   set('agency', p.get('agency'));
   set('province', provinceByCode(p.get('province'))?.code || ''); // an old letter (UTD, NRT) opens its province (0.7.1)
-  state.series = SERIES_IDS.includes(p.get('series')) ? p.get('series') : 'doh';
+  state.series = hasSeries(p.get('series')) ? p.get('series') : defaultSeries(values());
+  state.seriesPicked = p.has('series');
   state.rankBy = RANKS.includes(p.get('rank')) ? p.get('rank') : 'volume';
   if (VIEWS.includes(p.get('view'))) state.view = p.get('view');
   const t = p.get('time');
@@ -1450,6 +1486,9 @@ function restoreFromURL() {
   if (p.get('section') && state.sectionById.has(p.get('section'))) state.panel = {mode: 'section', id: p.get('section')};
   // An intersection is checked against its file once read (update() closes an unknown one).
   else if (/^\d{6}-\d{2}$/.test(p.get('intersection') || '')) { state.panel = {mode: 'junction', id: p.get('intersection')}; state.junctionsOn = true; }
+  // A link to a road of the BMA map, or to a survey, opens on Bangkok's own counts (0.9.0).
+  const opened = currentSection()?.kind || currentRoute()?.kind || (state.panel.mode === 'junction' ? 'bma' : '');
+  if (opened === 'bma' && !state.seriesPicked && hasSeries('bma')) { state.series = 'bma'; state.seriesPicked = true; }
 }
 
 /** Browser back / forward (citymeter-shell): show the level the restored address names; the report layers follow. */
@@ -1544,7 +1583,11 @@ function buildFeatures() {
       if (a.series === 'doh') { properties.vd = a.v; properties.fd = c.fill; }
       if (a.series === 'drr') { properties.vr = a.v; properties.fr = c.fill; }
       if (a.series === 'exat') { properties.ve = a.v; properties.fe = c.fill; }
+      if (a.series === 'bma') { properties.vb = a.v; properties.fb = c.fill; }
     }
+    // A main road of the BMA map with no count carries its estimated level (0.9.0), as the DOH and DRR lines do later.
+    const filled = s.kind === 'bma' ? state.bma?.byId.get(s.id) : null;
+    if (filled && filled.tier !== 0 && publishedRow(state.bma, filled, 'bma')) { properties.el = filled.level; properties.ef = LEVEL_FILLS[filled.level]; }
     state.features.push({type: 'Feature', id: index, properties, geometry: parts.length === 1 ? {type: 'LineString', coordinates: parts[0]} : {type: 'MultiLineString', coordinates: parts}});
   }
 }
@@ -1558,11 +1601,18 @@ function indexData() {
   state.typeById = new Map(d.types.map(t => [t.id, t]));
   state.agencyById = new Map(d.agencies.map(a => [a.id, a]));
   state.sourcesById = new Map((d.meta.sources || []).map(s => [s.id, s]));
+  // Bangkok's counts (0.9.0) join the records they were read on as one more series, before anything is indexed by value.
+  if (state.bma) {
+    d.traffic.bma = state.bma.rows;
+    for (const [id, line] of state.bma.byLine) state.sectionById.get(id)?.aadt.push({series: 'bma', v: line.v, rank: line.rank});
+    for (const r of state.routeById.values()) if (r.sections.some(s => state.bma.byLine.has(s.id))) r.aadt = r.sections.flatMap(s => s.aadt.map(a => ({...a, sectionId: s.id}))).sort((a, b) => b.v - a.v);
+  }
   state.trafficById = new Map(state.sections.filter(s => s.aadt.length).map(s => [s.id, s.aadt]));
   state.statusByRoute = new Map();
   for (const st of d.status) if (st.route) { if (!state.statusByRoute.has(st.route)) state.statusByRoute.set(st.route, []); state.statusByRoute.get(st.route).push(st); }
   // A DRR route's row reads on every drawn line of the route (`ids`); its longest line (`id`) carries the bar and the pin.
-  state.seriesMeta = Object.fromEntries(SERIES_IDS.map(k => [k, {...d.meta.series[k], rowsById: new Map(d.traffic[k].flatMap(r => (r.ids || (r.id ? [r.id] : [])).map(id => [id, r])))}]));
+  state.seriesMeta = Object.fromEntries(SERIES_IDS.filter(k => d.meta.series[k] && d.traffic[k]).map(k => [k, {...d.meta.series[k], rowsById: new Map(d.traffic[k].flatMap(r => (r.ids || (r.id ? [r.id] : [])).map(id => [id, r])))}]));
+  if (state.bma) state.seriesMeta.bma = bmaSeriesMeta(state.bma);
   // The survey station's province as the agency's table gives it (DOH only; DRR tables name none): a province view
   // also holds the ranked records counted there (filterSections).
   for (const r of d.traffic.doh || []) { const s = r.id && r.provinceTable ? state.sectionById.get(r.id) : null; if (s) s.surveyProvince = r.provinceTable; }
@@ -1593,6 +1643,7 @@ const PARTIAL = {
   'data/lines-osm.json': ['ถนนใน OSM ระดับ C1–C5 ที่ตัดเส้นซ้ำแล้ว', 'เส้นเทาระดับ C1–C5 มาจากแผนที่ฐานแบบเดิม จึงซ้อนกับแนวของหน่วยงานได้', 'OSM roads C1–C5 without duplicates', 'The grey C1–C5 lines come from the basemap as before, so they can overlap the agencies’ lines'],
   'vehicles': ['รถจดทะเบียนใหม่ในพื้นที่ (จาก Administrative Area)', 'ภาพรวมไม่แสดงบริบทรถจดทะเบียนใหม่ ส่วนอื่นของหน้ายังครบ', 'New vehicles in the area (from Administrative Area)', 'The overview shows no new-vehicle context; the rest of the page is complete'],
   'data/estimates.json': ['ค่าที่เติมของเส้นที่ไม่มียอดนับ', 'เส้นที่ไม่มียอดนับไม่แสดงยอดปีก่อนหน้าหรือค่าประมาณ ยอดนับของหน่วยงานยังครบ', 'Filled-in values of lines with no count', 'Lines with no count show no earlier-year count or estimate; the agencies’ counts are complete'],
+  [BMA_TRAFFIC_URL]: ['ยอดนับรถบนถนนของ กทม.', 'ไม่มีชุดปริมาณจราจรของ กทม. ให้เลือก ชุดของหน่วยงานอื่นยังครบ', 'Traffic counts on Bangkok roads', 'The Bangkok traffic series is not offered; the other agencies’ series are complete'],
   'data/traffic-classes.json': ['ประเภทรถของแต่ละระเบียน', 'ไม่แสดงประเภทรถ ปริมาณจราจรรวมยังครบ', 'Vehicle classes of each record', 'Vehicle classes are not shown; traffic totals are complete'],
 };
 /**
@@ -1615,6 +1666,8 @@ function loadTrafficClasses() {
   return fetchJSON('data/traffic-classes.json')
     .then(raw => {
       state.trafficClasses = decodeTrafficClasses(raw, state.data?.traffic);
+      // Bangkok's counts bring their own six classes (0.9.0, data/bma-traffic.json): the same reading, inside that series.
+      if (state.bma) { state.trafficClasses.meta.series = {...state.trafficClasses.meta.series, bma: bmaClassInfo(state.bma)}; state.trafficClasses.series.bma = state.bma.cells; }
       // T-10: an open record or route draws its mix now (the panel showed “loading” until the file came); T-11: a share
       // ranking from the address takes effect, the table's share columns fill and the chart's switch opens.
       if (state.rankBy !== 'volume') update({fit: state.panel.mode === 'overview' && state.focusMode === 'auto'});
@@ -1636,13 +1689,15 @@ function loadTrafficClasses() {
  */
 function coverageOf(scope) {
   const kind = state.series;
+  if (kind === 'bma') return state.estimatesOn ? bmaCoverage(state.bma, scope, {drawn: s => state.geometry.has(s.index)}) : null;
   if (!state.estimates || !state.estimatesOn || (kind !== 'doh' && kind !== 'drr')) return null;
   const out = {unit: kind === 'doh' ? 'ตอนควบคุม ทล.' : 'สาย ทช.', total: 0, counted: 0, carried: 0, estimated: 0, none: 0};
   for (const s of scope) {
     if (s.kind !== kind || !state.geometry.has(s.index)) continue;
     out.total += 1;
-    const row = s.aadt.length ? null : state.estimates.byId.get(s.id);
-    if (s.aadt.length) out.counted += 1;
+    const own = s.aadt.some(a => a.series === kind);          // a DRR bridge may carry Bangkok's count, which is not DRR's
+    const row = own ? null : state.estimates.byId.get(s.id);
+    if (own) out.counted += 1;
     else if (row && row.tier === 2 && publishedRow(state.estimates, row, kind)) out.carried += 1;
     else if (row && row.tier === 3 && publishedRow(state.estimates, row, kind)) out.estimated += 1;
     else out.none += 1;
@@ -1650,7 +1705,7 @@ function coverageOf(scope) {
   return out;
 }
 /** The dashed lines are on screen: the file is in, the switch is on, and the series is an agency's the layer fills. */
-const estimatesDrawn = () => Boolean(state.estimates) && state.estimatesOn && (state.series === 'doh' || state.series === 'drr');
+const estimatesDrawn = () => state.estimatesOn && (state.series === 'bma' ? state.bma?.meta.publish?.works === true : Boolean(state.estimates) && (state.series === 'doh' || state.series === 'drr'));
 /** The experimental levels of the grey context: the reader's switch, the context itself and both files. */
 const osmEstimatesDrawn = () => Boolean(state.estimates?.osm) && state.osmEstimatesOn && state.osmRoads && Boolean(state.osmMajor);
 /** Give each C1–C5 context line its expected level (by its row in data/lines-osm.json), once both files are in. */
@@ -1666,7 +1721,7 @@ function applyEstimates() {
   if (!est) return;
   for (const f of state.features) {
     const s = state.sections[f.properties.sid];
-    const row = s && !s.aadt.length ? est.byId.get(s.id) : null;
+    const row = s && s.kind !== 'bma' && !s.aadt.some(a => a.series === s.kind) ? est.byId.get(s.id) : null;
     if (row && row.tier !== 0 && publishedRow(est, row, s.kind)) { f.properties.el = row.level; f.properties.ef = LEVEL_FILLS[row.level]; }
   }
   levelOsmContext();
@@ -1709,7 +1764,7 @@ async function init() {
     // The BMA map's lines (data/lines-bma.json) were withheld in 0.3.2–0.4.2 (owner 2026-12-05 09:10, “เอาลง”) and are
     // back from 0.5.0 (owner 23:32: open data, used without asking); while withheld the build writes a placeholder
     // with no line (BMA_MAP_PUBLISHED), which adds nothing to the map.
-    const resources = ['data/road.json', 'data/lines-doh.json', 'data/lines-drr.json', 'data/lines-exat.json', 'data/provinces.geojson', 'data/agency-logos.json', 'data/lines-pty.json', 'data/lines-lao.json', 'data/lines-bma.json'];
+    const resources = ['data/road.json', 'data/lines-doh.json', 'data/lines-drr.json', 'data/lines-exat.json', 'data/provinces.geojson', 'data/agency-logos.json', 'data/lines-pty.json', 'data/lines-lao.json', 'data/lines-bma.json', BMA_TRAFFIC_URL];
     // The grey C1–C5 context (0.4.1) is context, not the page's data: it does not hold up the first screen.
     state.osmMajorPromise = fetchJSON('data/lines-osm.json').then(decodeOsmContext)
       .catch(e => { partial('data/lines-osm.json'); console.warn('Optional dataset unavailable', 'data/lines-osm.json', e); return null; });
@@ -1718,6 +1773,11 @@ async function init() {
     state.data = results[0].value;
     // A file that did not load is said on the page (citymeter-shell 0.6.0).
     resources.forEach((r, i) => { if (results[i].status === 'rejected') { partial(r); console.warn('Optional dataset unavailable', r, results[i].reason); } });
+    // Bangkok's counts (0.9.0): a file of another build is refused like one that did not load.
+    if (results[9].status === 'fulfilled') {
+      try { state.bma = decodeBmaTraffic(results[9].value, {roadBuilt: state.data.meta.built}); }
+      catch (e) { partial(BMA_TRAFFIC_URL); console.warn('Optional dataset unavailable', BMA_TRAFFIC_URL, e); }
+    }
     indexData();
     // TS-20: the OTP's lengths by category as year-by-year readings (the length view's lower half).
     state.lengths = lengthDocs(state.data.measures, state.data.meta.measures);

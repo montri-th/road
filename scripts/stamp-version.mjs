@@ -18,7 +18,7 @@ if (!/^\d{8}-r\d+$/.test(version || '')) { console.error('usage: node scripts/st
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const file = resolve(root, 'index.html');
 let html = readFileSync(file, 'utf8');
-html = html.replace(/(href|src)="((?:assets\/|js\/|styles\.css|navigation\.css|trend\.css)[^"?]*)(\?v=[^"]*)?"/g, (m, attr, path) => `${attr}="${path}?v=${version}"`);
+html = html.replace(/(href|src)="((?:assets\/|js\/|styles\.css|navigation\.css|trend\.css|subareas\.css)[^"?]*)(\?v=[^"]*)?"/g, (m, attr, path) => `${attr}="${path}?v=${version}"`);
 const modules = readdirSync(resolve(root, 'js')).filter(f => f.endsWith('.js') && f !== 'launch.js').sort();
 const entries = modules.map(f => `      "./js/${f}": "./js/${f}?v=${version}"`).join(',\n');
 html = html.replace(/<script type="importmap">[\s\S]*?<\/script>/, `<script type="importmap">\n    {"imports": {\n${entries}\n    }}\n  </script>`);
