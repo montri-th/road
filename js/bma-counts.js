@@ -116,7 +116,7 @@ function countSource(bma, line) {
   return `<details class="estimate-more"><summary>ที่มาและวิธีอ่าน</summary>
       <p class="hint">ชุดข้อมูล: ${esc((line.bridge ? m.bridgeSource?.title : m.series.title) || '')} · แหล่ง: ${esc(m.series.provider || '')} · วันที่: ${esc(thaiDate(line.date))} · ขอบเขต: ${where}</p>
       ${t.repeat && t.along ? `<p class="hint">นับที่จุดเดิมคนละวันต่างกันค่ากลาง ${num(t.repeat.medianDifferencePct)}% (${num(t.repeat.pairs)} คู่) · นับที่จุดอื่นบนแนวเดียวกันต่างกันค่ากลาง ${num(t.along.medianDifferencePct)}% (${num(t.along.pairs)} คู่)</p>` : ''}
-      ${t.againstDoh ? `<p class="hint">12 ชั่วโมงของวันเดียวไม่ใช่ปริมาณต่อวันของ ทล. และ ทช.: บนถนนเดียวกันสัดส่วนต่างกันตั้งแต่ ${share(t.againstDoh.low)} ถึง ${share(t.againstDoh.high)} จึงไม่แปลงและไม่เทียบข้ามชุด</p>` : ''}
+      ${t.againstDoh ? `<p class="hint">12 ชั่วโมงของวันเดียวไม่ใช่ปริมาณต่อวันของ ทล. และ ทช.: บนถนนเดียวกัน 80% ของ ${num(t.againstDoh.pairs)} คู่ได้สัดส่วน ${t.againstDoh.low.toFixed(2)}–${t.againstDoh.high.toFixed(2)} จึงไม่แปลงและไม่เทียบข้ามชุด</p>` : ''}
     </details>`;
 }
 
@@ -169,7 +169,7 @@ export function tenYearChart(bma, row, {fillFor = () => null, title = ''} = {}) 
   const table = bma.years.map((y, i) => `<tr><th scope="row">ปี ${y}</th><td class="data-number">${Number.isFinite(row.values[i]) ? num(row.values[i]) : 'ไม่ได้นับ'}</td></tr>`).join('');
   return `<figure class="ten-year"><figcaption>${title || thai(row.junction)}</figcaption>
       <div class="ten-bars" role="group" aria-label="ยอดนับรายปี">${cols}</div>
-      <p class="volume-meta ten-readout" aria-live="polite"><span>ปี ${c.from}</span> <b class="data-number">${num(c.a)}</b> → <span>ปี ${c.to}</span> <b class="data-number">${num(c.b)}</b> <span>(${signed(c.pct)}${c.beyond ? '' : ' ไม่เกินความต่างปกติของการนับคนละวัน'})</span></p>
+      <p class="volume-meta ten-readout" aria-live="polite"><span>ปี ${c.from}</span> <b class="data-number">${num(c.a)}</b> → <span>ปี ${c.to}</span> <b class="data-number">${num(c.b)}</b> <span>(${signed(c.pct)}${c.beyond ? '' : ' ไม่เกินค่ากลางของความต่างเมื่อนับคนละวัน'})</span></p>
       ${c.odd ? `<p class="hint">ยอดปี ${c.odd} ต่างจากยอดกลางของจุดนี้เกิน ${APART} เท่า</p>` : ''}
       <details class="estimate-more"><summary>ตัวเลขรายปี</summary><table class="mix-table"><tbody>${table}</tbody></table></details></figure>`;
 }
@@ -271,7 +271,7 @@ export function bmaChangeBlock(bma) {
     <p class="volume-meta">ยอดนับ 12 ชม. ปี ${span(c.to)} เทียบปี ${span(c.from)}</p>
     <div class="change-bar" role="group" aria-label="จุดเดิมแบ่งตามการเปลี่ยนแปลง">${groups.slice(0, 3).map((g, i) => `<button type="button" style="flex-grow:${g.length};background:${CHANGE_FILLS[i]};color:${inkFor(CHANGE_FILLS[i])}" data-action="change-group" data-id="${i}" aria-label="${words[i]} ${num(g.length)} จุด"><span class="data-number">${num(g.length)}</span></button>`).join('')}</div>
     ${groups.map((g, i) => !g.length ? '' : `<details class="change-group" data-group="${i}"><summary>${CHANGE_FILLS[i] ? `<i class="change-mark" style="background:${CHANGE_FILLS[i]}" aria-hidden="true"></i>` : '<i class="change-mark is-none" aria-hidden="true"></i>'}<span>${words[i]} <b class="data-number">${num(g.length)}</b> จุด</span></summary><ul class="survey-list">${g.map(place).join('')}</ul></details>`).join('')}
-    <p class="hint">ใกล้เคียงเดิม = ต่างกันไม่เกิน ${num(c.noisePct)}% ซึ่งเป็นความต่างปกติของการนับจุดเดิมคนละวัน${groups[3].length ? ` · ยังบอกไม่ได้ = ยอดในช่วงปีเดียวกันต่างกันเกิน ${num(c.unclearOver)} เท่า` : ''} · นับปีละหนึ่งวันต่อจุด ไม่รวมสะพานข้ามแยกและอุโมงค์ · ตารางไม่บอกสาเหตุ · แหล่ง: หนังสือสถิติจราจร ปี 2568 ของ สจส.</p>
+    <p class="hint">ใกล้เคียงเดิม = ต่างกันไม่เกิน ${num(c.noisePct)}% ซึ่งเป็นค่ากลางของความต่างเมื่อนับจุดเดิมคนละวัน (ครึ่งหนึ่งต่างกันมากกว่านี้)${groups[3].length ? ` · ยังบอกไม่ได้ = ยอดในช่วงปีเดียวกันต่างกันเกิน ${num(c.unclearOver)} เท่า` : ''} · นับปีละหนึ่งวันต่อจุด ไม่รวมสะพานข้ามแยกและอุโมงค์ · ตารางไม่บอกสาเหตุ · แหล่ง: หนังสือสถิติจราจร ปี 2568 ของ สจส.</p>
   </section>`;
 }
 

@@ -166,6 +166,13 @@ test('ten years: the book’s rows, its years, and the survey each later count s
   assert.ok(cells > 1000);
 });
 
+test('a range and a threshold say what they measure (0.9.3)', () => {
+  const t = raw.meta.tests, html = bmaCountCard(bma, counted.find(c => !c.end).id);
+  assert.match(html, new RegExp(`80% ของ ${t.againstDoh.pairs} คู่ได้สัดส่วน 0\\.30–0\\.98 `), 'the 10th to the 90th percentile, not the whole range');
+  assert.match(bmaChangeBlock(bma), /13% ซึ่งเป็นค่ากลางของความต่างเมื่อนับจุดเดิมคนละวัน \(ครึ่งหนึ่งต่างกันมากกว่านี้\)/);
+  assert.match(read('../scripts/build-bma-counts.py'), /'low': round\(float\(np\.percentile\(against, 10\)\), 2\), 'high': round\(float\(np\.percentile\(against, 90\)\), 2\)/);
+});
+
 test('the ten years of a road stand on that road: the same numbers in the name (0.9.1)', () => {
   const digits = s => (s.replace(/\(.*?\)/g, '').match(/\d+/g) || []).join();
   let lines = 0;
