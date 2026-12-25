@@ -322,7 +322,7 @@ export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Ma
     const filled = r.kind === 'bma' ? (bmaTraffic && showFilled ? estimateTag(bmaTraffic, bmaTraffic.byId.get(s.id), 'bma') : '') : estimates ? estimateTag(estimates, estimates.byId.get(s.id), r.kind) : '';
     return `<li><button type="button" class="station-row${s.inScope ? '' : ' is-quiet'}" data-action="select-section" data-id="${esc(s.id)}">
       <span class="station-seq" aria-hidden="true">${esc(r.kind === 'doh' ? s.sectionCode : '•')}</span>
-      <span class="station-text"><strong>${esc(s.name || 'ถนนไม่ระบุชื่อ')}</strong><span>${(r.kind === 'bma'
+      <span class="station-text"><strong>${esc(s.name || 'ถนนไม่ระบุชื่อ')}</strong><span>${(s.stretchOf ? ['<span>ช่วงที่ไม่มีระเบียน</span>', `${dec(s.stretch.km * 1000)} ม.`] : r.kind === 'bma'
         ? [s.bmaDistrict ? `เขต${esc(s.bmaDistrict)}` : '', s.fromRef || s.toRef ? `${esc(s.fromRef || '…')} – ${esc(s.toRef || '…')}` : '', Number.isFinite(s.lengthKm) ? `${dec(s.lengthKm * 1000)} ม.` : '']
         : [s.fromRef && s.toRef ? `กม. ${esc(s.fromRef)}–${esc(s.toRef)}` : '', Number.isFinite(s.lengthKm) ? `${dec(s.lengthKm)} กม.` : '', s.provinceCode ? esc(provinceByCode(s.provinceCode)?.th || '') : '']).filter(Boolean).join(' · ')}</span></span>
       ${t ? `<span class="row-volume">${volumeChip(c?.fill, c?.ink)}<span class="data-number">${least}${num(t.v)}</span>${miniMix(t, mix)}</span>` : filled}</button></li>`;
@@ -345,7 +345,7 @@ export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Ma
       <div class="detail-actions"><button type="button" class="btn" data-action="open-table">ดูรายการ</button><button type="button" class="btn quiet" data-action="open-charts">เปรียบเทียบ</button></div>
     </section>
     ${status}
-    <section class="panel-section"><div class="section-heading"><h3>${esc(unit)}</h3><span class="hint">${num(p.sections.length)}${r.kind === 'doh' ? ' · เรียงตามรหัสตอน' : ''}</span></div><ol class="outlet-list">${rows}</ol></section>`;
+    <section class="panel-section"><div class="section-heading"><h3>${esc(unit)}</h3><span class="hint">${num(p.sectionsCount)}${r.kind === 'doh' ? ' · เรียงตามรหัสตอน' : ''}${p.sections.length > p.sectionsCount ? `<span> · อีก ${num(p.sections.length - p.sectionsCount)} ช่วงไม่มีระเบียน</span>` : ''}</span></div><ol class="outlet-list">${rows}</ol></section>`;
 }
 
 /* ---------- Vehicle mix (traffic plan T-10) ---------- */
@@ -488,6 +488,14 @@ const metres = v => (Number.isFinite(v) ? `${dec(v)} ม.` : '');
 /** A source value shown only when the source writes a word (the BMA map also holds codes such as “D” or “2,1”). */
 const word = v => (/[ก-๙]/.test(v || '') ? v : '');
 
+/** The stretch drawn for a record whose drawing in the BMA map holds several (0.9.7), or for one no record speaks of. */
+function drawnStretch(s) {
+  if (!s.stretch || (!s.stretchOf && s.stretch.n < 2)) return '';
+  const why = s.stretchOf ? 'แผนที่วาดช่วงนี้รวมกับถนนชื่อเดียวกันที่อื่น ไม่มีระเบียนใดบอกเขต จาก–ถึง หรือความกว้างของช่วงนี้'
+    : `ช่วงที่ตรงกับระเบียนนี้ จาก ${num(s.stretch.n)} ช่วงที่แผนที่วาดไว้ด้วยกัน (คำนวณเพื่อแสดงผล)`;
+  return `<dt>แนวที่วาด</dt><dd><span class="data-number">${dec(s.stretch.km * 1000)}</span> ม. <span class="hint">${why}</span></dd>`;
+}
+
 function renderBmaLine(d, {types = new Map(), logos = {}, agencies = new Map(), bma = null, bmaTraffic = null, showFilled = true, fillFor = () => null, mix = {}, junctionsOn = false} = {}) {
   const s = d.section;
   // 0.9.0: the count of สจส. on this line, else its estimate or the reason it has none. Without the file: say so.
@@ -502,20 +510,21 @@ function renderBmaLine(d, {types = new Map(), logos = {}, agencies = new Map(), 
   const widths = [s.widthM ? `เขตทาง ${metres(s.widthM)}` : '', s.surfaceWidthM ? `ผิวจราจร ${metres(s.surfaceWidthM)}` : ''].filter(Boolean).join(' · ');
   return `<section class="detail-head station">
       <button type="button" class="btn quiet back" data-action="back">กลับ</button>
-      <p class="eyebrow">ถนนในแผนที่ กทม.${s.bmaDistrict ? ` · เขต${esc(s.bmaDistrict)}` : ''}</p>
+      <p class="eyebrow">ถนนในแผนที่ กทม.${s.bmaDistrict ? ` · เขต${esc(s.bmaDistrict)}` : s.stretchOf ? ' · ช่วงที่ไม่มีระเบียน' : ''}</p>
       <h2>${typeSwatch(type)} ${esc(s.name || 'ถนนไม่ระบุชื่อในแผนที่')}</h2>
       <p class="store-status"><span class="status-pill tone-neutral">${esc(type?.th || '')}</span>${word(s.mapType) ? ` <span class="status-pill tone-neutral">${esc(s.mapType)}</span>` : ''}</p>
       ${volume}
       <p><button type="button" class="btn quiet small" data-action="toggle-layer" data-id="junctions" aria-pressed="${junctionsOn}">${junctionsOn ? 'ซ่อนทางแยกที่ สจส. สำรวจ' : 'ดูทางแยกที่ สจส. สำรวจ'}</button></p>
       <dl class="facts">
         <dt>ผู้ดูแลตามแผนที่</dt><dd><span class="operator-name">${logo ? logoMark(logo, {height: 22}) : ''}<span>${esc(agency?.th || 'กรุงเทพมหานคร')}</span></span>${s.unit ? `<br><span class="hint">${esc(s.unit)} · ชั้นแผนที่ของหน่วยนี้</span>` : ''}</dd>
-        ${route && route.sections.length > 1 ? `<dt>ชื่อเดียวกัน</dt><dd><button type="button" class="link-button" data-action="select-route" data-id="${esc(route.id)}">${esc(route.name)}</button> <span class="hint">${num(route.sections.length)} แนวในแผนที่</span></dd>` : ''}
+        ${route && route.sections.length > 1 ? `<dt>ชื่อเดียวกัน</dt><dd><button type="button" class="link-button" data-action="select-route" data-id="${esc(route.id)}">${esc(route.name)}</button> <span class="hint">${num(route.sections.filter(x => !x.stretchOf).length)} แนวในแผนที่</span></dd>` : ''}
         ${s.fromRef || s.toRef ? `<dt>จาก – ถึง</dt><dd>${esc(s.fromRef || '…')} – ${esc(s.toRef || '…')}</dd>` : ''}
         ${Number.isFinite(s.lengthKm) ? `<dt>ความยาว</dt><dd><span class="data-number">${dec(s.lengthKm * 1000)}</span> ม. <span class="hint">ตามแผนที่</span></dd>` : ''}
+        ${drawnStretch(s)}
         ${widths ? `<dt>ความกว้าง</dt><dd>${esc(widths)}</dd>` : ''}
         ${s.lanes ? `<dt>ช่องจราจร</dt><dd><span class="data-number">${num(s.lanes)}</span></dd>` : ''}
         ${word(s.surface) ? `<dt>ผิวจราจร</dt><dd>${esc(s.surface)} <span class="hint">ตามแผนที่</span></dd>` : ''}
-        <dt>ทะเบียนทางหลวงท้องถิ่น</dt><dd>${s.registryNames ? `ชื่อนี้ในเขตนี้มี ${num(s.registryNames)} ระเบียนในทะเบียนของ กทม.` : 'ไม่พบชื่อนี้ในทะเบียนของเขตนี้ที่มีอยู่'}<br><span class="hint">จับคู่ชื่อและเขต (คำนวณเพื่อแสดงผล) ไม่ได้ยืนยันว่าเป็นช่วงเดียวกัน</span></dd>
+        ${s.stretchOf ? '' : `<dt>ทะเบียนทางหลวงท้องถิ่น</dt><dd>${s.registryNames ? `ชื่อนี้ในเขตนี้มี ${num(s.registryNames)} ระเบียนในทะเบียนของ กทม.` : 'ไม่พบชื่อนี้ในทะเบียนของเขตนี้ที่มีอยู่'}<br><span class="hint">จับคู่ชื่อและเขต (คำนวณเพื่อแสดงผล) ไม่ได้ยืนยันว่าเป็นช่วงเดียวกัน</span></dd>`}
         <dt>จังหวัด</dt><dd>${d.provinces.length ? `${d.provinces.map(x => `<button type="button" class="link-button" data-action="select-province" data-id="${esc(x.code)}">${esc(x.th)}</button>`).join(' · ')}<br><span class="hint">จังหวัดที่แนวอยู่ (คำนวณเพื่อแสดงผล)</span>` : 'ไม่ระบุ'}</dd>
         <dt>แหล่ง</dt><dd>${d.source ? `${esc(String(d.source.title || '').split(' — ')[0])}<br><span class="hint">${esc(d.source.provider || '')}</span>` : esc(s.sourceId)}</dd>
         <dt>ตรวจเมื่อ</dt><dd>${esc(thaiDate(s.checkedOn)) || '—'}</dd>

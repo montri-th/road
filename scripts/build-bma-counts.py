@@ -11,8 +11,8 @@ picture tables stand as numbers in scripts/bma-statbook.json (ten years at the m
 bridges of January 2564). scripts/bma-counts-files.json pins every file by SHA-256; a file that differs stops the build.
 
 What one number is: the vehicles counted on one road at one survey point on one weekday, 07.00–19.00 (12 hours), without
-motorcycles. It is not an average day and never becomes one here: against the DOH's daily averages at the same roads the
-ratio runs from 0.4 to 1.0 (meta.tests.againstDoh), so nothing is converted and the numbers stay a series of their own.
+motorcycles. It is not an average day and never becomes one here: against the DOH's daily averages at the same roads 80% of
+the ratios lie between 0.3 and 1.0 (meta.tests.againstDoh), so nothing is converted and the numbers stay a series of their own.
 
 Two files are written:
   bma-intersections.json  every survey (the pins and the survey panel): point, roads, three dayparts × six classes
@@ -20,6 +20,10 @@ Two files are written:
                           estimate for the main city roads (สำนักการโยธา) that have no survey
 
 Rules (DATA_METHOD §18):
+  * one line is one stretch of road (0.9.7). The BMA map gives every record of a road's name the same drawing, made of all its
+    pieces: pieces more than 100 m apart are different stretches, a record is drawn on the one it speaks of (the roads it runs
+    from and to, else its district and length), a stretch no record speaks of is a line of its own (`<record>~2`), and each
+    stretch is counted, estimated and measured once however many records stand on it;
   * a count goes on a line only when the line carries the road's own name (spelling folded, names in brackets, a short
     reviewed list) and passes within 40 m of the survey point; a main road's count never goes on a lane of the same name;
   * a survey without a readable coordinate gets the point where its two named roads cross, when that point is one; this
@@ -27,7 +31,7 @@ Rules (DATA_METHOD §18):
   * a line shows one real survey: of each place on it the latest, and of those the middle one by size (meta.tests.shown:
     it comes closer to the next survey than the latest one, or the middle one of all); the others are listed with their dates;
   * at the end of a road the table counts only the vehicles entering the junction, so such a count is marked, and a count
-    of a through road is preferred;
+    of a through road is preferred; a road goes on when its name crosses a ring 80 m around the point on both sides;
   * a roundabout printed as an inbound and an outbound table (Victory and Democracy Monuments) stays a survey: a vehicle
     driving straight through stands in both tables, so its counts go on no line;
   * the count at a junction leaves out the vehicles on a flyover or in a tunnel there (the department's own note): theirs
@@ -62,7 +66,11 @@ warnings.filterwarnings('ignore')
 BUILT = '2026-12-25'
 SCHEMA = 'citymeter-road-bma-traffic/1'
 LEVELS = (1000, 3000, 10000, 30000)
-TIE_M, END_M, CROSS_M, PLACE_M, SEED = 40, 30, 60, 35, 7
+TIE_M, CROSS_M, PLACE_M, SEED = 40, 60, 35, 7
+# One line of the BMA map is one stretch of road (0.9.7): the map draws some roads as pieces kilometres apart, the same
+# pieces on every record of the road's name. Pieces further apart than STRETCH_M are different stretches; a loose piece
+# shorter than LOOSE_M that belongs to no record is left out. RING_M: how far from a junction a road is looked for on both sides.
+STRETCH_M, LOOSE_M, RING_M = 100, 50, 80
 GRADE = re.compile(r'(อุโมงค์|สะพานข้ามแยก)')   # a tunnel or a flyover at a junction: not the road's count at grade
 RANGE, GATE_WITHIN1, GATE_COVER, MIN_GROUP, SPLITS = 0.80, 95.0, (77, 83), 30, 6
 END_FLOOR = 1000   # a main road counted only at its end, below this: one direction of a road that leaves the junction
@@ -316,23 +324,29 @@ def read_bridges(path, classes):
 # ---------------------------------------------------------------------------------------------- the model
 
 class City:
-    """The BMA map's lines, what they meet and the counts on them."""
+    """The BMA map's roads by stretch, what they meet and the counts on them.
+
+    The map gives several records of one road name the same drawn line, made of every piece of that road (ถนนรัชดาภิเษก:
+    three records, one of ยานนาวา, one of ดินแดง and one of ห้วยขวาง, each with both stretches, six kilometres apart). Here
+    one line is one stretch (`ids`): it is counted, measured and estimated once, and every record is drawn on the stretch it
+    speaks of (`home`). A stretch that no record speaks of keeps a line of its own (`<record>~2`), without a width."""
 
     def __init__(self, road, data):
         S = road['sections']
         self.F = {f: i for i, f in enumerate(S['fields'])}
+        self.dict = S['dict']
         self.rows = S['rows']
         self.unit_name = S['dict']['u']
         load = lambda k: {i: [polyline(p) for p in parts] for i, parts in json.load(open(data / f'lines-{k}.json', encoding='utf-8'))['rows']}
-        geom = lambda parts: (lambda ls: ls[0] if len(ls) == 1 else MultiLineString(ls))([LineString(p) for p in parts if len(p) >= 2])
-        self.geo = {i: geom(p) for i, p in load('bma').items()}
+        drawn = {i: parts for i, parts in json.load(open(data / 'lines-bma.json', encoding='utf-8'))['rows']}
+        self.agency = {i: self.shape(p) for k in ('doh', 'drr') for i, p in load(k).items()}
+        self.agency_ids = sorted(self.agency)
+        self.agency_tree = STRtree([self.agency[i] for i in self.agency_ids])
+        self.cut(drawn)
         self.ids = sorted(self.geo)
         self.pos = {i: k for k, i in enumerate(self.ids)}
         self.shapes = [self.geo[i] for i in self.ids]
         self.tree = STRtree(self.shapes)
-        self.agency = {i: geom(p) for k in ('doh', 'drr') for i, p in load(k).items()}
-        self.agency_ids = sorted(self.agency)
-        self.agency_tree = STRtree([self.agency[i] for i in self.agency_ids])
         self.names = {i: names_of(self.get(i, 'n')) for i in self.ids}
         self.key = {i: fold(re.sub(r'\(.*?\)', '', clean(self.get(i, 'n')))) for i in self.ids}
         self.by_name = collections.defaultdict(list)
@@ -340,8 +354,115 @@ class City:
             for n in self.names[i]:
                 self.by_name[n].append(i)
 
-    def get(self, i, f):
-        r = self.rows[i]
+    @staticmethod
+    def shape(parts):
+        ls = [LineString(p) for p in parts if len(p) >= 2]
+        return ls[0] if len(ls) == 1 else MultiLineString(ls)
+
+    # ---- one line, one stretch
+    def cut(self, drawn):
+        """`geo` line → geometry · `records` line → the map records drawn on it (the first gives its width) · `pieces`
+        line → (a record that carries the drawing, which of its pieces) · `loose` lines no record speaks of."""
+        cell = lambda i, f: (lambda v: self.dict[f][v] if f in self.dict and isinstance(v, int) else v)(self.rows[i][self.F[f]] if self.F[f] < len(self.rows[i]) else None)
+        pts = {i: [polyline(p) for p in parts] for i, parts in drawn.items()}
+        whole = {i: self.shape(p) for i, p in pts.items()}
+        named, lanes = collections.defaultdict(list), collections.defaultdict(list)
+        for i in drawn:
+            for n in names_of(cell(i, 'n')):
+                named[n].append(i)
+            if cell(i, 'u') != 'สำนักการโยธา' and cell(i, 'bd'):
+                lanes[cell(i, 'bd')].append(whole[i])
+        spots = [(g, d) for d, gs in lanes.items() for g in gs]
+        lane_tree, of_district = STRtree([g for g, _ in spots]), {d: STRtree(gs) for d, gs in lanes.items()}
+
+        def stretches(parts):
+            """Which pieces belong together: no more than STRETCH_M apart. The longest stretch first."""
+            ls = [(k, LineString(p)) for k, p in enumerate(parts) if len(p) >= 2]
+            left, out = list(range(len(ls))), []
+            while left:
+                run, got = [left.pop(0)], []
+                while run:
+                    a = run.pop()
+                    got.append(a)
+                    near = [b for b in left if ls[a][1].distance(ls[b][1]) <= STRETCH_M]
+                    left = [b for b in left if b not in near]
+                    run += near
+                out.append(sorted(ls[a][0] for a in got))
+            return sorted(out, key=lambda ks: (-sum(LineString(parts[k]).length for k in ks), ks[0]))
+
+        def inside(line, district):
+            """Metres of a stretch whose nearest lane (each lane is of one district office) is one of that district."""
+            m = 0
+            for g in line.geoms if hasattr(line, 'geoms') else [line]:
+                n = max(1, round(g.length / 50))
+                m += g.length / n * sum(spots[int(lane_tree.nearest(g.interpolate((k + .5) / n, normalized=True)))][1] == district for k in range(n))
+            return m
+
+        def by_district(i, lines):
+            """The stretch with as much road in the record's own district as the record states; else the nearest to it."""
+            district, km = cell(i, 'bd'), cell(i, 'km')
+            if district not in of_district:
+                return 0
+            m = [inside(g, district) for g in lines]
+            if not any(m):
+                return min(range(len(lines)), key=lambda k: lanes[district][int(of_district[district].nearest(lines[k]))].distance(lines[k]))
+            return min((k for k in range(len(lines)) if m[k]), key=lambda k: abs(math.log(m[k] / (1000 * km))) if km else -m[k])
+
+        def by_cross_streets(i, lines, same):
+            """The one stretch that meets the most of the roads the record runs from and to, or None."""
+            met = [sum(any(whole[j].distance(g) <= CROSS_M for n in spelled(cell(i, f) or '') for j in named.get(n, ()) if j not in same) for f in ('f', 'to')) for g in lines]
+            return met.index(max(met)) if max(met) and met.count(max(met)) == 1 else None
+        groups = collections.defaultdict(list)
+        for i in sorted(drawn):
+            groups[tuple(drawn[i])].append(i)
+        self.geo, self.records, self.pieces, self.loose, self.of = {}, {}, {}, set(), {}
+        self.homes, self.agree, spare, self.fragments = collections.Counter(), [0, 0], len(self.rows), collections.defaultdict(list)      # homes, agree: of the main roads
+        for same in groups.values():
+            parts = pts[same[0]]
+            cuts = stretches(parts)
+            lines = [self.shape([parts[k] for k in ks]) for ks in cuts]
+            home = {}
+            for i in same:
+                if len(cuts) == 1:
+                    home[i] = 0
+                    continue
+                a, b = by_cross_streets(i, lines, set(same)), by_district(i, lines)
+                home[i] = b if a is None else a
+                if cell(i, 'u') == 'สำนักการโยธา':
+                    self.homes['crossStreets' if a is not None else 'district'] += 1
+                    if a is not None:              # where both rules can tell: how often the second one says the same
+                        self.agree[0] += 1
+                        self.agree[1] += a == b
+            for k, (ks, g) in enumerate(zip(cuts, lines)):
+                here = sorted((i for i in same if home[i] == k), key=lambda i: (-(cell(i, 'km') or 0), i))
+                if not here and g.length < LOOSE_M:
+                    self.fragments[tuple(same)].append(g.length)
+                    continue
+                if here:
+                    u = here[0]
+                else:
+                    u, spare = spare, spare + 1
+                    self.loose.add(u)
+                self.geo[u], self.records[u], self.pieces[u], self.of[u] = g, here, ks, (tuple(same), k, len(cuts))
+
+    def id_of(self, u):
+        """The line's own id: its first record's, or that of a record with the same drawing and the stretch's number."""
+        if u not in self.loose:
+            return self.rows[u][0]
+        same, k, _ = self.of[u]
+        return f'{self.rows[same[0]][0]}~{k + 1}'
+
+    def ids_on(self, u):
+        """Every map record drawn on the line (one count or one estimate stands for all of them)."""
+        return [self.id_of(u)] if u in self.loose else [self.rows[i][0] for i in sorted(self.records[u])]
+
+    def get(self, u, f):
+        """A cell of the line's record. A stretch no record speaks of has the road's name and keeper, and nothing else."""
+        if u in self.loose:
+            if f not in ('n', 'u'):
+                return None
+            u = self.of[u][0][0]
+        r = self.rows[u]
         k = self.F[f]
         return r[k] if k < len(r) else None
 
@@ -361,6 +482,17 @@ class City:
         """Class of the carriageway width in the map: 0 not given · 1 ≤ 6 m · 2 ≤ 10 · 3 ≤ 15 · 4 wider."""
         w = self.get(i, 'sw') or self.get(i, 'w')
         return 0 if not w else 1 + sum(w > t for t in (6, 10, 15))
+
+    def goes_on(self, i, p):
+        """Does the road leave the junction at p on two sides? The road = every line of its name near p, and where it crosses
+        a ring RING_M wide: on both sides (more than 90° apart), or on one (the two carriageways of its end count as one)."""
+        ring = p.buffer(RING_M, 64).exterior
+        at = []
+        for j, _ in self.near(p, RING_M):
+            if j == i or self.names[j] & self.names[i]:
+                q = self.geo[j].intersection(ring)
+                at += [math.atan2(g.y - p.y, g.x - p.x) for g in (q.geoms if hasattr(q, 'geoms') else [q]) if not g.is_empty and g.geom_type == 'Point']
+        return any(math.cos(a - b) < 0 for a, b in combinations(at, 2))
 
 
 def spelled(name):
@@ -414,11 +546,9 @@ def tie(city, survey, point):
             legs.setdefault(i, {'m': round(d), 'roads': []})['roads'].append(k)
     out = []
     for i, t in legs.items():                      # a road that bends at the junction stands in two rows: both sides add up
-        parts = city.geo[i].geoms if hasattr(city.geo[i], 'geoms') else [city.geo[i]]
-        ends = [Point(q) for part in parts for q in (part.coords[0], part.coords[-1])]
-        goes_on = any(j != i and city.names[j] & city.names[i] for j, _ in close)
+        mid = len(survey['approaches']) == 1       # one road in the table: a count in mid-block holds both directions
         out.append({'line': i, 'survey': survey['id'], 'roads': t['roads'], 'v': sum(volume(survey['approaches'][k]) for k in t['roads']), 'm': t['m'],
-                    'end': len(t['roads']) == 1 and not goes_on and min(e.distance(p) for e in ends) < END_M, 'mid': len(survey['approaches']) == 1, 'date': survey['date']})
+                    'end': len(t['roads']) == 1 and not mid and not city.goes_on(i, p), 'mid': mid, 'date': survey['date']})
     return out
 
 
@@ -449,6 +579,18 @@ def stands_for(counts, place):
     for c in sorted([c for c in counts if not c['end']] or counts, key=lambda c: (c['date'], c['survey'])):
         last[place(c['survey'])] = c
     return middle(last.values()), len(last)
+
+
+def halfway(line):
+    """The point halfway along a line, by length: where its bar and its pin stand (as scripts/build-data.py has it)."""
+    parts = list(line.geoms) if hasattr(line, 'geoms') else [line]
+    left = sum(g.length for g in parts) / 2
+    for g in parts:
+        if left <= g.length:
+            break
+        left -= g.length
+    q = g.interpolate(left)
+    return [round(q.x / KX, 5), round(q.y / KY, 5)]
 
 
 def junction_key(name):
@@ -727,7 +869,7 @@ def main():
     for i, c in on.items():
         for x in c:
             for k in x['roads']:
-                survey_of[x['survey']]['approaches'][k].setdefault('lines', []).append(city.rows[i][0])
+                survey_of[x['survey']]['approaches'][k].setdefault('lines', []).extend(city.ids_on(i))
     root = {i: i for i in value}                     # lines that share a survey are hidden together
 
     def find(i):
@@ -782,7 +924,15 @@ def main():
                         'sameLevelPct': pct(sum(band(a) == band(b) for a, b in p), len(p)), 'within1LevelPct': pct(sum(abs(band(a) - band(b)) <= 1 for a, b in p), len(p))}
     repeat, along = steady(again), steady(along)          # the same place on another day · another place of the same line
     shown_test = {'next': len(nxt['latest']), **{k: near(k) for k in nxt}}
-    check(shown_test['shown']['within1.5xPct'] >= max(shown_test['latest']['within1.5xPct'], shown_test['middleOfAll']['within1.5xPct']), 'the survey a line shows comes closer to the next one than the latest survey, or the middle one of all, does')
+    # The rule against each other way of choosing, survey by survey: how often only one of the two came within 1.5 times of the
+    # next survey, and how likely so uneven a split is by chance (exact sign test).
+    hit = {k: np.array(v) <= math.log10(1.5) for k, v in nxt.items()}
+    for k in ('latest', 'middleOfAll'):
+        a, b = int(np.sum(hit['shown'] & ~hit[k])), int(np.sum(hit[k] & ~hit['shown']))
+        shown_test[k].update(onlyShown=a, onlyThis=b, chance=round(min(1.0, 2 * sum(math.comb(a + b, x) for x in range(min(a, b) + 1)) / 2 ** (a + b)), 4))
+    one, other = shown_test['latest'], shown_test['middleOfAll']
+    check(one['onlyShown'] > one['onlyThis'] and one['chance'] < .05 and (other['onlyShown'] >= other['onlyThis'] or other['chance'] >= .05),
+          f"the survey a line shows comes closer to the next one than the latest survey does ({one['onlyShown']} to {one['onlyThis']}), and as close as the middle one of all ({other['onlyShown']} to {other['onlyThis']}, no more than chance)")
     at_end = {'lines': len(ends_vs), 'medianOfThrough': round(float(np.median(ends_vs)), 2)}
     mid_block = {'lines': len(mids_vs), 'medianOfMidBlock': round(float(np.median(mids_vs)), 2)}
     check(0.85 <= mid_block['medianOfMidBlock'] <= 1.15, f"a through road at a junction reads like a count in mid-block ({mid_block['medianOfMidBlock']} times, {mid_block['lines']} lines)")
@@ -849,11 +999,13 @@ def main():
     filled = []
     for i in works_todo:
         if i not in guess:
-            filled.append([city.rows[i][0], 0, None, None, None, around[i], None, 'width'])
+            filled += [[k, 0, None, None, None, around[i], None, 'loose' if i in city.loose else 'width'] for k in city.ids_on(i)]
             continue
         lo, hi, g = ranges[('works', works_group(around[i], i))]
-        filled.append([city.rows[i][0], 3, band(10 ** guess[i]), two(10 ** (guess[i] + lo)), two(10 ** (guess[i] + hi)), around[i], g, 'model'])
-    check(len(filled) + sum(city.works(i) for i in value) == sum(city.works(i) for i in city.ids), 'every main city road has a count, an estimate or a reason')
+        filled += [[k, 3, band(10 ** guess[i]), two(10 ** (guess[i] + lo)), two(10 ** (guess[i] + hi)), around[i], g, 'model'] for k in city.ids_on(i)]
+    with_count = {k for i in value for k in city.ids_on(i)}
+    check(len(filled) == len({r[0] for r in filled}) and not with_count & {r[0] for r in filled}
+          and {r[0] for r in filled} | {k for i in value if city.works(i) for k in city.ids_on(i)} == {k for i in city.ids if city.works(i) for k in city.ids_on(i)}, 'every main city road has a count, an estimate or a reason')
     check(all(r[3] <= r[4] for r in filled if r[1] == 3), 'every estimate has a range, low ≤ high')
 
     # 7 · the river bridges: the file of October 2567, the bridges in the monthly files and the table of January 2564
@@ -1005,16 +1157,35 @@ def main():
                'dayparts × the six classes in meta.classes order, lines: the map records this count is read on}]}',
         'intersections': len(slim), 'points': sum(r['lat'] is not None for r in slim), 'places': len(pins), 'located': dict(located), 'held': dict(held)}, 'rows': slim}
     counted = []
-    for i in sorted(value, key=lambda i: (-value[i], city.rows[i][0])):
+    for i in value:
         c = shown[i]
         legs = [survey_of[c['survey']]['approaches'][k]['counts'] for k in c['roads']]
         seen = sorted({(x['date'], x['survey'], x['v'], int(x['end'])) for x in on[i]}, reverse=True)
-        counted.append([city.rows[i][0], c['v'], c['date'], c['survey'], int(c['end']), spots_on[i], spot(c['survey']), [sum(q[k] for l in legs for q in l) for k in range(6)], [[s, d, v, e] for d, s, v, e in seen]])
+        counted += [[k, c['v'], c['date'], c['survey'], int(c['end']), spots_on[i], spot(c['survey']), [sum(q[x] for l in legs for q in l) for x in range(6)], [[s, d, v, e] for d, s, v, e in seen]] for k in city.ids_on(i)]
+    counted.sort(key=lambda r: (-r[1], r[0]))
     check(all(sum(r[7]) == r[1] for r in counted) and all(sum(b['cells']) == b['v'] for b in bridges), 'the six classes add up to every value shown')
     on_line = {r[0] for r in counted}
-    check(all(i in on_line or i in {city.rows[j][0] for j in low} for r in ten for i in r[3]), 'the ten-year rows stand on lines with a count')
+    check(all(i in on_line or i in {k for j in low for k in city.ids_on(j)} for r in ten for i in r[3]), 'the ten-year rows stand on lines with a count')
     km = lambda ids: round(sum(city.geo[i].length for i in ids) / 1000, 1)
     works_all, dist_all = [i for i in city.ids if city.works(i)], [i for i in city.ids if not city.works(i)]
+    records_on = lambda ids: sum(len(city.records[i]) for i in ids)
+    # What the page draws for a record whose drawing holds several stretches: its own, and a line of its own for each stretch
+    # no record speaks of. A lane without a count keeps its drawing: nothing on it is said of the wrong place.
+    together, cuts, left_out = collections.defaultdict(list), [], []
+    for i in city.ids:
+        together[city.of[i][0]].append(i)
+    for same, on_it in together.items():
+        n = city.of[on_it[0]][2]
+        if n > 1 and (city.works(on_it[0]) or any(i in value for i in on_it)):
+            left_out += city.fragments.get(same, [])
+            for i in on_it:
+                a = city.geo[i]
+                cuts += [[k, city.rows[same[0]][0] if i in city.loose else None, city.pieces[i], halfway(a), round(a.length / 1000, 3), len(on_it)] for k in city.ids_on(i)]
+    cuts.sort(key=lambda r: r[0])
+    drawn_cut = [same for same, on_it in together.items() if city.works(on_it[0]) and city.of[on_it[0]][2] > 1]
+    shared = [same for same, on_it in together.items() if city.works(on_it[0]) and len(same) > 1]
+    loose = [i for i in works_all if i in city.loose]
+    check(sum(records_on([i]) for i in city.ids) == sum(r[0].startswith('BMAMAP:') for r in city.rows), 'every record of the BMA map is drawn on one line')
     vals = [r[1] for r in counted] + [b['v'] for b in bridges if b['ids']]
     meta = {
         'schema': SCHEMA, 'built': BUILT, 'roadBuilt': road['meta']['built'],
@@ -1028,13 +1199,21 @@ def main():
         'tie': {'withinM': TIE_M, 'rule': 'ชื่อถนนในตารางตรงกับชื่อของแนวในแผนที่ กทม. และแนวผ่านในระยะ 40 เมตรจากจุดสำรวจ', 'spellings': len(SPELLINGS),
                 'medianM': round(float(np.median([x['m'] for c in on.values() for x in c]))), 'roadCounts': len({(x['survey'], k) for c in on.values() for x in c for k in x['roads']})},
         'counts': {'surveys': len(slim), 'roadCounts': sum(len(r['approaches']) for r in slim), 'places': len(pins),
-                   'works': {'lines': len(works_all), 'counted': sum(i in value for i in works_all), 'estimated': sum(r[1] == 3 for r in filled), 'none': sum(r[1] == 0 for r in filled)},
-                   'district': {'lines': len(dist_all), 'counted': sum(i in value for i in dist_all), 'none': sum(i not in value for i in dist_all)},
+                   # lines: records of the BMA map · stretches: roads on the ground, each once · loose: stretches no record speaks of
+                   'works': {'lines': records_on(works_all), 'counted': records_on(i for i in works_all if i in value), 'estimated': records_on(guess), 'none': records_on(i for i in works_todo if i not in guess),
+                             'stretches': {'counted': sum(i in value for i in works_all), 'estimated': len(guess), 'none': sum(i not in guess for i in works_todo)},
+                             'loose': {'counted': sum(i in value for i in loose), 'none': sum(i not in value for i in loose)}},
+                   'district': {'lines': records_on(dist_all), 'counted': records_on(i for i in dist_all if i in value), 'none': records_on(i for i in dist_all if i not in value)},
                    'atEnd': sum(end.values()), 'bridges': sum(bool(b['ids']) for b in bridges)},
+        'stretch': {'overM': STRETCH_M, 'looseUnderM': LOOSE_M, 'drawings': len(drawn_cut), 'records': sum(map(len, drawn_cut)), 'sameDrawing': {'drawings': len(shared), 'records': sum(map(len, shared))},
+                    'home': dict(city.homes), 'homeTest': {'records': city.agree[0], 'same': city.agree[1]}, 'loose': {'lines': len(loose), 'km': km(loose)}, 'fragments': {'pieces': len(left_out), 'm': round(sum(left_out))}, 'ringM': RING_M,
+                    'rule': 'หนึ่งยอดใช้กับถนนช่วงที่ต่อกันเท่านั้น (ช่องว่างไม่เกิน 100 เมตร) และแต่ละระเบียนของแผนที่ กทม. วาดบนช่วงที่ตรงกับถนนต้นทาง–ปลายทางหรือเขตของระเบียน'},
+        # kilometres of road, each stretch once however many records of the map stand on it
         'km': {'works': {'counted': km([i for i in works_all if i in value]), 'estimated': km(guess), 'none': km([i for i in works_todo if i not in guess])},
                'district': {'counted': km([i for i in dist_all if i in value]), 'none': km([i for i in dist_all if i not in value])}},
-        'basis': {'model': f'ยอดสำรวจ {len(value):,} แนวของแผนที่ กทม.', 'width': 'แผนที่ กทม. ไม่มีความกว้างของถนนนี้ ซึ่งเป็นข้อมูลหลักที่ใช้ประมาณ',
-                  'district': f"ถนนและซอยที่สำนักงานเขตดูแล: มียอดสำรวจ {tests['district']['counted']:,} จาก {len(dist_all):,} แนว และค่าประมาณยังไม่ผ่านเกณฑ์กับถนนกลุ่มนี้"},
+        'basis': {'model': f'ยอดสำรวจบนถนน {len(value):,} ช่วงของแผนที่ กทม.', 'width': 'แผนที่ กทม. ไม่มีความกว้างของถนนนี้ ซึ่งเป็นข้อมูลหลักที่ใช้ประมาณ',
+                  'loose': 'ช่วงนี้ไม่มีจุดสำรวจ และแผนที่ กทม. ไม่มีระเบียนที่บอกความกว้างของช่วงนี้ จึงประมาณไม่ได้',
+                  'district': f"ถนนและซอยที่สำนักงานเขตดูแล: มียอดสำรวจ {records_on(i for i in dist_all if i in value):,} จาก {records_on(dist_all):,} แนว และค่าประมาณยังไม่ผ่านเกณฑ์กับถนนกลุ่มนี้"},
         'around': {'road': 'ถนนสายเดียวกันมียอดสำรวจที่แนวอื่น', 'meets': 'ไม่มียอดบนถนนสายนี้ แต่บรรจบถนนที่มียอดสำรวจ', 'alone': 'ไม่บรรจบถนนที่มียอดสำรวจ'},
         'gateRules': {'estimate': 'ชนะค่ากลางของถนนกว้างเท่ากัน · คลาดไม่เกิน 1 ระดับ ≥ 95% · ช่วง 80% ครอบยอดที่ซ่อนไว้ 77–83% · อย่างน้อย 30 แนวต่อกลุ่ม · อ่านผลถ่วงตามกลุ่มของแนวที่ยังไม่มียอด'},
         'gates': gates, 'publish': {'works': gates['works']['pass'], 'district': gates['district']['pass']}, 'groups': groups,
@@ -1049,7 +1228,8 @@ def main():
     traffic = {'meta': meta, 'counted': {'fields': ['id', 'v', 'date', 'survey', 'end', 'spots', 'place', 'cells', 'history'], 'rows': counted}, 'bridges': bridges,
                'surveys': {**{k: survey_of[k]['name'] for k in sorted({x['survey'] for c in on.values() for x in c} | {h[0] for b in bridges for h in b['history'] if not h[0].startswith('bridge-')})},
                            'bridge-2564': 'ไฟล์สะพานข้ามแม่น้ำ 2564', 'bridge-2567': 'ไฟล์สะพานข้ามแม่น้ำ 2567'},
-               'grade': grade, 'tenYear': {'years': years, 'fields': ['road', 'junction', 'place', 'lines', 'values', 'surveys'], 'rows': ten},
+               # pieces: which parts of the record's row in lines-bma.json make the stretch (of: the record whose drawing it is, for a stretch without a record)
+               'stretches': {'fields': ['id', 'of', 'pieces', 'c', 'km', 'n'], 'rows': cuts}, 'grade': grade, 'tenYear': {'years': years, 'fields': ['road', 'junction', 'place', 'lines', 'values', 'surveys'], 'rows': ten},
                'filled': {'fields': ['id', 'tier', 'level', 'low', 'high', 'around', 'group', 'basis'], 'rows': filled}}
     if check.bad:
         sys.exit(f'{len(check.bad)} checks failed')

@@ -9,7 +9,9 @@
  *   filled    a main city road with no survey: a level (one of five bands) and an 80% range, never one number, or the
  *             reason it has none. Lanes of the district offices are not estimated: the test did not pass for them;
  *   tenYear   one count a year at the same junctions, 2559–2568, from the department's yearly book;
- *   grade     tunnels and flyovers, which the count at a junction leaves out (the department's own note).
+ *   grade     tunnels and flyovers, which the count at a junction leaves out (the department's own note);
+ *   stretches the pieces of the map's drawing each record speaks of (0.9.7): the BMA map gives every record of a road's
+ *             name the same drawing, with stretches kilometres apart, and a count stands only for the one it was made on.
  *
  * A fourth series of its own: twelve hours of one day are not the vehicles per day of DOH and DRR (beside DOH's own
  * averages on the same roads the ratio runs from 0.3 to 0.9), so nothing is converted or compared across.
@@ -40,7 +42,7 @@ const records = table => (table?.rows || []).map(row => Object.fromEntries((tabl
 const pushTo = (map, key, value) => { if (!map.has(key)) map.set(key, []); map.get(key).push(value); };
 
 /**
- * data/bma-traffic.json → {meta, rows, byLine, byId, cells, years, ten, tenByLine, tenByPlace, grade, gradeByPlace}.
+ * data/bma-traffic.json → {meta, rows, byLine, byId, cells, years, ten, tenByLine, tenByPlace, grade, gradeByPlace, stretches}.
  *   rows    one row per count shown (lines that show the same survey share it, as a DRR route's lines do), busiest
  *           first: {id, ids, v, rank, n, place, date, survey, end, bridge}. A bridge outside the page's lines has no id.
  *   byLine  Map(record id → {v, date, survey, place, spots, end, history, name, bridge})
@@ -87,7 +89,30 @@ export function decodeBmaTraffic(raw, {roadBuilt = ''} = {}) {
   const ten = records(raw.tenYear), tenByLine = new Map(), tenByPlace = new Map(), grade = raw.grade || [], gradeByPlace = new Map();
   for (const r of ten) { for (const id of r.lines || []) pushTo(tenByLine, id, r); if (r.place) pushTo(tenByPlace, r.place, r); }
   for (const g of grade) for (const p of g.places || []) pushTo(gradeByPlace, p, g);
-  return {meta, rows, byLine, byId, cells, ranked: rows.filter(r => !r.end).length, years: raw.tenYear?.years || [], ten, tenByLine, tenByPlace, grade, gradeByPlace};
+  const stretches = records(raw.stretches).filter(x => x.id && Array.isArray(x.pieces) && x.pieces.length && Array.isArray(x.c));
+  return {meta, rows, byLine, byId, cells, ranked: rows.filter(r => !r.end).length, years: raw.tenYear?.years || [], ten, tenByLine, tenByPlace, grade, gradeByPlace, stretches};
+}
+
+/** A record of the source, not a stretch the page adds (placeStretches): what the page's counts of lines count. */
+export const isRecord = s => !s.stretchOf;
+
+/**
+ * One line, one stretch of road (0.9.7). A record whose drawing holds several stretches takes its own: `pieces` (which
+ * parts of its row in data/lines-bma.json), the point halfway along it, `stretch` {km, n: stretches in the drawing}.
+ * Returns the stretches no record speaks of, as lines to stand after the records: the road's name and keeper, no from–to,
+ * width or district, and `stretchOf` the record whose drawing it is.
+ */
+export function placeStretches(sections, bma) {
+  const byId = new Map(sections.map(s => [s.id, s])), extra = [];
+  for (const x of bma?.stretches || []) {
+    const s = byId.get(x.of || x.id);
+    if (!s) continue;
+    const own = {pieces: x.pieces, lng: x.c[0], lat: x.c[1], stretch: {km: x.km, n: x.n}};
+    if (!x.of) { Object.assign(s, own); continue; }
+    extra.push({...s, ...own, id: x.id, index: sections.length + extra.length, stretchOf: s.id, aadt: [], lengthKm: null, fromRef: '', toRef: '',
+      bmaDistrict: '', widthM: null, surfaceWidthM: null, lanes: null, surface: '', mapType: '', registryNames: 0});
+  }
+  return extra;
 }
 
 /** What the page's series switch, legend, chart and table read about this series (js/app.js seriesMeta). */
@@ -301,7 +326,7 @@ export function bmaCoverage(bma, scope, {drawn = () => true, works = 'สำน�
   if (!bma) return null;
   const out = {unit: 'ถนนสายหลักของ กทม.', unitName: 'แนว', total: 0, counted: 0, carried: 0, estimated: 0, none: 0, countedWord: 'มียอดนับของ สจส.', district: {total: 0, counted: 0}};
   for (const s of scope) {
-    if (s.kind !== 'bma' || !drawn(s)) continue;
+    if (s.kind !== 'bma' || !isRecord(s) || !drawn(s)) continue;
     const has = bma.byLine.has(s.id);
     if (s.unit !== works) { out.district.total += 1; if (has) out.district.counted += 1; continue; }
     out.total += 1;

@@ -5,12 +5,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { placeLabels } from '../js/pins.js';
-import { decodeBmaTraffic, bmaSeriesMeta, bmaClassInfo, bmaCountCard, bmaFilledCard, bmaCoverage, bmaChangeBlock, changeGroups, tenYearChart, tenYearPlace, tenYearReadout, gradeBlock, SCALE_FLOOR } from '../js/bma-counts.js';
+import { decodeBmaTraffic, placeStretches, isRecord, bmaSeriesMeta, bmaClassInfo, bmaCountCard, bmaFilledCard, bmaCoverage, bmaChangeBlock, changeGroups, tenYearChart, tenYearPlace, tenYearReadout, gradeBlock, SCALE_FLOOR } from '../js/bma-counts.js';
 import { FAMILIES } from '../js/scales.js';
 import { LEVEL_FILLS } from '../js/estimates.js';
-import { renderOverview, renderSection } from '../js/panel.js';
+import { renderOverview, renderRoute, renderSection } from '../js/panel.js';
 import { computeInsight } from '../js/profile-model.js';
-import { decodeSections } from '../js/model.js';
+import { decodeSections, buildRoutes, summarize } from '../js/model.js';
+import { decodePolyline } from '../js/polyline.js';
+import { buildRouteProfile, buildSectionDetail } from '../js/profile-model.js';
 import { registerDictionary, registerNames, keepThai, translate, SHELL_EN } from '../js/shell/i18n.js';
 import ROAD_EN from '../js/lang-en.js';
 
@@ -18,11 +20,22 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const json = path => JSON.parse(read(path));
 const raw = json('../data/bma-traffic.json'), set = json('../data/bma-intersections.json'), road = json('../data/road.json'), book = json('../scripts/bma-statbook.json');
 const table = t => t.rows.map(r => Object.fromEntries(t.fields.map((f, i) => [f, r[i]])));
-const sections = new Map(decodeSections(road.sections).map(s => [s.id, s])), surveys = new Map(set.rows.map(r => [r.id, r]));
+const surveys = new Map(set.rows.map(r => [r.id, r]));
 const counted = table(raw.counted), filled = table(raw.filled), ten = table(raw.tenYear);
 const volume = a => a.counts.flat().reduce((s, v) => s + v, 0);
 const WORKS = 'สำนักการโยธา';
 const bma = decodeBmaTraffic(raw, {roadBuilt: road.meta.built});
+// The page's lines as js/app.js indexData makes them: the records, then the stretches no record speaks of (0.9.7).
+const list = decodeSections(road.sections), records = list.length, extra = placeStretches(list, bma);
+list.push(...extra);
+const sections = new Map(list.map(s => [s.id, s])), rows = new Map(json('../data/lines-bma.json').rows);
+const KX = 111320 * Math.cos(13.75 * Math.PI / 180), KY = 110574;
+/** What the page draws for a line of the BMA map, in metres: the pieces of its own stretch. */
+const drawn = s => { const own = rows.get(s.stretchOf ? sections.get(s.stretchOf).index : s.index); return (s.pieces ? s.pieces.map(k => own[k]) : own).map(p => decodePolyline(p).map(([x, y]) => [x * KX, y * KY])).filter(p => p.length > 1); };
+const toSegment = ([x, y], [a, b], [c, d]) => { const dx = c - a, dy = d - b, t = Math.max(0, Math.min(1, dx || dy ? ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy) : 0)); return Math.hypot(x - a - t * dx, y - b - t * dy); };
+const toLine = (q, parts) => Math.min(...parts.flatMap(p => p.slice(1).map((v, i) => toSegment(q, p[i], v))));
+const gapOf = (a, b) => Math.min(...a.map(q => toLine(q, [b])), ...b.map(q => toLine(q, [a])));     // pieces of a road do not cross between their points
+const metres = parts => parts.reduce((n, p) => n + p.slice(1).reduce((m, v, i) => m + Math.hypot(v[0] - p[i][0], v[1] - p[i][1]), 0), 0);
 
 test('the file: its schema, its sources by address and SHA-256, the owner’s basis, every check of the build passed', () => {
   const m = raw.meta;
@@ -40,7 +53,7 @@ test('the file: its schema, its sources by address and SHA-256, the owner’s ba
 });
 
 test('a count on a line is one survey of the monthly files: its day, its roads of that name, its six classes', () => {
-  assert.equal(counted.length, 782, 'snapshot');
+  assert.equal(counted.length, 768, 'snapshot');
   for (const c of counted) {
     const s = sections.get(c.id), survey = surveys.get(c.survey);
     assert.equal(s?.kind, 'bma', `${c.id}: a line of the BMA map`);
@@ -76,7 +89,8 @@ test('the survey a line shows: the latest of each place, of those the middle one
   for (const c of counted) for (const h of c.history) if (!h[3]) { const k = `${c.id}|${place(h[0])}`; if (!latest.has(k) || latest.get(k)[1] < h[1]) latest.set(k, h); }
   assert.equal(Math.max(...[...latest.values()].map(h => h[2])), bma.rows[0].v, 'the first finding’s sentence is true: no place’s latest count is higher');
   const t = raw.meta.tests.shown;
-  assert.ok(t.shown['within1.5xPct'] >= t.latest['within1.5xPct'] && t.shown['within1.5xPct'] >= t.middleOfAll['within1.5xPct'], 'the rule comes closest to the next survey');
+  assert.ok(t.shown['within1.5xPct'] > t.latest['within1.5xPct'] && t.latest.chance < 0.05, 'the rule comes closer to the next survey than the latest one does');
+  assert.ok(t.middleOfAll.onlyShown >= t.middleOfAll.onlyThis || t.middleOfAll.chance >= 0.05, 'and as close as the middle one of all, no more than chance apart');
 });
 
 test('a roundabout printed as an inbound and an outbound table goes on no line: a vehicle driving through stands in both', () => {
@@ -109,7 +123,81 @@ test('the gates: main roads pass and are estimated; lanes of the district office
   }
   const c = raw.meta.counts.works;
   assert.equal(c.counted + c.estimated + c.none, c.lines);
-  assert.equal([...sections.values()].filter(s => s.kind === 'bma' && s.unit === WORKS).length, c.lines, 'every main city road has a count, an estimate or a reason');
+  const main = list.filter(s => s.kind === 'bma' && s.unit === WORKS);
+  assert.equal(main.filter(isRecord).length, c.lines, 'the records of the map');
+  assert.ok(main.every(s => bma.byLine.has(s.id) || bma.byId.has(s.id)), 'every main city road has a count, an estimate or a reason');
+});
+
+test('a count stands on the road it was made on: every survey of a line within 40 m of what the page draws (0.9.7)', () => {
+  for (const c of counted) {
+    const line = drawn(sections.get(c.id));
+    for (const [id] of c.history) {
+      const j = surveys.get(id), d = toLine([j.lon * KX, j.lat * KY], line);
+      assert.ok(d <= 41, `${c.id} ${j.name} ${id}: ${Math.round(d)} m from the line`);
+    }
+  }
+  // Until 0.9.6 a record drew every stretch of its road's name, so these showed a count of another part of the city.
+  const at = id => { const c = bma.byLine.get(id); return [c.v, c.name, c.date]; };
+  assert.deepEqual(at('BMAMAP:0:781'), [5494, 'สี่เสาเสาเทเวศร์', '2023-02-16'], 'ศรีอยุธยา in ดุสิต (it read 25,820, counted in ราชเทวี)');
+  assert.deepEqual(at('BMAMAP:0:334'), [38858, 'รัชดา - นราธิวาส', '2024-09-17'], 'รัชดาภิเษก in ยานนาวา (it read 43,086, counted at พระราม 9)');
+  assert.deepEqual(at('BMAMAP:0:335'), at('BMAMAP:0:336'), 'two records on one stretch: one count');
+});
+
+test('one line, one stretch of road: pieces of a drawing further apart than 100 m are different lines (0.9.7)', () => {
+  const m = raw.meta.stretch, key = s => JSON.stringify([rows.get(s.stretchOf ? sections.get(s.stretchOf).index : s.index), s.pieces || null]);
+  assert.deepEqual([m.overM, m.looseUnderM], [100, 50]);
+  const cut = list.filter(s => s.stretch);
+  assert.ok(cut.length > 120 && extra.length > 20 && extra.every(s => s.stretch && !isRecord(s)));
+  for (const s of cut) {
+    const parts = drawn(s), left = new Set(parts.keys()), run = [0]; left.delete(0);
+    while (run.length) { const a = run.pop(); for (const b of [...left]) if (gapOf(parts[a], parts[b]) <= m.overM + 1) { left.delete(b); run.push(b); } }
+    assert.equal(left.size, 0, `${s.id}: one connected stretch`);
+    assert.ok(toLine([s.lng * KX, s.lat * KY], parts) < 5, `${s.id}: its bar and pin stand on it`);
+    assert.ok(Math.abs(metres(parts) / 1000 - s.stretch.km) < 0.02 + 0.01 * s.stretch.km, `${s.id}: ${s.stretch.km} km`);
+  }
+  // The stretches of one drawing are apart, and together they are the drawing but for loose bits under 50 m.
+  const byDrawing = new Map();
+  for (const s of cut) { const k = JSON.stringify(rows.get(s.stretchOf ? sections.get(s.stretchOf).index : s.index)); if (!byDrawing.has(k)) byDrawing.set(k, new Map()); byDrawing.get(k).set(String(s.pieces), s); }
+  for (const [k, group] of byDrawing) {
+    const lines = [...group.values()], used = lines.flatMap(s => s.pieces);
+    assert.equal(new Set(used).size, used.length, 'no piece on two stretches');
+    for (const [i, a] of lines.entries()) for (const b of lines.slice(i + 1)) assert.ok(Math.min(...drawn(a).flatMap(p => drawn(b).map(q => gapOf(p, q)))) > m.overM - 1, `${a.id} and ${b.id} are apart`);
+    const rest = JSON.parse(k).filter((_, i) => !used.includes(i)).map(p => decodePolyline(p).map(([x, y]) => [x * KX, y * KY])).filter(p => p.length > 1);
+    assert.ok(rest.every(p => metres([p]) < m.looseUnderM), `${lines[0].id}: nothing but loose bits is left out`);
+  }
+  // One value per stretch, however many records of the map stand on it, and its kilometres counted once.
+  const lines = new Map();
+  for (const s of list.filter(x => x.kind === 'bma')) { const k = key(s); if (!lines.has(k)) lines.set(k, []); lines.get(k).push(s); }
+  const say = s => { const c = bma.byLine.get(s.id), f = bma.byId.get(s.id); return c ? `count ${c.v} ${c.survey}` : f ? `${f.tier} ${f.level} ${f.low} ${f.high}` : 'none'; };
+  const km = {counted: 0, estimated: 0, none: 0}, n = {counted: 0, estimated: 0, none: 0};
+  for (const group of lines.values()) {
+    assert.equal(new Set(group.map(say)).size, 1, `${group.map(s => s.id)}: ${group.map(say)}`);
+    if (group[0].unit !== WORKS) continue;
+    const kind = say(group[0]).startsWith('count') ? 'counted' : say(group[0]).startsWith('3') ? 'estimated' : 'none';
+    km[kind] += metres(drawn(group[0])) / 1000; n[kind] += 1;
+  }
+  assert.deepEqual(n, raw.meta.counts.works.stretches);
+  for (const k of Object.keys(km)) assert.ok(Math.abs(km[k] - raw.meta.km.works[k]) < 0.5, `${k}: ${km[k].toFixed(1)} km, ${raw.meta.km.works[k]} in the file`);
+});
+
+test('a stretch no record speaks of: the road’s name and keeper, no district, ends or width, and never counted as a record', () => {
+  const s = sections.get('BMAMAP:0:13~1');
+  assert.deepEqual([s.name, s.unit, s.stretchOf, s.bmaDistrict, s.fromRef, s.toRef, s.lengthKm, s.widthM, s.lanes], ['ถนนจตุโชติ', WORKS, 'BMAMAP:0:13', '', '', '', null, null, null]);
+  assert.equal(summarize(list).byKind.bma, 10680);
+  assert.equal(summarize(list).sections, records);
+  assert.deepEqual(bmaCoverage(bma, list), bmaCoverage(bma, list.filter(isRecord)));
+  const routes = buildRoutes(list), route = routes.get(s.routeId), trafficById = new Map(list.filter(x => bma.byLine.has(x.id)).map(x => [x.id, [{series: 'bma', v: bma.byLine.get(x.id).v, rank: 1}]]));
+  assert.equal(route.lengthKm, Math.round(route.sections.filter(isRecord).reduce((a, x) => a + x.lengthKm, 0) * 1000) / 1000, 'the road’s length is the sum of its records');
+  const page = renderRoute(buildRouteProfile(route, {trafficById}), {bmaTraffic: bma, series: 'bma'});
+  assert.match(page, /ช่วงที่ไม่มีระเบียน<\/span> · 10,204 ม\./); assert.match(page, / · อีก 1 ช่วงไม่มีระเบียน<\/span>/);
+  const card = renderSection(buildSectionDetail(s, {routeById: routes, trafficById}), {bmaTraffic: bma});
+  assert.match(card, /ถนนในแผนที่ กทม\. · ช่วงที่ไม่มีระเบียน/); assert.match(card, /ไม่มีระเบียนใดบอกเขต จาก–ถึง หรือความกว้างของช่วงนี้/);
+  assert.doesNotMatch(card, /ทะเบียนทางหลวงท้องถิ่น|เขตทาง/);
+  const own = renderSection(buildSectionDetail(sections.get('BMAMAP:0:334'), {routeById: routes, trafficById}), {bmaTraffic: bma});
+  assert.match(own, /<dt>แนวที่วาด<\/dt>[\s\S]*ช่วงที่ตรงกับระเบียนนี้ จาก 2 ช่วงที่แผนที่วาดไว้ด้วยกัน/);
+  assert.doesNotMatch(renderSection(buildSectionDetail(sections.get('BMAMAP:0:755'), {routeById: routes, trafficById}), {bmaTraffic: bma}), /แนวที่วาด/, 'a record drawn as one line says nothing of stretches');
+  const app = read('../js/app.js');
+  assert.match(app, /state\.records = state\.scope\.filter\(isRecord\);/); assert.match(app, /num\(state\.records\.length\)\} ตอนและสายบนแผนที่/);
 });
 
 test('the ranking: through roads by size, a lower bound after them without a rank', () => {
@@ -248,7 +336,8 @@ test('a line without a count: a level and a range, or the reason; the coverage k
   assert.match(html, /ประมาณการ ไม่ใช่ยอดนับ/); assert.match(html, /ช่วงที่เป็นไปได้ 80%/); assert.match(html, /ทดสอบโดยซ่อนยอดจริง/);
   const lane = [...sections.values()].find(s => s.kind === 'bma' && s.unit !== WORKS && !bma.byLine.has(s.id));
   assert.match(bmaFilledCard(bma, lane), /ยังไม่ประมาณ[\s\S]*ค่าประมาณยังไม่ผ่านเกณฑ์กับถนนกลุ่มนี้/);
-  assert.match(bmaFilledCard(bma, sections.get(filled.find(f => f.tier === 0).id)), /ไม่มีความกว้างของถนนนี้/);
+  assert.match(bmaFilledCard(bma, sections.get(filled.find(f => f.basis === 'width').id)), /ไม่มีความกว้างของถนนนี้/);
+  assert.match(bmaFilledCard(bma, sections.get(filled.find(f => f.basis === 'loose').id)), /ไม่มีระเบียนที่บอกความกว้างของช่วงนี้/);
   const c = bmaCoverage(bma, [...sections.values()]), n = raw.meta.counts;
   assert.deepEqual([c.total, c.counted, c.estimated, c.none], [n.works.lines, n.works.counted, n.works.estimated, n.works.none]);
   assert.deepEqual(c.district, {total: n.district.lines, counted: n.district.counted});
@@ -287,10 +376,12 @@ test('English: every Thai sentence of these cards reads, names stay Thai', () =>
   for (const b of raw.bridges) for (const id of b.ids) see(bmaCountCard(bma, id));
   for (const f of filled) see(bmaFilledCard(bma, sections.get(f.id)));
   see(bmaFilledCard(bma, {id: 'BMAMAP:1:x'})); see(bmaChangeBlock(bma));
+  for (const s of list.filter(x => x.stretch)) see(renderSection(buildSectionDetail(s), {bmaTraffic: bma}).match(/<p class="eyebrow">ถนนในแผนที่[\s\S]*?<\/p>|<dt>แนวที่วาด[\s\S]*?<\/dd>/g)?.join('').replace(/ · เขต[ก-๙\s]+(?=<)/, '') || '');
+  see(' · อีก 2 ช่วงไม่มีระเบียน');
   for (const g of raw.grade) for (const p of g.places) see(gradeBlock(bma, p));
   for (const r of ten) if (r.place) see(tenYearPlace(bma, r.place));
   for (const [y, v] of [[2559, 1000], [2566, 2000]]) see(tenYearReadout({year: y, v, survey: '202304-03'}));
-  see('เส้นประ · ทล. และ ทช. ยอดนับปีก่อนหน้า 13 เส้น ประมาณการ 1,252 เส้น · ถนนสายหลักของ กทม. ประมาณการ 247 แนว · ไม่ใช่ยอดนับ ไม่อยู่ในอันดับ');   // the map menu
+  see('เส้นประ · ทล. และ ทช. ยอดนับปีก่อนหน้า 13 เส้น ประมาณการ 1,252 เส้น · ถนนสายหลักของ กทม. ประมาณการ 266 แนว · ไม่ใช่ยอดนับ ไม่อยู่ในอันดับ');   // the map menu
   assert.deepEqual([...missing], []);
   assert.equal(translate('คัน/12 ชม. · กทม. 2564–69 · สีแบบลอการิทึม').startsWith('vehicles/12 h · BMA 2021–26 · '), true);
   assert.equal(translate('85 จุด'), '85 places');

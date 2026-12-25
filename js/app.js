@@ -50,7 +50,7 @@ import {createCodec, createNavigator} from './shell/url.js';
 import {mapBudget, budgetPixelRatio, reloadOnContextLoss} from './shell/maplibre-guard.js';
 import {pageTitle} from './shell/title.js';
 import {FAMILIES, inkFor} from './scales.js';
-import {BMA_TRAFFIC_URL, decodeBmaTraffic, bmaSeriesMeta, bmaClassInfo, bmaCoverage, bmaChangeBlock, tenYearReadout} from './bma-counts.js';
+import {BMA_TRAFFIC_URL, decodeBmaTraffic, placeStretches, isRecord, bmaSeriesMeta, bmaClassInfo, bmaCoverage, bmaChangeBlock, tenYearReadout} from './bma-counts.js';
 import {ESTIMATES_URL, LEVEL_FILLS, decodeEstimates, estimateCounts, estimateLegend, osmLevelNote, publishedRow} from './estimates.js';
 
 const $ = id => document.getElementById(id);
@@ -86,7 +86,7 @@ const animate = () => !reduced();
 const state = {
   data: null, sections: [], sectionById: new Map(), routeById: new Map(), typeById: new Map(), agencyById: new Map(), sourcesById: new Map(),
   statusByRoute: new Map(), trafficById: new Map(), seriesMeta: {}, geometry: new Map(), bbox: new Map(), features: [], logos: {}, provinces: null,
-  scope: [], base: [], scopeIds: new Set(),
+  scope: [], records: [], base: [], scopeIds: new Set(),
   routeId: '', series: 'doh', view: 'traffic', page: 0, rankBy: 'volume',
   focusMode: 'auto', panel: {mode: 'overview', id: ''}, history: [],
   map: null, loaded: false, mapTheme: '', initialCameraDone: false, tileTemplate: '', lastPreset: '',
@@ -155,7 +155,7 @@ function sectionLabel(s) {
   if (!s) return '';
   if (s.kind === 'doh') return s.routeCode ? `ทล.${highwayNumber(s.routeCode)} ${s.name}` : s.name;
   if (s.kind === 'drr') return s.routeCode ? `${s.routeCode} ${s.name}` : s.name;
-  if (s.kind === 'bma') return [s.name || 'ถนนไม่ระบุชื่อ', s.bmaDistrict ? `เขต${s.bmaDistrict}` : ''].filter(Boolean).join(' · ');
+  if (s.kind === 'bma') return [s.name || 'ถนนไม่ระบุชื่อ', s.bmaDistrict ? `เขต${s.bmaDistrict}` : s.stretchOf ? 'ช่วงที่ไม่มีระเบียน' : ''].filter(Boolean).join(' · ');
   if (s.kind === 'pty') return `${s.name} · พัทยา`;
   if (s.kind === 'lao') return `${s.name} · ${s.unit}`;
   return state.routeById.get(s.routeId)?.name || s.name;
@@ -225,8 +225,11 @@ function update({fit = false} = {}) {
   if (!state.seriesPicked) state.series = defaultSeries(f);
   state.scope = filterSections(state.sections, filterOf(f), {routeById: state.routeById});
   state.scopeIds = new Set(state.scope.map(s => s.id));
+  // What the page counts and lists are records of the sources; the map also draws the stretches the BMA map holds that no
+  // record speaks of (0.9.7, js/bma-counts.js placeStretches).
+  state.records = state.scope.filter(isRecord);
   const route = currentRoute();
-  state.base = route ? state.scope.filter(s => s.routeId === route.id) : state.scope;
+  state.base = route ? state.records.filter(s => s.routeId === route.id) : state.records;
   state.page = 0;
 
   // Keep the panel honest: a route that no longer exists closes; an open route shows its panel.
@@ -342,7 +345,7 @@ function changeRows({limit = 5} = {}) {
 /** Drawn records and routes per province in the scope (the province crumb's own count). */
 function provinceRows() {
   const by = new Map();
-  for (const s of state.scope) {
+  for (const s of state.records) {
     for (const code of new Set([...s.provinceCodes, s.surveyProvince].filter(Boolean))) {
       const e = by.get(code) || {code, name: provinceByCode(code)?.th || code, stations: 0, routes: new Set()};
       e.stations++;
@@ -699,7 +702,7 @@ function renderLegend() {
 let chartDispose = null;
 function chartTrafficRows() {
   const filtered = activeFilterCount(values()) > 0 || Boolean(state.routeId);
-  const base = state.routeId ? new Set(state.base.map(s => s.id)) : state.scopeIds;
+  const base = state.routeId ? new Set(state.scope.filter(s => s.routeId === state.routeId).map(s => s.id)) : state.scopeIds;
   // A row without a drawn line has no province or type to filter by: it is listed only when nothing is filtered.
   const out = [];
   for (const r of trafficRows()) {
@@ -1053,7 +1056,7 @@ function massingAnchors() {
 }
 
 function provinceScope() {
-  return filterSections(state.sections, {...filterOf(values()), province: ''}, {routeById: state.routeById});
+  return filterSections(state.sections, {...filterOf(values()), province: ''}, {routeById: state.routeById}).filter(isRecord);
 }
 
 function updateSpatialLayers() {
@@ -1393,7 +1396,7 @@ function initMap() {
     },
     onSelect: r => selectSection(r.id, {fromMap: true}),
     onHover: r => state.scene?.setHover(r ? r.id : ''),
-    onLayout: stats => { $('map-status').textContent = `${num(stats.visiblePins)} หมุด · ${num(state.scope.length)} ตอนและสายบนแผนที่`; },
+    onLayout: stats => { $('map-status').textContent = `${num(stats.visiblePins)} หมุด · ${num(state.records.length)} ตอนและสายบนแผนที่`; },
   });
   updatePins();
   state.map.on('style.load', installSpatialLayers);
@@ -1580,17 +1583,27 @@ function wireEvents() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('results').hidden) { $('results').hidden = true; $('open-table').focus(); } });
 }
 
-/** data/lines-*.json: per drawn record, its line as encoded polyline parts (build-data.py, 15 m simplification). */
+/**
+ * data/lines-*.json: per drawn record, its line as encoded polyline parts (build-data.py, 15 m simplification). A record
+ * of the BMA map with a stretch of its own draws that one, and the stretches no record speaks of come from the same row
+ * (0.9.7: `pieces`, js/bma-counts.js placeStretches).
+ */
 function addLines(raw) {
+  const extra = new Map();
+  for (const s of state.sections) if (s.stretchOf) { if (!extra.has(s.stretchOf)) extra.set(s.stretchOf, []); extra.get(s.stretchOf).push(s); }
   for (const [index, parts] of raw?.rows || []) {
-    if (!state.sections[index]) continue;
-    const decoded = parts.map(p => decodePolyline(p)).filter(p => p.length >= 2);
-    if (!decoded.length) continue;
-    state.geometry.set(index, decoded);
-    let b = null;
-    for (const part of decoded) for (const [x, y] of part) b = b ? [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)] : [x, y, x, y];
-    state.bbox.set(index, b);
+    const record = state.sections[index];
+    if (!record) continue;
+    for (const s of [record, ...(extra.get(record.id) || [])]) drawLine(s.index, s.pieces ? s.pieces.map(k => parts[k]).filter(Boolean) : parts);
   }
+}
+function drawLine(index, parts) {
+  const decoded = parts.map(p => decodePolyline(p)).filter(p => p.length >= 2);
+  if (!decoded.length) return;
+  state.geometry.set(index, decoded);
+  let b = null;
+  for (const part of decoded) for (const [x, y] of part) b = b ? [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)] : [x, y, x, y];
+  state.bbox.set(index, b);
 }
 
 /** One GeoJSON feature per drawn record; filters and focus change layer filters and states, never this data. */
@@ -1617,6 +1630,7 @@ function buildFeatures() {
 function indexData() {
   const d = state.data;
   state.sections = decodeSections(d.sections);
+  state.sections.push(...placeStretches(state.sections, state.bma));
   for (const s of state.sections) s.lineIds = [s.routeId]; // the province model counts routes per province through lineIds
   state.sectionById = new Map(state.sections.map(s => [s.id, s]));
   state.routeById = buildRoutes(state.sections, d.routeNames || {});

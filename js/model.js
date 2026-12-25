@@ -118,7 +118,8 @@ export function buildRoutes(sections, names = {}) {
     r.sections.push(s);
     r.types.set(s.typeId, (r.types.get(s.typeId) || 0) + 1);
     for (const code of s.provinceCodes) r.provinces.set(code, (r.provinces.get(code) || 0) + 1);
-    if (s.lengthKm == null) r.lengthComplete = false; else r.lengthKm += s.lengthKm;
+    // A stretch no record speaks of (0.9.7) is no record without a length: the road's length stays the sum of its records.
+    if (!s.stretchOf) { if (s.lengthKm == null) r.lengthComplete = false; else r.lengthKm += s.lengthKm; }
     for (const a of s.aadt) r.aadt.push({...a, sectionId: s.id});
   }
   for (const r of routes.values()) {
@@ -161,7 +162,8 @@ export function filterSections(sections, f = {}, {routeById = new Map()} = {}) {
 }
 
 /** Counts for the tiles and the legend. */
-export function summarize(sections) {
+export function summarize(list) {
+  const sections = list.filter(s => !s.stretchOf);             // records of the sources, not the stretches the page adds (0.9.7)
   const routes = new Set(), provinces = new Set(), byKind = {doh: 0, drr: 0, exat: 0, bma: 0, pty: 0, lao: 0}, byType = new Map();
   for (const s of sections) {
     routes.add(s.routeId);

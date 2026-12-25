@@ -73,7 +73,7 @@ export function buildRouteProfile(route, {scopeIds = null, statusByRoute = new M
   const peak = route.aadt[0] || null;
   return {
     route, kind: KIND[route.kind], sections, provinces,
-    lengthKm: route.lengthKm, sectionsCount: route.sections.length,
+    lengthKm: route.lengthKm, sectionsCount: route.sections.filter(s => !s.stretchOf).length,
     peak, status: statusByRoute.get(route.id) || [],
     title: route.kind === 'doh' && route.code ? `ทางหลวงหมายเลข ${highwayNumber(route.code)}` : route.name,
   };
