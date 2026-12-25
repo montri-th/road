@@ -63,7 +63,7 @@ export function buildProvinceModel(rows, geojson, {datasetCodes = null} = {}) {
 export function installProvinceLayers(map, geojson, {onSelect, fill = true, outlineBefore} = {}) {
   const beforeId = firstLineLayerId(map);
   map.addSource(SOURCE, {type: 'geojson', data: {type: 'FeatureCollection', features: []}, promoteId: 'code',
-    attribution: 'ขอบเขตจังหวัด: <a href="https://github.com/chingchai/OpenGISData-Thailand" target="_blank" rel="noopener">OpenGISData-Thailand</a> (CC BY 4.0)'});
+    attribution: 'ขอบเขตจังหวัด: OpenGISData-Thailand (CC BY 4.0)'});
   const outlineColor = () => ['case', ['==', ['get', 'quiet'], 1], cssVar('--border-default', '#C9D0CB'), cssVar('--border-emphasis', '#7D877F')];
   // Road (0.1.0): the traffic scale is the map's one data scale, so the frames carry no count fill — the province
   // chips carry the number (`fill: false`); a fill would put a second blue sequential scale under the traffic lines.
