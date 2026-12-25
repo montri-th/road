@@ -65,7 +65,10 @@ export function installOsmContext(map, {sourceId, beforeId, visible = true, majo
   // A wide invisible target, as for the agencies' lines: a hairline cannot be pressed on a phone.
   map.addLayer({id: OSM_HIT, type: 'line', source: sourceId, 'source-layer': 'transportation', minzoom: 9, filter,
     layout: {visibility: visible ? 'visible' : 'none'}, paint: {'line-color': '#000000', 'line-opacity': 0, 'line-width': 12}}, beforeId);
+  // The file may arrive after the buildings and the agencies' lines: the context roads still go under both.
+  const under = () => ['focus-massing-3d', 'city-massing', 'road-casing'].find(id => map.getLayer(id)) || beforeId;
   const addMajor = fc => {
+    const beforeId = under();
     if (map.getSource(OSM_MAJOR_SOURCE)) map.getSource(OSM_MAJOR_SOURCE).setData(fc);
     else map.addSource(OSM_MAJOR_SOURCE, {type: 'geojson', data: fc, tolerance: 0.5});
     if (!map.getLayer(OSM_MAJOR_LAYER)) {

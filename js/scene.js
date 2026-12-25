@@ -1,6 +1,6 @@
 /**
  * Road 3D scene — a three.js scene drawn inside one MapLibre custom layer (the Transit recipe: the pmndrs
- * "raycast cycling" studio look — one soft directional shadow on the ground from the city massing, a quiet fill light,
+ * "raycast cycling" studio look — one soft directional shadow on the ground, a quiet fill light,
  * overlapping objects under the cursor cycled on repeated clicks).
  *
  * Content:
@@ -12,8 +12,8 @@
  *    the LDS `activity` 41-value LUT, drawn unlit and opaque so the HEX on screen is the HEX of the legend on both
  *    themes (LDS: no lightness or opacity change on data colours); the rims in the marker ink give the form and carry
  *    hover and selection. Bars compare records of ONE series only; the scene never holds two series.
- *  - context massing: the buildings around the focus (merged, translucent, never pickable, never hiding data: depth
- *    is cleared before the scene).
+ * The grey buildings are the map's own layers (js/massing.js), see-through and under the roads; depth is cleared before the
+ * scene, so they never hide a bar.
  *
  * Coordinates: scene units are metres relative to ORIGIN (Bangkok); x = east, y = up, z = south. Vertex positions
  * are stored relative to the origin, and the 64-bit map matrix is combined with the origin transform on the CPU
@@ -135,14 +135,13 @@ export function barRing([x, z], radius, sides = BAR.sides) {
  *
  * Content setters:
  *  setBars([{id, sid, lng, lat, value, fill, quiet}], {max})
- *  setContext(GeoJSON features with properties {height, base}) — focus massing, merged, not pickable
  *  setScale({zoom, latitude}) — rebuilds heights and widths in half-zoom buckets
  */
 export function installScene(map, THREE, maplibregl, {beforeId, palette = {}, onHover, onSelect, onCycle, reducedMotion = () => false} = {}) {
-  const colors = {context: '#FFFFFF', lineQuiet: '#B4BDB7', edge: '#182327', hover: '#347DA8', selected: '#176B82', shadowOpacity: 0.2, ...palette};
+  const colors = {lineQuiet: '#B4BDB7', edge: '#182327', hover: '#347DA8', selected: '#176B82', shadowOpacity: 0.2, ...palette};
   const T = sceneTransform(maplibregl);
-  const state = {enabled: true, bars: [], max: 1, context: [], hoverId: '', selectedId: '', cycle: {ids: [], cycle: 0}, failed: false, pickables: [], zoom: 10, latitude: ORIGIN.lat, bucket: -1,
-    meshes: {bars: [], context: []}};
+  const state = {enabled: true, bars: [], max: 1, hoverId: '', selectedId: '', cycle: {ids: [], cycle: 0}, failed: false, pickables: [], zoom: 10, latitude: ORIGIN.lat, bucket: -1,
+    meshes: {bars: []}};
   let renderer = null, scene = null, camera = null, sun = null, ground = null, raycaster = null, shadowCenter = null, disposed = false, frameMatrix = null, lastHits = [];
   const geometries = new Set(), materials = new Set();
   const track = g => { geometries.add(g); return g; };
@@ -295,34 +294,7 @@ export function installScene(map, THREE, maplibregl, {beforeId, palette = {}, on
     map.triggerRepaint();
   }
 
-  /** Focus massing (context): one merged translucent solid that casts and receives the soft shadow. */
-  function rebuildContext() {
-    if (!scene) return;
-    clear('context');
-    const positions = [], normals = [], indices = [];
-    for (const f of state.context) {
-      const rings = ringsOf(f).map(ring => ring.map(xz));
-      if (!rings.length) continue;
-      const data = buildExtrusion(rings, {height: Number(f.properties?.height) || 3, base: Number(f.properties?.base) || 0});
-      const offset = positions.length / 3;
-      for (const v of data.positions) positions.push(v);
-      for (const v of data.normals) normals.push(v);
-      for (const i of data.indices) indices.push(i + offset);
-    }
-    if (indices.length) {
-      const mesh = new THREE.Mesh(geometryFrom({positions: new Float32Array(positions), normals: new Float32Array(normals), indices: new Uint32Array(indices)}),
-        standard({color: colors.context, transparent: true, opacity: 0.38, depthWrite: false}));
-      mesh.castShadow = true; mesh.receiveShadow = true;
-      mesh.renderOrder = -1;
-      mesh.userData = {kind: 'context'};
-      scene.add(mesh);
-      state.meshes.context.push(mesh);
-    }
-    if (renderer) renderer.shadowMap.needsUpdate = true;
-    map.triggerRepaint();
-  }
-
-  function rebuildAll() { rebuildContext(); rebuildBars(); }
+  function rebuildAll() { rebuildBars(); }
 
   function refreshPickables() {
     state.pickables = state.meshes.bars.filter(m => !m.userData.quiet);
@@ -384,7 +356,6 @@ export function installScene(map, THREE, maplibregl, {beforeId, palette = {}, on
 
   return {
     setBars(bars, {max} = {}) { state.bars = Array.isArray(bars) ? bars : []; state.max = Number.isFinite(max) && max > 0 ? max : Math.max(1, ...state.bars.map(b => b.value || 0)); rebuildBars(); },
-    setContext(features) { state.context = Array.isArray(features) ? features : []; rebuildContext(); },
     /** Heights and widths follow the zoom in half-zoom buckets. */
     setScale({zoom = state.zoom, latitude = state.latitude} = {}) {
       const bucket = Math.round(zoom * 2) / 2;
@@ -403,7 +374,7 @@ export function installScene(map, THREE, maplibregl, {beforeId, palette = {}, on
     hitTest: hitsAt,
     get hits() { return lastHits.slice(); },
     get failed() { return state.failed; },
-    get counts() { return {bars: state.meshes.bars.length, context: state.context.length, zoomBucket: state.bucket}; },
+    get counts() { return {bars: state.meshes.bars.length, zoomBucket: state.bucket}; },
     dispose() {
       if (disposed) return;
       disposed = true;
