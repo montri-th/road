@@ -200,7 +200,7 @@ function saveURL() {
 /* ---------- theme ---------- */
 function scenePalette() {
   return {
-    context: cssVar('--scene-context', '#FFFFFF'), lineQuiet: cssVar('--scene-line-quiet', '#B4BDB7'), edge: cssVar('--map-marker-stroke', '#182327'),
+    lineQuiet: cssVar('--scene-line-quiet', '#B4BDB7'), edge: cssVar('--map-marker-stroke', '#182327'),
     hover: cssVar('--map-hover-stroke', '#347DA8'), selected: cssVar('--map-selected-stroke', '#176B82'), shadowOpacity: Number(cssVar('--scene-shadow-opacity', '0.2')) || 0.2,
   };
 }
@@ -1118,11 +1118,10 @@ function installSpatialLayers() {
     onSelect: sid => { const s = state.sections[sid]; if (s) selectSection(s.id, {fromMap: true}); },
     onHover: sid => state.scene?.setHover(state.sections[sid]?.id || ''),
   }) : null;
+  // The buildings stand under the roads: a road is drawn over what it passes, never behind it.
   state.massing = installMassing(map, {
-    beforeId: MASSING_BEFORE, colors: {quiet: palette.massingQuiet, focus: palette.massingFocus, ground: palette.ground},
+    beforeId: map.getLayer(ROAD_LAYERS.casing) ? ROAD_LAYERS.casing : MASSING_BEFORE, colors: {quiet: palette.massingQuiet, focus: palette.massingFocus, ground: palette.ground},
     tileUrl: t => (state.tileTemplate ? state.tileTemplate.replace('{z}', t.z).replace('{x}', t.x).replace('{y}', t.y) : ''),
-    focusRenderer: state.THREE ? 'external' : 'maplibre',
-    onFeatures: features => { state.scene?.setContext(features); },
     onResult: result => { $('map-status').dataset.massing = `${result.features || 0}`; },
   });
   if (state.THREE) {
