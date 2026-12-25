@@ -66,6 +66,7 @@ TIE_M, END_M, CROSS_M, PLACE_M, SEED = 40, 30, 60, 35, 7
 GRADE = re.compile(r'(อุโมงค์|สะพานข้ามแยก)')   # a tunnel or a flyover at a junction: not the road's count at grade
 RANGE, GATE_WITHIN1, GATE_COVER, MIN_GROUP, SPLITS = 0.80, 95.0, (77, 83), 30, 6
 END_FLOOR = 1000   # a main road counted only at its end, below this: one direction of a road that leaves the junction
+UNCLEAR = 2                          # counts of one place within a span of the ten years that differ by more than this many times
 BKK_BOX = (13.4, 14.1, 100.2, 101.0)
 MONTH_ABBR = {'ม.ค.': 1, 'ก.พ.': 2, 'มี.ค.': 3, 'เม.ย.': 4, 'พ.ค.': 5, 'มิ.ย.': 6, 'ก.ค.': 7, 'ส.ค.': 8, 'ก.ย.': 9, 'ต.ค.': 10, 'พ.ย.': 11, 'ธ.ค.': 12}
 MONTH_FULL = ('มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม')
@@ -462,6 +463,13 @@ def road_names(text):
     return {n for part in re.split(r'\s*-\s*', clean(text)) for n in spelled(part)} | spelled(text)
 
 
+def same_road(name, want):
+    """A road of the book is a road of a survey: the same name or nearly, and the same numbers in it — ลาดพร้าว is not ลาดพร้าว 64,
+    สุขุมวิท not สุขุมวิท 77 (0.9.1: in 0.9.0 the ten years of a main road also stood on the lanes that carry its name)."""
+    digits = lambda n: re.findall(r'\d+', n)
+    return name in want or any(digits(name) == digits(w) and (name in w or w in name or difflib.SequenceMatcher(None, name, w).ratio() >= .85) for w in want)
+
+
 def by_name(surveys):
     """Point the surveys whose file has no usable coordinate at the other surveys of their junction: the same junction name, at
     least two of the same roads, and all of those at one spot. A coordinate far from two such surveys that agree is not used.
@@ -770,7 +778,7 @@ def main():
             for how, guess_v in (('latest', past[-1]['v']), ('middleOfAll', middle(past)['v']), ('shown', stands_for(past, spot)[0]['v'])):
                 nxt[how].append(abs(math.log10(guess_v / thru[k][2])))
     near = lambda k: {'medianX': round(float(10 ** np.median(nxt[k])), 2), 'within1.5xPct': pct(int(np.sum(np.array(nxt[k]) <= math.log10(1.5))), len(nxt[k]))}
-    steady = lambda p: {'pairs': len(p), 'medianDifferencePct': round(float(100 * (np.median([max(a, b) / min(a, b) for a, b in p]) - 1))),
+    steady = lambda p: {'pairs': len(p), 'medianDifferencePct': round(float(100 * (np.median([max(a, b) / min(a, b) for a, b in p]) - 1))), 'within2xPct': pct(sum(max(a, b) <= 2 * min(a, b) for a, b in p), len(p)),
                         'sameLevelPct': pct(sum(band(a) == band(b) for a, b in p), len(p)), 'within1LevelPct': pct(sum(abs(band(a) - band(b)) <= 1 for a, b in p), len(p))}
     repeat, along = steady(again), steady(along)          # the same place on another day · another place of the same line
     shown_test = {'next': len(nxt['latest']), **{k: near(k) for k in nxt}}
@@ -906,7 +914,7 @@ def main():
         c.sort(key=lambda x: (x['date'], x.get('book', 0)), reverse=True)
         at = here_by_name.get(junction_key(name), [])
         want = road_names(road_text) if road_text else set()
-        hits = [(s, a) for s in at for a in s['approaches'] if not want or spelled(a['name']) & want or any(fold(a['name']) in w or w in fold(a['name']) for w in want)]
+        hits = [(s, a) for s in at for a in s['approaches'] if not want or spelled(a['name']) & want or same_road(fold(a['name']), want)]
         grade.append({'name': name, 'road': road_text, 'v': c[0]['v'], 'date': c[0]['date'], 'places': sorted({place[s['id']] for s, _ in hits}),
                       'lines': sorted({i for _, a in hits for i in a.get('lines', [])}) if want else [], 'history': [[x['date'], x['v'], x.get('survey') or f"book-{x['book']}"] for x in c]})
     grade.sort(key=lambda g: -g['v'])
@@ -927,13 +935,12 @@ def main():
             by_value[(int(a[:4]) + 543, volume(p) + volume(q))].append((survey_of[a], fold(p['name']), [p, q]))
     for page, road_text, junction, values in book['tenYear']['rows']:
         want = road_names(road_text) | ({'เพลินจิต'} if road_text == 'สุขุมวิท' else set())        # one road under two names at the expressway
-        near = lambda n: n in want or any(n in w or w in n or difflib.SequenceMatcher(None, n, w).ratio() >= .85 for w in want)
         hits, values, stands = [], list(values), {}         # stands: the survey that holds the year's count, where a monthly file does
         for k, (y, v) in enumerate(zip(years, values)):
             if v is None or y < 2564:
                 continue
             all_same = by_value.get((y, v), [])
-            same = [(s, a) for s, n, use in all_same if near(n) for a in use]
+            same = [(s, a) for s, n, use in all_same if same_road(n, want) for a in use]
             if all_same and not same and any(junction_key(s['name']) in junction_key(junction) or junction_key(junction) in junction_key(s['name']) for s, _, _ in all_same):
                 values[k] = None                    # the book prints the count of another road of that junction
                 held['a ten-year count that the monthly file gives to another road (left out)'] += 1
@@ -942,7 +949,10 @@ def main():
             hits += same
             if same:
                 stands[str(y)] = same[0][0]['id']
-        named = [(s, a) for s in here_by_name.get(junction_key(junction), []) for a in s['approaches'] if near(fold(a['name']))]
+        named = []
+        for s in here_by_name.get(junction_key(junction), []):       # by the junction's name: the road itself, else one spelled nearly so
+            own = [a for a in s['approaches'] if spelled(a['name']) & want]
+            named += [(s, a) for a in own or [a for a in s['approaches'] if same_road(fold(a['name']), want)]]
         spots = [(s, a) for s, a in hits + named if s['_p'] is not None]
         lines = sorted({i for _, a in spots for i in a.get('lines', [])})
         ten.append([road_text, junction, max((place[s['id']] for s, _ in spots), default=None), lines, values, stands])
@@ -950,9 +960,13 @@ def main():
     print('ten-year cells found in the surveys', dict(found))
     check(late[True] / (late[True] + late[False]) >= 0.98, f'ten-year table: {late[True]} of {late[True] + late[False]} counts of 2564 and 2566–2568 stand in the survey files with the same value')
     span = lambda v, a, b: [x for y, x in zip(years, v) if a <= y <= b and x]
-    moved = [(np.median(span(r[4], 2566, 2568)) / np.median(span(r[4], 2559, 2562))) for r in ten if span(r[4], 2559, 2562) and span(r[4], 2566, 2568)]
+    both = [p for p in ((span(r[4], 2559, 2562), span(r[4], 2566, 2568)) for r in ten) if all(p)]
+    # Two counts of one span more than twice apart (4% of repeated counts are) say nothing sure of the change between the
+    # spans: such a place is listed with its counts and stands in no group (0.9.1; พระรามที่ 4 at เกษมราษฎร์: 8,936 in 2560).
+    told = [p for p in both if all(max(s) <= UNCLEAR * min(s) for s in p)]
+    moved = [np.median(b) / np.median(a) for a, b in told]
     steady_by = 1 + repeat['medianDifferencePct'] / 100
-    change = {'from': [2559, 2562], 'to': [2566, 2568], 'places': len(moved), 'medianPct': round(float(100 * (np.median(moved) - 1)), 1), 'down': sum(m < 1 for m in moved), 'up': sum(m > 1 for m in moved),
+    change = {'from': [2559, 2562], 'to': [2566, 2568], 'places': len(told), 'unclear': len(both) - len(told), 'unclearOver': UNCLEAR, 'medianPct': round(float(100 * (np.median(moved) - 1)), 1), 'down': sum(m < 1 for m in moved), 'up': sum(m > 1 for m in moved),
               'downBeyondNoise': sum(m < 1 / steady_by for m in moved), 'upBeyondNoise': sum(m > steady_by for m in moved), 'noisePct': repeat['medianDifferencePct']}
 
     # 8 · write

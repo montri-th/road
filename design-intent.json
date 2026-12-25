@@ -1,6 +1,6 @@
 {
   "artifact": "CityMETER Road — 3D map of Thailand's public roads (agency lines, the BMA official road map and Pattaya City roads from 0.3.0): types, reported traffic volumes and their vehicle mix (0.5.0) per agency series from the agencies' full tables, who maintains them and what is changing",
-  "productVersion": "0.9.0",
+  "productVersion": "0.9.1",
   "updatedOn": "2026-12-25",
   "ldsVersion": "0.9.7",
   "release": "v0.9.7-owner.1",
@@ -30,7 +30,7 @@
     "reports": "optional production layer (CityMETER Traffic Incidents, iTIC via Longdo): accident ●, road closed ■, works ◆ in the marker ink, last 30 days, fetched when switched on",
     "camera": "plan / city (56/28) / model (60, FOV 14) with pitch ≤ 90 − fov/2 − 3; a record keeps zoom ≥ 8, the first finding ≥ 7; room above the ground box for the bars"
   },
-  "chartContract": "traffic: one series at a time in its own unit, the busiest 30 ranked bars in the LUT sample (\"first 30 of N\"), unmatched rows listed (disabled) only without filters; agencies: records per responsible-agency group (count classes); length: OTP official lengths of the latest year per category, never one total; 0.9.0: ten years at one place = one column per year in the LUT sample of its count, a year without a count a dashed gap, every column a button that says its year and count and leads to the survey; the change bar = three parts, each a button that opens its places, each place opening its road",
+  "chartContract": "traffic: one series at a time in its own unit, the busiest 30 ranked bars in the LUT sample (\"first 30 of N\"), unmatched rows listed (disabled) only without filters; agencies: records per responsible-agency group (count classes); length: OTP official lengths of the latest year per category, never one total; 0.9.0: ten years at one place = one column per year in the LUT sample of its count, a year without a count a dashed gap, every column a button that says its year and count and leads to the survey; the change bar = three parts, each a button that opens its places, each place opening its own surveyed junction at the chart of its ten years (0.9.1); places whose counts within one span of years are more than twice apart are listed below the bar as “cannot tell”, with their counts and no percentage",
   "copy": "short natural Thai; units ตอนควบคุม (DOH) / สาย (DRR) / ระบบ (EXAT) / ระเบียน / คัน/วัน; provenance short and factual (title · provider · source link · checked date); methodology in DATA_METHOD.md; คัน/12 ชม. for Bangkok's counts, “อย่างน้อย” for a road counted where it ends",
   "accessibility": "keyboard reachable pins, charts and panel; visible focus; 44 px targets; reduced motion honoured; Thai and English (draft) checked at 393 px and desktop in light and dark",
   "publication": "no Google Drive/Docs links, local paths or credentials in published files (build guard + tests); noindex; release on main after the gate; verify the live site before claiming a release"

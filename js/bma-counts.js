@@ -140,12 +140,16 @@ function gradeNote(list = []) {
   return list.map(g => `<p class="hint">ไม่รวมรถที่ใช้ ${thai(g.name)}<span>: นับแยกได้ ${num(g.v)} ${UNIT} เมื่อ ${esc(thaiDate(g.date))}</span></p>`).join('');
 }
 
+/** Counts of one place further apart than this are said so (the build's meta.change.unclearOver; a test holds them equal). */
+const APART = 2;
+
 /** The change between the first and the last count of a ten-year row, against how far two counts of one place differ. */
 function changeOf(row, years, noise = 13) {
   const at = years.map((y, i) => [y, row.values[i]]).filter(([, v]) => Number.isFinite(v));
   if (at.length < 2) return null;
   const [from, a] = at[0], [to, b] = at[at.length - 1], pct = Math.round((b / a - 1) * 100);
-  return {from, a, to, b, pct, n: at.length, beyond: b / a > 1 + noise / 100 || b / a < 1 / (1 + noise / 100)};
+  const mid = medianOf(at.map(([, v]) => v)), odd = [at[0], at[at.length - 1]].find(([, v]) => v > APART * mid || v < mid / APART);
+  return {from, a, to, b, pct, n: at.length, beyond: b / a > 1 + noise / 100 || b / a < 1 / (1 + noise / 100), odd: odd ? odd[0] : null};
 }
 
 /** What a column of the ten-year chart stands for: its year and count, and the survey itself where its file is here. */
@@ -166,6 +170,7 @@ export function tenYearChart(bma, row, {fillFor = () => null, title = ''} = {}) 
   return `<figure class="ten-year"><figcaption>${title || thai(row.junction)}</figcaption>
       <div class="ten-bars" role="group" aria-label="ยอดนับรายปี">${cols}</div>
       <p class="volume-meta ten-readout" aria-live="polite"><span>ปี ${c.from}</span> <b class="data-number">${num(c.a)}</b> → <span>ปี ${c.to}</span> <b class="data-number">${num(c.b)}</b> <span>(${signed(c.pct)}${c.beyond ? '' : ' ไม่เกินความต่างปกติของการนับคนละวัน'})</span></p>
+      ${c.odd ? `<p class="hint">ยอดปี ${c.odd} ต่างจากยอดกลางของจุดนี้เกิน ${APART} เท่า</p>` : ''}
       <details class="estimate-more"><summary>ตัวเลขรายปี</summary><table class="mix-table"><tbody>${table}</tbody></table></details></figure>`;
 }
 
@@ -223,17 +228,20 @@ const medianOf = list => { const s = [...list].sort((a, b) => a - b), n = s.leng
 /**
  * Main-road places of the yearly book counted in both spans (meta.change: 2559–2562 and 2566–2568), in three groups by
  * the middle count of each span: fewer, about as many, more. “About as many” is within the difference two counts of
- * one place usually have (meta.change.noisePct).
+ * one place usually have (meta.change.noisePct). A fourth group cannot be told (0.9.1): its counts within one span are
+ * more than meta.change.unclearOver times apart, so the middle of the span may be the slip of one year.
  */
 export function changeGroups(bma) {
-  const c = bma?.meta.change, out = [[], [], []];
+  const c = bma?.meta.change, out = [[], [], [], []];
   if (!c) return out;
-  const span = (row, [from, to]) => medianOf(row.values.filter((v, i) => Number.isFinite(v) && bma.years[i] >= from && bma.years[i] <= to));
+  const counts = (row, [from, to]) => row.values.filter((v, i) => Number.isFinite(v) && v > 0 && bma.years[i] >= from && bma.years[i] <= to);
+  const apart = list => Math.max(...list) > c.unclearOver * Math.min(...list);
   const steady = 1 + c.noisePct / 100;
   for (const row of bma.ten) {
-    const before = span(row, c.from), after = span(row, c.to);
-    if (!(before > 0 && after > 0)) continue;
-    const x = after / before;
+    const a = counts(row, c.from), b = counts(row, c.to);
+    if (!a.length || !b.length) continue;
+    if (apart(a) || apart(b)) { out[3].push({row, a, b, pct: 0}); continue; }
+    const before = medianOf(a), after = medianOf(b), x = after / before;
     out[x < 1 / steady ? 0 : x > steady ? 2 : 1].push({row, before, after, pct: 100 * (x - 1)});
   }
   for (const g of out) g.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
@@ -244,25 +252,26 @@ const signed = pct => `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${num(Math.abs(pct
 
 /**
  * Ten years at the same places (the Bangkok view): how many main-road places count fewer, about as many and more
- * vehicles in 2566–2568 than in 2559–2562, each group opening its places. One day a year per place; the table does not
- * say why.
+ * vehicles in 2566–2568 than in 2559–2562, each group opening its places, and a place opening its own ten years
+ * (0.9.1: the road's card leads with one place of the road, often another one). One day a year per place; the table
+ * does not say why.
  */
 export function bmaChangeBlock(bma) {
   const c = bma?.meta.change;
   if (!c?.places) return '';
-  const groups = changeGroups(bma), words = ['น้อยลง', 'ใกล้เคียงเดิม', 'มากขึ้น'], span = ([a, b]) => `${a}–${b}`;
-  const place = ({row, before, after, pct}) => {
-    const text = `<span>${thai(row.road)} · ${thai(row.junction)}<small><span class="data-number">${num(before)}</span> → <span class="data-number">${num(after)}</span></small></span><span class="data-number">${signed(pct)}</span>`;
-    const [action, id] = row.lines?.length ? ['select-section', row.lines[0]] : row.place ? ['select-junction', row.place] : ['', ''];
-    return `<li>${action ? `<button type="button" class="survey-row" data-action="${action}" data-id="${esc(id)}">${text}</button>` : `<div class="survey-row is-static">${text}</div>`}</li>`;
+  const groups = changeGroups(bma), words = ['น้อยลง', 'ใกล้เคียงเดิม', 'มากขึ้น', 'ยังบอกไม่ได้'], span = ([a, b]) => `${a}–${b}`;
+  const range = list => (list.length > 1 ? `${num(Math.min(...list))}–${num(Math.max(...list))}` : num(list[0]));
+  const place = ({row, before, after, a, b, pct}) => {
+    const text = `<span>${thai(row.road)} · ${thai(row.junction)}<small><span class="data-number">${a ? range(a) : num(before)}</span> → <span class="data-number">${b ? range(b) : num(after)}</span></small></span>${a ? '' : `<span class="data-number">${signed(pct)}</span>`}`;
+    return `<li>${row.place ? `<button type="button" class="survey-row" data-action="select-junction" data-id="${esc(row.place)}" data-show="ten">${text}</button>` : `<div class="survey-row is-static">${text}</div>`}</li>`;
   };
   return `<section class="panel-section change-block" aria-labelledby="change-title">
     <div class="section-heading"><h3 id="change-title">รถบนถนนสายหลักของ กทม. ในรอบ 10 ปี</h3><span class="hint">${num(c.places)} จุดเดิม</span></div>
     <p class="volume-number"><strong class="data-number">${c.medianPct < 0 ? '−' : '+'}${share(Math.abs(c.medianPct))}%</strong><span>ค่ากลางของจุดเดิม</span></p>
     <p class="volume-meta">ยอดนับ 12 ชม. ปี ${span(c.to)} เทียบปี ${span(c.from)}</p>
-    <div class="change-bar" role="group" aria-label="จุดเดิมแบ่งตามการเปลี่ยนแปลง">${groups.map((g, i) => `<button type="button" style="flex-grow:${g.length};background:${CHANGE_FILLS[i]};color:${inkFor(CHANGE_FILLS[i])}" data-action="change-group" data-id="${i}" aria-label="${words[i]} ${num(g.length)} จุด"><span class="data-number">${num(g.length)}</span></button>`).join('')}</div>
-    ${groups.map((g, i) => `<details class="change-group" data-group="${i}"><summary><i class="change-mark" style="background:${CHANGE_FILLS[i]}" aria-hidden="true"></i><span>${words[i]} <b class="data-number">${num(g.length)}</b> จุด</span></summary><ul class="survey-list">${g.map(place).join('')}</ul></details>`).join('')}
-    <p class="hint">ใกล้เคียงเดิม = ต่างกันไม่เกิน ${num(c.noisePct)}% ซึ่งเป็นความต่างปกติของการนับจุดเดิมคนละวัน · นับปีละหนึ่งวันต่อจุด ไม่รวมสะพานข้ามแยกและอุโมงค์ · ตารางไม่บอกสาเหตุ · แหล่ง: หนังสือสถิติจราจร ปี 2568 ของ สจส.</p>
+    <div class="change-bar" role="group" aria-label="จุดเดิมแบ่งตามการเปลี่ยนแปลง">${groups.slice(0, 3).map((g, i) => `<button type="button" style="flex-grow:${g.length};background:${CHANGE_FILLS[i]};color:${inkFor(CHANGE_FILLS[i])}" data-action="change-group" data-id="${i}" aria-label="${words[i]} ${num(g.length)} จุด"><span class="data-number">${num(g.length)}</span></button>`).join('')}</div>
+    ${groups.map((g, i) => !g.length ? '' : `<details class="change-group" data-group="${i}"><summary>${CHANGE_FILLS[i] ? `<i class="change-mark" style="background:${CHANGE_FILLS[i]}" aria-hidden="true"></i>` : '<i class="change-mark is-none" aria-hidden="true"></i>'}<span>${words[i]} <b class="data-number">${num(g.length)}</b> จุด</span></summary><ul class="survey-list">${g.map(place).join('')}</ul></details>`).join('')}
+    <p class="hint">ใกล้เคียงเดิม = ต่างกันไม่เกิน ${num(c.noisePct)}% ซึ่งเป็นความต่างปกติของการนับจุดเดิมคนละวัน${groups[3].length ? ` · ยังบอกไม่ได้ = ยอดในช่วงปีเดียวกันต่างกันเกิน ${num(c.unclearOver)} เท่า` : ''} · นับปีละหนึ่งวันต่อจุด ไม่รวมสะพานข้ามแยกและอุโมงค์ · ตารางไม่บอกสาเหตุ · แหล่ง: หนังสือสถิติจราจร ปี 2568 ของ สจส.</p>
   </section>`;
 }
 
