@@ -11,7 +11,8 @@
  *   tenYear   one count a year at the same junctions, 2559–2568, from the department's yearly book;
  *   grade     tunnels and flyovers, which the count at a junction leaves out (the department's own note);
  *   stretches the pieces of the map's drawing each record speaks of (0.9.7): the BMA map gives every record of a road's
- *             name the same drawing, with stretches kilometres apart, and a count stands only for the one it was made on.
+ *             name the same drawing, with stretches kilometres apart, and a count stands only for the one it was made on;
+ *   notes     a remark on a line (0.9.9): why a street that was surveyed has no count, or what its count may leave out.
  *
  * A fourth series of its own: twelve hours of one day are not the vehicles per day of DOH and DRR (beside DOH's own
  * averages on the same roads the ratio runs from 0.3 to 0.9), so nothing is converted or compared across.
@@ -42,12 +43,13 @@ const records = table => (table?.rows || []).map(row => Object.fromEntries((tabl
 const pushTo = (map, key, value) => { if (!map.has(key)) map.set(key, []); map.get(key).push(value); };
 
 /**
- * data/bma-traffic.json → {meta, rows, byLine, byId, cells, years, ten, tenByLine, tenByPlace, grade, gradeByPlace, stretches}.
+ * data/bma-traffic.json → {meta, rows, byLine, byId, cells, years, ten, tenByLine, tenByPlace, grade, gradeByPlace, stretches, notes}.
  *   rows    one row per count shown (lines that show the same survey share it, as a DRR route's lines do), busiest
  *           first: {id, ids, v, rank, n, place, date, survey, end, bridge}. A bridge outside the page's lines has no id.
  *   byLine  Map(record id → {v, date, survey, place, spots, end, history, name, bridge})
  *   byId    Map(record id → a filled-in row), the shape js/estimates.js reads
  *   cells   Map(rank → the six class values), for js/mix.js
+ *   notes   Map(record id → {text, survey: the survey to open, or ''})
  * A file of another schema or of another road.json is refused; the page then shows its other three series.
  */
 export function decodeBmaTraffic(raw, {roadBuilt = ''} = {}) {
@@ -90,7 +92,8 @@ export function decodeBmaTraffic(raw, {roadBuilt = ''} = {}) {
   for (const r of ten) { for (const id of r.lines || []) pushTo(tenByLine, id, r); if (r.place) pushTo(tenByPlace, r.place, r); }
   for (const g of grade) for (const p of g.places || []) pushTo(gradeByPlace, p, g);
   const stretches = records(raw.stretches).filter(x => x.id && Array.isArray(x.pieces) && x.pieces.length && Array.isArray(x.c));
-  return {meta, rows, byLine, byId, cells, ranked: rows.filter(r => !r.end).length, years: raw.tenYear?.years || [], ten, tenByLine, tenByPlace, grade, gradeByPlace, stretches};
+  const notes = new Map(records(raw.notes).filter(x => meta.notes?.[x.note]).map(x => [x.id, {text: meta.notes[x.note], survey: x.survey || ''}]));
+  return {meta, rows, byLine, byId, cells, ranked: rows.filter(r => !r.end).length, years: raw.tenYear?.years || [], ten, tenByLine, tenByPlace, grade, gradeByPlace, stretches, notes};
 }
 
 /** A record of the source, not a stretch the page adds (placeStretches): what the page's counts of lines count. */
@@ -211,6 +214,12 @@ function tenYearBlock(bma, id, line, fillFor) {
       <p class="hint">แหล่ง: หนังสือสถิติจราจร ปี 2568 ของ สจส. · ช่องว่างคือปีที่ไม่ได้นับ</p></div>`;
 }
 
+/** The remark on a line, with the survey it speaks of. */
+function noteLine(bma, id) {
+  const n = bma.notes.get(id);
+  return n ? `<p class="hint"><span>${esc(n.text)}</span>${n.survey ? ` · <button type="button" class="link-button" data-action="select-junction" data-id="${esc(n.survey)}">ดูการสำรวจครั้งนั้น</button>` : ''}</p>` : '';
+}
+
 /** The traffic card of a line with a count: its number, day and place first, then ten years, the other surveys, the source. */
 export function bmaCountCard(bma, id, {fillFor = () => null, mix = ''} = {}) {
   const line = bma?.byLine.get(id);
@@ -222,7 +231,7 @@ export function bmaCountCard(bma, id, {fillFor = () => null, mix = ''} = {}) {
       <p class="eyebrow">ปริมาณจราจร · สจส. นับ ${esc(thaiDate(line.date))}</p>
       <p class="volume-number">${chip(fillFor(line.v, 'bma'))}${line.end ? '<span class="at-least">อย่างน้อย</span>' : ''}<strong class="data-number">${num(line.v)}</strong><span>${UNIT}</span></p>
       <p class="volume-meta">7.00–19.00 น. วันเดียว ไม่นับจักรยานยนต์${line.end ? '' : ` · อันดับ <strong class="data-number">${num(line.rank)}</strong> จาก ${num(bma.ranked)}`}</p>
-      ${line.end ? '<p class="hint">จุดนับอยู่ปลายถนน ตารางจึงมีเฉพาะรถที่เข้าทางแยกจากถนนนี้ ไม่รวมรถที่ออกจากแยกเข้าถนนนี้</p>' : ''}
+      ${line.end ? '<p class="hint">จุดนับอยู่ปลายถนน ตารางจึงมีเฉพาะรถที่เข้าทางแยกจากถนนนี้ ไม่รวมรถที่ออกจากแยกเข้าถนนนี้</p>' : ''}${noteLine(bma, id)}
       ${place}${gradeNote((bma.gradeByPlace.get(line.place) || []).filter(g => g.lines.includes(id)))}${historyList(line)}
       ${tenYearBlock(bma, id, line, fillFor)}
       ${mix}
@@ -306,7 +315,7 @@ export function bmaFilledCard(bma, section) {
   const m = bma.meta, row = bma.byId.get(section.id);
   if (!row || row.tier === 0 || m.publish?.works !== true) {
     const why = m.basis?.[row?.basis] || m.basis?.district || '';
-    return `<section class="volume-card is-empty" aria-label="ปริมาณจราจร"><p class="eyebrow">ปริมาณจราจร · ยังไม่ประมาณ</p><p class="hint">${esc(why)}</p></section>`;
+    return `<section class="volume-card is-empty" aria-label="ปริมาณจราจร"><p class="eyebrow">ปริมาณจราจร · ยังไม่ประมาณ</p>${noteLine(bma, section.id)}<p class="hint">${esc(why)}</p></section>`;
   }
   const g = m.groups?.[row.group];
   return `<section class="volume-card is-estimate" aria-label="ปริมาณจราจรโดยประมาณ">

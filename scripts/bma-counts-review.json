@@ -1,0 +1,24 @@
+{
+ "note": "Bangkok counts read by hand against the street they stand on. scripts/build-bma-counts.py reads this file (DATA_METHOD §18.4): a count in “away” goes on no line, a count in “frontage” is shown with a remark; the others were read and stay.",
+ "checked": "2026-12-25",
+ "how": "All 281 lines counted only where they end (release 0.9.7) were read against the driving direction 45 m from the junction in OpenStreetMap (oneway in the tiles of the basemap, © OpenStreetMap contributors): 215 run both ways, 34 have both kinds of carriageway, 24 run into the junction, 6 run out of it, and on 2 no road was found.",
+ "away": [
+  {"survey": "202505-02", "road": "เฟื่องนคร", "line": "BMAMAP:1:6", "entering": 4, "why": "one-way, northbound out of สี่กั๊กพระยาศรี: the table holds only the vehicles that enter the junction, so these four are not the traffic of the street"}
+ ],
+ "kept": [
+  {"survey": "202610-11", "road": "พระพิทักษ์", "line": "BMAMAP:0:468", "entering": 1530, "why": "OpenStreetMap and the table differ: vehicles did enter from this street"},
+  {"survey": "202509-20", "road": "มิตรไมตรี 2", "line": "BMAMAP:0:327", "entering": 5547, "why": "OpenStreetMap and the tables differ: vehicles entered from this street in all four surveys"},
+  {"survey": "202409-15", "road": "สาทร", "line": "BMAMAP:0:349", "entering": 8186, "why": "one side of ถนนสาทร, which the table counts as one road"},
+  {"survey": "202412-15", "road": "สีหบุรานุกิจ", "line": "BMAMAP:0:87", "entering": 12287, "why": "OpenStreetMap and the tables differ: vehicles entered from this street in both surveys"},
+  {"survey": "202511-11", "road": "เจ้าคุณทหาร", "line": "BMAMAP:0:654", "entering": 20047, "why": "one side of ถนนเจ้าคุณทหาร, which the table counts as one road"}
+ ],
+ "quiet": [
+  {"survey": "202107-135", "road": "ลงท่า", "line": "BMAMAP:1:74", "entering": 91, "why": "not one-way out of the junction in OpenStreetMap"},
+  {"survey": "202311-09", "road": "ถนนหลักเมือง", "line": "BMAMAP:1:82", "entering": 528, "why": "not one-way out of the junction in OpenStreetMap"},
+  {"survey": "202311-01", "road": "หนองระแหง", "line": "BMAMAP:1:9344", "entering": 915, "why": "not one-way out of the junction in OpenStreetMap"},
+  {"survey": "202501-04", "road": "ลำไทร", "line": "BMAMAP:1:249", "entering": 959, "why": "not one-way out of the junction in OpenStreetMap"}
+ ],
+ "frontage": [
+  {"survey": "202405-24", "road": "บางนาตราด", "line": "BMAMAP:1:9777", "counted": 24079, "why": "the survey point stands on the southern frontage road (one way in OpenStreetMap, 28 m from the main lanes) and the table does not say which lanes were counted; 24,079 in 12 hours is 0.11 of the 210,050 a day of DOH on this road, where the other five counted lines beside a DOH road (within 60 m, same direction) read 0.29 to 1.06"}
+ ]
+}
