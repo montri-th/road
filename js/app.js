@@ -1369,6 +1369,7 @@ function initMap() {
       return {
         label: `${row.rank ? `อันดับ ${row.rank} · ` : ''}${row.as || sectionLabel(s)}${c ? ` · ${row.end ? 'อย่างน้อย ' : ''}${num(row.value)} ${unitOf()}` : ''}`,
         shortLabel: row.rank ? `${row.rank} · ${row.as || routeShort(route)}` : s.name,
+        once: state.series === 'bma' && row.rank ? `bma ${row.rank}` : '',
         color: c?.fill || typeColor(s.typeId), priority: row.rank ? 200 - row.rank : 1,
       };
     },

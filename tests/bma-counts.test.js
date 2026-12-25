@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { placeLabels } from '../js/pins.js';
 import { decodeBmaTraffic, bmaSeriesMeta, bmaClassInfo, bmaCountCard, bmaFilledCard, bmaCoverage, bmaChangeBlock, changeGroups, tenYearChart, tenYearPlace, tenYearReadout, gradeBlock, SCALE_FLOOR } from '../js/bma-counts.js';
 import { FAMILIES } from '../js/scales.js';
 import { LEVEL_FILLS } from '../js/estimates.js';
@@ -232,6 +233,14 @@ test('Bangkok\'s series raises fewer bars, and the legend says how many', () => 
   assert.match(app, /legend-marks-text'\)\.textContent = `หมุดและแท่ง = \$\{markLimit\(\)\} อันดับแรกในตัวกรอง`/);
   registerDictionary(ROAD_EN);
   assert.equal(translate('หมุดและแท่ง = 50 อันดับแรกในตัวกรอง'), 'Pins and bars = the top 50 in the filter');
+});
+
+test('the two carriageways of one count share one label on the map, the selected line first', () => {
+  const at = (id, x, once) => ({id, x, y: 100, anchorX: x, anchorY: 100, spacing: 3, once});
+  const bounds = {left: 0, right: 600, top: 0, bottom: 300}, measure = () => ({width: 60, height: 16});
+  const points = [at('a', 100, 'bma 2'), at('b', 300, 'bma 2'), at('c', 500, 'bma 7'), at('d', 200, ''), at('e', 400, '')];
+  assert.deepEqual([...placeLabels(points, bounds, {measure, selectedId: 'b'}).keys()].sort(), ['b', 'c', 'd', 'e']);
+  assert.equal([...placeLabels(points, bounds, {measure}).keys()].filter(id => id === 'a' || id === 'b').length, 1);
 });
 
 test('English: every Thai sentence of these cards reads, names stay Thai', () => {

@@ -70,11 +70,12 @@ export function separatePins(points, bounds, spacing = 8, {minSpacing = 0.5, max
 /**
  * Station name labels. Interchanges and the selected station get a turn first,
  * then the rest by distance to the view centre; a label is accepted only when it
- * clears every other pin, UI obstacle and accepted label.
+ * clears every other pin, UI obstacle and accepted label. Points with the same `once` share one label: the two
+ * carriageways of a Bangkok road hold one count (0.9.0).
  * Returns Map<id, {x, y, box}>; `measure(p)` returns {width, height} of p's label.
  */
 export function placeLabels(points, bounds, {limit = MAX_LABELS, measure, selectedId = '', gap = 6} = {}) {
-  const result = new Map(), labels = [];
+  const result = new Map(), labels = [], said = new Set();
   const cx = (bounds.left + bounds.right) / 2, cy = (bounds.top + bounds.bottom) / 2;
   const candidates = [...points].sort((a, b) =>
     Number(b.id === selectedId) - Number(a.id === selectedId) ||
@@ -83,6 +84,7 @@ export function placeLabels(points, bounds, {limit = MAX_LABELS, measure, select
     a.id.localeCompare(b.id));
   for (const p of candidates) {
     if (result.size >= limit) break;
+    if (p.once && said.has(p.once)) continue;
     const {width, height} = measure(p);
     if (!(width > 0 && height > 0)) continue;
     const offsets = [[width / 2 + gap, 0], [-width / 2 - gap, 0], [0, -height / 2 - gap], [0, height / 2 + gap]];
@@ -94,6 +96,7 @@ export function placeLabels(points, bounds, {limit = MAX_LABELS, measure, select
           points.some(q => q.id !== p.id && intersects(box, pointBox(q.x, q.y, Math.max(3, q.spacing || 3)), 2))) continue;
       labels.push(box);
       result.set(p.id, {x, y, box});
+      if (p.once) said.add(p.once);
       break;
     }
   }
@@ -104,8 +107,8 @@ export function placeLabels(points, bounds, {limit = MAX_LABELS, measure, select
  * Mount the pin overlay on a MapLibre map container.
  * options.reservedBottom(): px at the bottom of the map that overlays cover.
  * options.altitude(row): display altitude (m) of a row's pin, 0 on the ground.
- * options.describe(row): {label, shortLabel, color, interchange, construction, priority} for one row (a higher
- *   priority gets its label placed first; Road 0.1.0).
+ * options.describe(row): {label, shortLabel, color, interchange, construction, priority, once} for one row (a higher
+ *   priority gets its label placed first; Road 0.1.0; rows with the same `once` show one label between them, 0.9.0).
  * options.labelMinZoom: zoom from which labels show (LABEL_MIN_ZOOM by default); options.labelLimit(zoom): how many
  *   labels at most (MAX_LABELS); options.overlayLabel: the overlay's accessible name.
  * options.onSelect(row) / onHover(row|null) / onLayout(stats).
@@ -145,7 +148,7 @@ export function installStationPins(map, container, {onSelect, onHover, onLayout,
       const visible = isSourceVisible(p, bounds);
       e.button.hidden = !visible;
       e.label.hidden = true;
-      if (visible) projected.push({id: e.row.id, x: p.x, y: p.y, entry: e, priority: e.priority});
+      if (visible) projected.push({id: e.row.id, x: p.x, y: p.y, entry: e, priority: e.priority, once: e.once});
     }
     const pitch = zoom >= 13 ? 9 : zoom >= 11 ? 6 : zoom >= 8 ? 3.5 : 2;
     const maxOffset = zoom >= 13 ? 30 : zoom >= 11 ? 18 : zoom >= 8 ? 10 : 6;
@@ -218,7 +221,7 @@ export function installStationPins(map, container, {onSelect, onHover, onLayout,
       button.append(dot, label);
       overlay.append(button);
       button.classList.toggle('is-selected', selectedId === row.id);
-      const entry = {row, button, label, context, priority: Number.isFinite(d.priority) ? d.priority : d.interchange ? 2 : d.construction ? 0 : 1};
+      const entry = {row, button, label, context, once: d.once || '', priority: Number.isFinite(d.priority) ? d.priority : d.interchange ? 2 : d.construction ? 0 : 1};
       button.onclick = () => { select(row.id); onSelect?.(row); };
       if (context) {
         button.setAttribute('aria-hidden', 'true');
