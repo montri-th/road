@@ -32,6 +32,9 @@ Rules (DATA_METHOD §18):
     it comes closer to the next survey than the latest one, or the middle one of all); the others are listed with their dates;
   * at the end of a road the table counts only the vehicles entering the junction, so such a count is marked, and a count
     of a through road is preferred; a road goes on when its name crosses a ring 80 m around the point on both sides;
+  * a street that runs one way out of the junction has nothing to enter it: such a count (scripts/bma-counts-review.json,
+    read by hand, 0.9.9) stays in the survey and goes on no line; a street counted only where it ends, below END_FLOOR, stops
+    the build until it has been read there;
   * a roundabout printed as an inbound and an outbound table (Victory and Democracy Monuments) stays a survey: a vehicle
     driving straight through stands in both tables, so its counts go on no line;
   * the count at a junction leaves out the vehicles on a flyover or in a tunnel there (the department's own note): theirs
@@ -797,6 +800,7 @@ def main():
     files = json.load(open(here / 'bma-counts-files.json', encoding='utf-8'))
     contract = json.load(open(here / 'vehicle-classes.json', encoding='utf-8'))['sources']['bma']
     classes = [c['sourceColumn'] for c in contract['columns']]
+    review = json.load(open(here / 'bma-counts-review.json', encoding='utf-8'))
     road = json.load(open(data / 'road.json', encoding='utf-8'))
 
     # 1 · the surveys
@@ -847,6 +851,7 @@ def main():
 
     # 3 · the counts on the lines
     on, (pairs, parts, rounds) = collections.defaultdict(list), halves(surveys)
+    away, aside = {(x['survey'], fold(x['road'])) for x in review['away']}, set()
     for s in surveys:
         if len(swapped(s)):
             held['a survey whose two road names look exchanged (kept on the pin, on no line)'] += 1
@@ -856,13 +861,20 @@ def main():
         if s['_p'] is None or s['date'] is None:
             continue
         for x in tie(city, s, s['_p']):
-            if x['v'] > 0:
+            if {(s['id'], fold(s['approaches'][k]['name'])) for k in x['roads']} & away:
+                aside.add(x['line'])
+            elif x['v'] > 0:
                 on[x['line']].append(x)
+    held['a count of a one-way street that leaves the junction (kept in the survey, on no line)'] = len(aside)
+    check({k for i in aside for k in city.ids_on(i)} == {x['line'] for x in review['away']}, 'the counts set aside by hand are the ones the review names')
     spot = lambda s: place.get(s, s)
     low = [i for i, c in on.items() if city.works(i) and stands_for(c, spot)[0]['end'] and stands_for(c, spot)[0]['v'] < END_FLOOR]
     held[f'a main road counted only where it ends, below {END_FLOOR} vehicles (no value on the line)'] = len(low)
     for i in low:
         del on[i]
+    read = {x['line'] for k in ('kept', 'quiet') for x in review[k]}
+    quiet = [k for i, c in on.items() if not city.works(i) and city.get(i, 'n').startswith('ถนน') and stands_for(c, spot)[0]['end'] and stands_for(c, spot)[0]['v'] < END_FLOOR for k in city.ids_on(i)]
+    check(set(quiet) <= read, f'every street of a district office counted only where it ends, below {END_FLOOR} vehicles, was read by hand ({len(quiet)}: {sorted(set(quiet) - read) or "all read"})')
     shown, spots_on = {i: stands_for(c, spot)[0] for i, c in on.items()}, {i: stands_for(c, spot)[1] for i, c in on.items()}
     value, end = {i: c['v'] for i, c in shown.items()}, {i: c['end'] for i, c in shown.items()}
     survey_of = {s['id']: s for s in surveys}
@@ -1214,6 +1226,8 @@ def main():
         'basis': {'model': f'ยอดสำรวจบนถนน {len(value):,} ช่วงของแผนที่ กทม.', 'width': 'แผนที่ กทม. ไม่มีความกว้างของถนนนี้ ซึ่งเป็นข้อมูลหลักที่ใช้ประมาณ',
                   'loose': 'ช่วงนี้ไม่มีจุดสำรวจ และแผนที่ กทม. ไม่มีระเบียนที่บอกความกว้างของช่วงนี้ จึงประมาณไม่ได้',
                   'district': f"ถนนและซอยที่สำนักงานเขตดูแล: มียอดสำรวจ {records_on(i for i in dist_all if i in value):,} จาก {records_on(dist_all):,} แนว และค่าประมาณยังไม่ผ่านเกณฑ์กับถนนกลุ่มนี้"},
+        'notes': {'away': 'สจส. นับเฉพาะรถที่เข้าแยก แต่ถนนช่วงนี้เดินรถทางเดียวออกจากแยก (ตาม OpenStreetMap) จึงยังไม่มียอดของถนนนี้',
+                  'frontage': 'จุดสำรวจอยู่บนทางขนาน และตารางไม่บอกว่านับช่องทางใด ยอดนี้จึงอาจไม่รวมทางหลัก'},
         'around': {'road': 'ถนนสายเดียวกันมียอดสำรวจที่แนวอื่น', 'meets': 'ไม่มียอดบนถนนสายนี้ แต่บรรจบถนนที่มียอดสำรวจ', 'alone': 'ไม่บรรจบถนนที่มียอดสำรวจ'},
         'gateRules': {'estimate': 'ชนะค่ากลางของถนนกว้างเท่ากัน · คลาดไม่เกิน 1 ระดับ ≥ 95% · ช่วง 80% ครอบยอดที่ซ่อนไว้ 77–83% · อย่างน้อย 30 แนวต่อกลุ่ม · อ่านผลถ่วงตามกลุ่มของแนวที่ยังไม่มียอด'},
         'gates': gates, 'publish': {'works': gates['works']['pass'], 'district': gates['district']['pass']}, 'groups': groups,
@@ -1231,6 +1245,11 @@ def main():
                # pieces: which parts of the record's row in lines-bma.json make the stretch (of: the record whose drawing it is, for a stretch without a record)
                'stretches': {'fields': ['id', 'of', 'pieces', 'c', 'km', 'n'], 'rows': cuts}, 'grade': grade, 'tenYear': {'years': years, 'fields': ['road', 'junction', 'place', 'lines', 'values', 'surveys'], 'rows': ten},
                'filled': {'fields': ['id', 'tier', 'level', 'low', 'high', 'around', 'group', 'basis'], 'rows': filled}}
+    # a remark on a line, in words of meta.notes: why it has no count, or what its count may leave out
+    wide = {(x['survey'], x['line']) for x in review['frontage']}
+    notes = [[x['line'], 'away', x['survey']] for x in review['away'] if x['line'] not in {r[0] for r in counted}] + [[r[0], 'frontage', ''] for r in counted if (r[3], r[0]) in wide]
+    traffic['notes'] = {'fields': ['id', 'note', 'survey'], 'rows': notes}
+    check({n[0] for n in notes} == {x['line'] for k in ('away', 'frontage') for x in review[k]}, 'every remark stands on its line')
     if check.bad:
         sys.exit(f'{len(check.bad)} checks failed')
     plain = lambda v: v.item() if isinstance(v, np.generic) else sys.exit(f'not JSON: {type(v)}')

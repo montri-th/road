@@ -674,6 +674,8 @@ export default {
     'ถนนสายเดียวกันมียอดสำรวจที่แนวอื่น': 'the same road is counted on another line',
     'ไม่มียอดบนถนนสายนี้ แต่บรรจบถนนที่มียอดสำรวจ': 'no count on this road, but it meets a counted one',
     'ไม่บรรจบถนนที่มียอดสำรวจ': 'it meets no counted road',
+    'สจส. นับเฉพาะรถที่เข้าแยก แต่ถนนช่วงนี้เดินรถทางเดียวออกจากแยก (ตาม OpenStreetMap) จึงยังไม่มียอดของถนนนี้': 'The department counts the vehicles entering a junction, and this stretch runs one way out of it (OpenStreetMap), so the street has no count yet',
+    'จุดสำรวจอยู่บนทางขนาน และตารางไม่บอกว่านับช่องทางใด ยอดนี้จึงอาจไม่รวมทางหลัก': 'The survey point stands on the frontage road and the table does not say which lanes were counted, so this number may leave out the main lanes',
     'แผนที่ กทม. ไม่มีความกว้างของถนนนี้ ซึ่งเป็นข้อมูลหลักที่ใช้ประมาณ': 'The BMA map gives no width for this road, the main thing the estimate reads',
     'แนวนี้ไม่มียอดนับของ สจส.': 'The BMA has not counted this line',
     'นอกเร่งด่วน (9.00 - 16.00 น.)': 'Off-peak (9:00–16:00)', 'เร่งด่วนเย็น (16.00 - 19.00 น.)': 'Evening rush (16:00–19:00)',

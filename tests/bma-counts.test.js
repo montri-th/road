@@ -53,7 +53,7 @@ test('the file: its schema, its sources by address and SHA-256, the owner’s ba
 });
 
 test('a count on a line is one survey of the monthly files: its day, its roads of that name, its six classes', () => {
-  assert.equal(counted.length, 768, 'snapshot');
+  assert.equal(counted.length, 767, 'snapshot');
   for (const c of counted) {
     const s = sections.get(c.id), survey = surveys.get(c.survey);
     assert.equal(s?.kind, 'bma', `${c.id}: a line of the BMA map`);
@@ -69,6 +69,25 @@ test('a count on a line is one survey of the monthly files: its day, its roads o
     assert.deepEqual(c.history.map(x => x[1]), [...c.history.map(x => x[1])].sort().reverse(), 'latest first');
     if (c.end) assert.ok(c.history.every(x => x[3] === 1), `${c.id}: a count at the end of the road only where no other exists`);
   }
+});
+
+test('a street that runs one way out of the junction has no count (0.9.9): the survey keeps its number, the card says why', () => {
+  const review = json('../scripts/bma-counts-review.json'), notes = table(raw.notes), of = id => counted.find(c => c.id === id);
+  assert.deepEqual(notes.map(n => n.id).sort(), [...review.away, ...review.frontage].map(x => x.line).sort(), 'a remark on each, on no other line');
+  assert.equal(review.away.length, 1, 'snapshot');
+  for (const x of review.away) {
+    assert.ok(!bma.byLine.has(x.line) && !bma.byId.has(x.line), `${x.line}: no count and no estimate`);
+    const legs = surveys.get(x.survey).approaches.filter(a => a.name === x.road);
+    assert.deepEqual(legs.map(a => [volume(a), a.lines]), [[x.entering, undefined]], 'the number stays in the survey, tied to no line');
+    const card = bmaFilledCard(bma, sections.get(x.line));
+    assert.match(card, /เดินรถทางเดียวออกจากแยก/); assert.ok(card.includes(`data-action="select-junction" data-id="${x.survey}"`), 'and opens that survey');
+    assert.doesNotMatch(card, /volume-number/, 'a reason, not a number');
+  }
+  for (const x of [...review.kept, ...review.quiet]) assert.deepEqual([of(x.line)?.survey, of(x.line)?.v, of(x.line)?.end], [x.survey, x.entering, 1], `${x.line}: the count that was read is the one shown, as a lower bound`);
+  for (const x of review.frontage) { assert.deepEqual([of(x.line)?.survey, of(x.line)?.v], [x.survey, x.counted]); assert.match(bmaCountCard(bma, x.line), /จุดสำรวจอยู่บนทางขนาน/); }
+  const read = new Set([...review.kept, ...review.quiet].map(x => x.line));
+  for (const c of counted) { const s = sections.get(c.id); if (c.end && c.v < 1000 && s.unit !== WORKS && s.name.startsWith('ถนน')) assert.ok(read.has(c.id), `${c.id} ${s.name}: read by hand before it is shown`); }
+  assert.doesNotMatch(bmaCountCard(bma, counted.find(c => c.end && !notes.some(n => n.id === c.id)).id), /ทางขนาน|ทางเดียว/, 'no remark where none is due');
 });
 
 test('the survey a line shows: the latest of each place, of those the middle one by size', () => {
@@ -375,6 +394,7 @@ test('English: every Thai sentence of these cards reads, names stay Thai', () =>
   for (const c of counted) see(bmaCountCard(bma, c.id));
   for (const b of raw.bridges) for (const id of b.ids) see(bmaCountCard(bma, id));
   for (const f of filled) see(bmaFilledCard(bma, sections.get(f.id)));
+  for (const id of bma.notes.keys()) see(bmaFilledCard({...bma, byId: new Map()}, sections.get(id)));
   see(bmaFilledCard(bma, {id: 'BMAMAP:1:x'})); see(bmaChangeBlock(bma));
   for (const s of list.filter(x => x.stretch)) see(renderSection(buildSectionDetail(s), {bmaTraffic: bma}).match(/<p class="eyebrow">ถนนในแผนที่[\s\S]*?<\/p>|<dt>แนวที่วาด[\s\S]*?<\/dd>/g)?.join('').replace(/ · เขต[ก-๙\s]+(?=<)/, '') || '');
   see(' · อีก 2 ช่วงไม่มีระเบียน');
