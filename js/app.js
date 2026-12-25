@@ -50,6 +50,7 @@ import {createCodec, createNavigator} from './shell/url.js';
 import {mapBudget, budgetPixelRatio, reloadOnContextLoss} from './shell/maplibre-guard.js';
 import {pageTitle} from './shell/title.js';
 import {FAMILIES, inkFor} from './scales.js';
+import {ESTIMATES_URL, LEVEL_FILLS, decodeEstimates, estimateCounts, estimateLegend, osmLevelNote, publishedRow} from './estimates.js';
 
 const $ = id => document.getElementById(id);
 const FIELDS = ['search', 'type', 'agency', 'province'];
@@ -88,6 +89,10 @@ const state = {
   // Roads of OpenStreetMap as quiet context (0.4.0), on unless the address says `noosm`.
   osmRoads: true,
   pins: null, lines: null, reportLayer: null, provinceLayers: null, provinceLabels: null, provinceModel: null, massing: null, scene: null, THREE: null,
+  // Filled-in traffic values (0.8.0, data/estimates.json): loaded after the first screen, null until then or when it
+  // fails. On unless the address says `noest`; the expected levels of OSM context roads are experimental and off unless
+  // the address says `est4` (no road of that group has a count to test against).
+  estimates: null, estimatesOn: true, osmEstimatesOn: false,
   // Vehicle classes per traffic row (traffic plan T-02): loaded after the first screen, null until then or when it fails.
   trafficClasses: null, trafficClassesPromise: null, trafficClassesFailed: false,
   // Time patterns (traffic plan T-31, T-33), read from production when the time view is first shown. `source` is ''
@@ -175,7 +180,8 @@ function saveURL() {
   // f.plaza (TS-20): the motorway plaza whose years the time view shows, by the DOH table's own id (7:บางบ่อ).
   if (state.view === 'time' && state.time.source === 'motorway' && state.trend.plaza) p.set('plaza', state.trend.plaza);
   if (!state.view3d) p.set('view3d', '0');
-  const on = [...REPORT_IDS.filter(k => state.layers[k]), ...(state.junctionsOn ? ['junctions'] : []), ...(state.osmRoads ? [] : ['noosm'])];
+  const on = [...REPORT_IDS.filter(k => state.layers[k]), ...(state.junctionsOn ? ['junctions'] : []), ...(state.osmRoads ? [] : ['noosm']),
+    ...(state.estimatesOn ? [] : ['noest']), ...(state.osmEstimatesOn ? ['est4'] : [])];
   if (on.length) p.set('layers', on.join(','));
   nav.commit(p);
 }
@@ -369,7 +375,9 @@ function rankInfo(ranking) {
 
 function panelContext() {
   return {types: state.typeById, logos: state.logos, agencies: state.agencyById, fillFor, series: state.series, seriesMeta: state.seriesMeta,
-    pattaya: state.data.meta.pattaya || {}, lao: state.data.meta.lao || {}, bma: state.data.meta.bma || null, mix: mixContext(), junctionsOn: state.junctionsOn};
+    pattaya: state.data.meta.pattaya || {}, lao: state.data.meta.lao || {}, bma: state.data.meta.bma || null, mix: mixContext(), junctionsOn: state.junctionsOn,
+    // 0.8.0: the filled-in values of lines with no count, shown while their layer is on.
+    estimates: state.estimatesOn ? state.estimates : null};
 }
 
 function renderPanel() {
@@ -407,6 +415,8 @@ function renderPanel() {
       junctions: junctionListShown() ? {index: state.junctions.index, on: state.junctionsOn, status: state.junctions.status} : null,
       // TS-20: new vehicle registrations of the province in view (or the country), when the shared file is there.
       vehicles: vehiclesBlock(),
+      // 0.8.0: how far the traffic values of the series' own lines go in the filter.
+      coverage: coverageOf(state.scope),
     });
     renderMapAha(insight);
   } else {
@@ -618,6 +628,10 @@ function renderLegend() {
   if ($('legend-mid')) $('legend-mid').textContent = mid ? tick(Math.round(mid)) : '';
   for (const e of document.querySelectorAll(".legend-bar, .legend-traffic-line")) e.style.background = FAMILIES.activity.lut[30];
   $('legend-ramp').parentElement.title = `สีตามค่าในชุดนี้ (LDS activity 41 ระดับ สเกลลอการิทึม) จาก ${num(meta.min)} ถึง ${num(meta.max)} ${unitOf()} · ${num(meta.rows)} อันดับของ${meta.label} · สีเดียวกันทั้งสองธีม`;
+  // 0.8.0: the dashed lines have a legend of their own (five levels, one definition), never the series' ramp.
+  const filled = estimatesDrawn() || osmEstimatesDrawn();
+  $('legend-estimates').hidden = !filled;
+  $('legend-estimates').innerHTML = filled ? estimateLegend(state.estimates, {osm: osmEstimatesDrawn()}) : '';
   const inScope = new Set(state.scope.map(s => s.typeId));
   $('type-items').innerHTML = state.data.types.filter(t => inScope.has(t.id)).map(t => `<span>${typeSwatch(t, {wide: true})}${esc(t.th)}</span>`).join('')
     + (state.osmRoads ? `<span><i class="osm-swatch" aria-hidden="true"></i>ถนนใน OSM · ยังไม่ทราบผู้ดูแล</span>` : '');
@@ -997,7 +1011,7 @@ function updateSpatialLayers() {
   state.provinceLabels?.update(pm && state.panel.mode === 'overview' ? pm.provinces.filter(p => p.stations > 0 || p.code === code).map(p => ({id: p.code, name: p.name, count: p.stations, state: p.state, quiet: Boolean(code) && p.code !== code, labelPoint: p.feature.properties?.labelPoint, feature: p.feature})) : [], {selectedId: code, visible: true, LngLatBounds: maplibregl.LngLatBounds});
   renderLegend();
   const route = focusRoute(), sec = currentSection();
-  state.lines?.update({scope: drawnScope(), focusRoute: route ? route.id : '', selectedRoute: state.panel.mode === 'route' && route ? route.id : '', selectedSid: sec ? sec.index : -1, series: state.series});
+  state.lines?.update({scope: drawnScope(), focusRoute: route ? route.id : '', selectedRoute: state.panel.mode === 'route' && route ? route.id : '', selectedSid: sec ? sec.index : -1, series: state.series, showEstimates: estimatesDrawn()});
   if (state.scene) {
     state.scene.setEnabled(state.view3d);
     state.scene.setBars(sceneBars(), {max: state.seriesMeta[state.series].max});
@@ -1030,10 +1044,10 @@ function installSpatialLayers() {
   refreshFeatureColors();
   // OSM roads as context (0.4.0) under the agencies' lines. 0.4.1: classes C1–C5 from data/lines-osm.json without the
   // roads the page draws for an agency (fetched beside the page's data, installed when it arrives); C6 from the tiles.
-  const osm = installOsmContext(map, {sourceId: SOURCE_ID, beforeId: MASSING_BEFORE, visible: state.osmRoads, major: state.osmMajor || null});
+  const osm = installOsmContext(map, {sourceId: SOURCE_ID, beforeId: MASSING_BEFORE, visible: state.osmRoads, major: state.osmMajor || null, levelFills: LEVEL_FILLS, estimate: osmEstimatesDrawn()});
   state.osm = osm;
   if (!state.osmMajor && state.osmMajorPromise) {
-    state.osmMajorPromise.then(fc => { if (fc && state.osm === osm) { state.osmMajor = fc; osm.setMajor(fc); } });
+    state.osmMajorPromise.then(fc => { if (fc && state.osm === osm) { state.osmMajor = fc; levelOsmContext(); osm.setMajor(fc); osm.setEstimate(osmEstimatesDrawn()); renderLegend(); } });
   }
   if (!state.osmClickBound) {  // once: a theme change re-installs the layers, not the handlers
     map.on('click', OSM_HIT, showOsmPopup);
@@ -1131,6 +1145,23 @@ async function toggleLayer(kind, on) {
     announce(state.osmRoads ? 'แสดงถนนใน OpenStreetMap' : 'ซ่อนถนนใน OpenStreetMap');
     return;
   }
+  if (kind === 'est') {       // 0.8.0: the filled-in values of DOH and DRR lines with no count
+    state.estimatesOn = !state.estimatesOn;
+    update();
+    renderModeMenu();
+    announce(state.estimatesOn ? 'แสดงค่าที่เติม' : 'ซ่อนค่าที่เติม');
+    return;
+  }
+  if (kind === 'est4') {      // 0.8.0: the expected levels of OSM context roads — experimental; needs the grey context on
+    state.osmEstimatesOn = !state.osmEstimatesOn;
+    if (state.osmEstimatesOn && !state.osmRoads) { state.osmRoads = true; state.osm?.setVisible(true); }
+    state.osm?.setEstimate(osmEstimatesDrawn());
+    renderModeMenu();
+    renderLegend();
+    saveURL();
+    announce(state.osmEstimatesOn ? 'แสดงระดับที่คาดของถนนใน OSM (ทดลอง)' : 'ซ่อนระดับที่คาดของถนนใน OSM');
+    return;
+  }
   if (!REPORT_KINDS[kind]) return;
   state.layers[kind] = on;
   renderModeMenu();
@@ -1184,9 +1215,19 @@ const reportNote = k => {
   if (r?.status !== 'ready') return base;
   return [`${num(r.total)} รายงาน`, base, r.truncated ? `แสดง ${num(r.returned)} ล่าสุด` : '', r.coverageMode === 'partial' ? 'บางช่วงเวลาไม่มีข้อมูล' : ''].filter(Boolean).join(' · ');
 };
+/** 0.8.0: the filled-in layer's two switches (the second one experimental, under the grey context it colours). */
+function estimateMenuItem() {
+  if (!state.estimates) return '';
+  const c = estimateCounts(state.estimates);
+  return `<li><button type="button" class="mode-item" data-layer="est" aria-pressed="${state.estimatesOn}"><i class="est-swatch" style="--level:${LEVEL_FILLS[2]}" aria-hidden="true"></i><span class="mode-text"><strong>ค่าที่เติมของ ทล. และ ทช.</strong><small>เส้นประบนเส้นที่ไม่มียอดนับปีล่าสุด · ยอดนับปีก่อนหน้า ${num(c.carried)} เส้น · ประมาณการ ${num(c.estimated)} เส้น · ไม่ใช่ยอดนับของปีล่าสุด ไม่อยู่ในอันดับ</small></span><span class="mode-state" aria-hidden="true">${state.estimatesOn ? 'เปิด' : 'ปิด'}</span></button></li>`;
+}
+function estimateOsmMenuItem() {
+  if (!state.estimates?.osm) return '';
+  return `<li><button type="button" class="mode-item" data-layer="est4" aria-pressed="${state.osmEstimatesOn}"><i class="est-swatch is-osm" style="--level:${LEVEL_FILLS[1]}" aria-hidden="true"></i><span class="mode-text"><strong>ระดับที่คาดของถนนใน OSM (ทดลอง)</strong><small>ถนนระดับ C1–C5 ที่ยังไม่ทราบผู้ดูแล · ยังไม่มีจุดนับของถนนกลุ่มนี้ให้ทดสอบ · ปิดอยู่ตั้งต้น</small></span><span class="mode-state" aria-hidden="true">${state.osmEstimatesOn ? 'เปิด' : 'ปิด'}</span></button></li>`;
+}
 function renderModeMenu() {
   $('mode-chips').innerHTML = REPORT_IDS.map(k => `<button type="button" class="mode-chip" data-layer="${k}" aria-pressed="${state.layers[k]}" title="${esc(reportNote(k))}"><i class="report-sym is-${k}" aria-hidden="true"></i><span>${esc(REPORT_KINDS[k].th)}</span></button>`).join('');
-  $('mode-list').innerHTML = `<li><button type="button" class="mode-item" data-layer="osm" aria-pressed="${state.osmRoads}"><i class="osm-swatch" aria-hidden="true"></i><span class="mode-text"><strong>ถนนใน OpenStreetMap</strong><small>ถนนที่ยังไม่ทราบผู้ดูแล แบ่งระดับ C1–C6 แบบ RoadDNA · ระดับ C1–C5 ไม่รวมถนนที่วาดเป็นของหน่วยงานแล้ว</small></span><span class="mode-state" aria-hidden="true">${state.osmRoads ? 'เปิด' : 'ปิด'}</span></button></li>` + REPORT_IDS.map(k => `<li><button type="button" class="mode-item" data-layer="${k}" aria-pressed="${state.layers[k]}"><i class="report-sym is-${k}" aria-hidden="true"></i><span class="mode-text"><strong>${esc(REPORT_KINDS[k].th)}</strong><small>${esc(reportNote(k))}</small></span><span class="mode-state" aria-hidden="true">${state.layers[k] ? 'เปิด' : 'ปิด'}</span></button></li>`).join('')
+  $('mode-list').innerHTML = estimateMenuItem() + `<li><button type="button" class="mode-item" data-layer="osm" aria-pressed="${state.osmRoads}"><i class="osm-swatch" aria-hidden="true"></i><span class="mode-text"><strong>ถนนใน OpenStreetMap</strong><small>ถนนที่ยังไม่ทราบผู้ดูแล แบ่งระดับ C1–C6 แบบ RoadDNA · ระดับ C1–C5 ไม่รวมถนนที่วาดเป็นของหน่วยงานแล้ว</small></span><span class="mode-state" aria-hidden="true">${state.osmRoads ? 'เปิด' : 'ปิด'}</span></button></li>` + estimateOsmMenuItem() + REPORT_IDS.map(k => `<li><button type="button" class="mode-item" data-layer="${k}" aria-pressed="${state.layers[k]}"><i class="report-sym is-${k}" aria-hidden="true"></i><span class="mode-text"><strong>${esc(REPORT_KINDS[k].th)}</strong><small>${esc(reportNote(k))}</small></span><span class="mode-state" aria-hidden="true">${state.layers[k] ? 'เปิด' : 'ปิด'}</span></button></li>`).join('')
     + `<li><button type="button" class="mode-item" data-layer="junctions" aria-pressed="${state.junctionsOn}"><i class="report-sym is-junctions" aria-hidden="true"></i><span class="mode-text"><strong>ทางแยกที่ สจส. สำรวจ</strong><small>${esc(junctionNote())}</small></span><span class="mode-state" aria-hidden="true">${state.junctionsOn ? 'เปิด' : 'ปิด'}</span></button></li>`
     + `<li><button type="button" class="mode-item" data-time-open="accidents"><i class="report-sym is-accident" aria-hidden="true"></i><span class="mode-text"><strong>รายงานอุบัติเหตุตามวันและชั่วโมง</strong><small>ทั้งประเทศ · ปีล่าสุดที่มีข้อมูลครบ · เปิดในกราฟ</small></span><span class="mode-state" aria-hidden="true">กราฟ</span></button></li>`;
 }
@@ -1240,7 +1281,10 @@ function showOsmPopup(e) {
   const link = fromFile && Number.isInteger(wid) ? `<a href="https://www.openstreetmap.org/way/${wid}" target="_blank" rel="noopener">ดูทางนี้ใน OpenStreetMap</a>` : '';
   // A road's own name stays Thai on the English page too (as the agencies' road names do): marked, not translated.
   const title = name ? `<strong translate="no" lang="th">${esc(name)}</strong>` : '<strong>ถนนใน OpenStreetMap</strong>';
-  const html = `<div class="ctx-popup">${title}<span>ระดับ ${esc(level)} · ${esc(OSM_CLASS_TH[level])}</span><small>${note}</small>${link}</div>`;
+  // 0.8.0: the experimental expected level, only while its switch is on and for a line of our own file.
+  const lv = fromFile && osmEstimatesDrawn() ? Number(f.properties.lv) : NaN;
+  const expected = Number.isInteger(lv) ? `<span class="ctx-estimate">${esc(osmLevelNote(state.estimates, lv))}</span>` : '';
+  const html = `<div class="ctx-popup">${title}<span>ระดับ ${esc(level)} · ${esc(OSM_CLASS_TH[level])}</span>${expected}<small>${note}</small>${link}</div>`;
   reportPopup?.remove();
   reportPopup = new maplibregl.Popup({closeButton: true, maxWidth: '280px', className: 'ctx-popup-wrap'}).setLngLat(e.lngLat).setHTML(html).addTo(map);
 }
@@ -1399,6 +1443,8 @@ function restoreFromURL() {
   for (const k of REPORT_IDS) state.layers[k] = listed.includes(k);
   state.junctionsOn = listed.includes('junctions');
   state.osmRoads = !listed.includes('noosm');
+  state.estimatesOn = !listed.includes('noest');
+  state.osmEstimatesOn = listed.includes('est4');
   state.routeId = state.routeById.has(p.get('route')) ? p.get('route') : '';
   if (state.routeId) state.panel = {mode: 'route', id: state.routeId};
   if (p.get('section') && state.sectionById.has(p.get('section'))) state.panel = {mode: 'section', id: p.get('section')};
@@ -1546,6 +1592,7 @@ const PARTIAL = {
   'data/agency-logos.json': ['ตราหน่วยงาน', 'หน่วยงานแสดงด้วยชื่ออย่างเดียว ไม่มีตรา', 'Agency marks', 'Agencies are shown by name only, without marks'],
   'data/lines-osm.json': ['ถนนใน OSM ระดับ C1–C5 ที่ตัดเส้นซ้ำแล้ว', 'เส้นเทาระดับ C1–C5 มาจากแผนที่ฐานแบบเดิม จึงซ้อนกับแนวของหน่วยงานได้', 'OSM roads C1–C5 without duplicates', 'The grey C1–C5 lines come from the basemap as before, so they can overlap the agencies’ lines'],
   'vehicles': ['รถจดทะเบียนใหม่ในพื้นที่ (จาก Administrative Area)', 'ภาพรวมไม่แสดงบริบทรถจดทะเบียนใหม่ ส่วนอื่นของหน้ายังครบ', 'New vehicles in the area (from Administrative Area)', 'The overview shows no new-vehicle context; the rest of the page is complete'],
+  'data/estimates.json': ['ค่าที่เติมของเส้นที่ไม่มียอดนับ', 'เส้นที่ไม่มียอดนับไม่แสดงยอดปีก่อนหน้าหรือค่าประมาณ ยอดนับของหน่วยงานยังครบ', 'Filled-in values of lines with no count', 'Lines with no count show no earlier-year count or estimate; the agencies’ counts are complete'],
   'data/traffic-classes.json': ['ประเภทรถของแต่ละระเบียน', 'ไม่แสดงประเภทรถ ปริมาณจราจรรวมยังครบ', 'Vehicle classes of each record', 'Vehicle classes are not shown; traffic totals are complete'],
 };
 /**
@@ -1582,15 +1629,73 @@ function loadTrafficClasses() {
       partial('data/traffic-classes.json'); console.warn('Optional dataset unavailable', 'data/traffic-classes.json', e); return null;
     });
 }
+/* ---------- filled-in traffic values (0.8.0) ---------- */
+/**
+ * The series' own drawn lines in a scope, by what their traffic value is: counted, carried from an earlier year,
+ * estimated, or none (held back, or the file is not in). Lines only — never lengths, never added to the counts.
+ */
+function coverageOf(scope) {
+  const kind = state.series;
+  if (!state.estimates || !state.estimatesOn || (kind !== 'doh' && kind !== 'drr')) return null;
+  const out = {unit: kind === 'doh' ? 'ตอนควบคุม ทล.' : 'สาย ทช.', total: 0, counted: 0, carried: 0, estimated: 0, none: 0};
+  for (const s of scope) {
+    if (s.kind !== kind || !state.geometry.has(s.index)) continue;
+    out.total += 1;
+    const row = s.aadt.length ? null : state.estimates.byId.get(s.id);
+    if (s.aadt.length) out.counted += 1;
+    else if (row && row.tier === 2 && publishedRow(state.estimates, row, kind)) out.carried += 1;
+    else if (row && row.tier === 3 && publishedRow(state.estimates, row, kind)) out.estimated += 1;
+    else out.none += 1;
+  }
+  return out;
+}
+/** The dashed lines are on screen: the file is in, the switch is on, and the series is an agency's the layer fills. */
+const estimatesDrawn = () => Boolean(state.estimates) && state.estimatesOn && (state.series === 'doh' || state.series === 'drr');
+/** The experimental levels of the grey context: the reader's switch, the context itself and both files. */
+const osmEstimatesDrawn = () => Boolean(state.estimates?.osm) && state.osmEstimatesOn && state.osmRoads && Boolean(state.osmMajor);
+/** Give each C1–C5 context line its expected level (by its row in data/lines-osm.json), once both files are in. */
+function levelOsmContext() {
+  const levels = state.estimates?.osm;
+  if (!levels || !state.osmMajor || state.osmMajor.leveled) return;
+  for (const f of state.osmMajor.features) { const v = levels[f.properties.n]; if (v !== undefined) f.properties.lv = Number(v); }
+  state.osmMajor.leveled = true;
+}
+/** Put the filled-in levels on the lines that have no count (never on a line with one) and draw them. */
+function applyEstimates() {
+  const est = state.estimates;
+  if (!est) return;
+  for (const f of state.features) {
+    const s = state.sections[f.properties.sid];
+    const row = s && !s.aadt.length ? est.byId.get(s.id) : null;
+    if (row && row.tier !== 0 && publishedRow(est, row, s.kind)) { f.properties.el = row.level; f.properties.ef = LEVEL_FILLS[row.level]; }
+  }
+  levelOsmContext();
+  if (state.loaded) {
+    state.lines?.refresh();
+    if (state.osmMajor) state.osm?.setMajor(state.osmMajor);
+    state.osm?.setEstimate(osmEstimatesDrawn());
+    updateSpatialLayers();
+  } else renderLegend();
+  renderModeMenu();
+  // An open record or route shows its filled-in value now; the overview gains its “how complete” block.
+  renderPanel();
+}
+/** Not the first screen's data: fetched once the page is ready, said on the page when it fails. */
+function loadEstimates() {
+  return fetchJSON(ESTIMATES_URL)
+    .then(raw => { state.estimates = decodeEstimates(raw, {roadBuilt: state.data?.meta?.built}); applyEstimates(); return state.estimates; })
+    .catch(e => { state.estimates = null; partial(ESTIMATES_URL); console.warn('Optional dataset unavailable', ESTIMATES_URL, e); return null; });
+}
 /** data/lines-osm.json (0.4.1) → a FeatureCollection of the grey C1–C5 context; rows [way id, class index, name, name:en, polyline]. */
 function decodeOsmContext(raw) {
   const classes = raw?.meta?.classes || [];
   const features = [];
-  for (const [wid, ci, name, nameEn, encoded] of raw?.rows || []) {
+  // `n` is the row's place in the file: data/estimates.json gives the expected level of row n (0.8.0).
+  (raw?.rows || []).forEach(([wid, ci, name, nameEn, encoded], n) => {
     const coordinates = decodePolyline(encoded);
-    if (coordinates.length < 2 || !classes[ci]) continue;
-    features.push({type: 'Feature', properties: {class: classes[ci], name: name || '', nameEn: nameEn || '', wid}, geometry: {type: 'LineString', coordinates}});
-  }
+    if (coordinates.length < 2 || !classes[ci]) return;
+    features.push({type: 'Feature', properties: {class: classes[ci], name: name || '', nameEn: nameEn || '', wid, n}, geometry: {type: 'LineString', coordinates}});
+  });
   return {type: 'FeatureCollection', features};
 }
 function partial(key) {
@@ -1635,6 +1740,8 @@ async function init() {
     window.dispatchEvent(new CustomEvent('citymeter:ready'));
     // Vehicle classes per traffic row (traffic plan T-02) wait for the first screen; they are not in `resources`.
     state.trafficClassesPromise = loadTrafficClasses();
+    // The filled-in values of lines with no count (0.8.0) wait for the first screen too.
+    state.estimatesPromise = loadEstimates();
     for (const k of REPORT_IDS) {
       if (!state.layers[k]) continue;
       loadReports(k).then(() => { refreshReportLayer(); renderModeMenu(); renderLegend(); })

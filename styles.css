@@ -269,6 +269,21 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 .volume-number strong { font-size: 28px; line-height: 1.1; font-weight: 400; }
 .volume-number span { font-size: 13px; color: var(--text-secondary); }
 .volume-meta { font-size: 13px; }
+.volume-card.is-estimate { background: transparent; border: 1px dashed var(--border-emphasis); }
+.volume-card.is-estimate .volume-number strong { font-size: 24px; }
+.volume-chip.is-estimate { width: 22px; flex: 0 0 22px; height: 8px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--level) 0 6px, var(--map-marker-stroke) 6px 9px); }
+.row-volume.is-estimate .volume-chip { margin-right: 4px; }
+.row-volume.is-estimate .data-number { font-size: 12px; color: var(--text-secondary); }
+.estimate-more summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-size: 13px; color: var(--text-secondary); }
+.estimate-more .hint { margin: 0 0 6px; }
+.coverage-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.coverage-list li { display: grid; grid-template-columns: 22px minmax(48px, auto) minmax(0, 1fr); align-items: center; gap: 8px; font-size: 13px; }
+.coverage-list b { font-weight: 600; text-align: right; }
+.coverage-mark { display: block; width: 22px; height: 5px; border-radius: 3px; }
+.coverage-mark.is-counted { background: var(--text-secondary); }
+.coverage-mark.is-filled { background: repeating-linear-gradient(90deg, var(--text-secondary) 0 6px, transparent 6px 9px); }
+.coverage-mark.is-none { height: 3px; border: 1px solid var(--border-emphasis); }
+.ctx-estimate { font-size: 12px; }
 .record-id { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
 .row-volume { display: inline-flex; align-items: center; font-size: 14px; }
 .station-row.is-quiet .station-text strong { color: var(--text-secondary); font-weight: 500; }
@@ -425,6 +440,13 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 .legend-bar { width: 8px; height: 16px; box-shadow: 0 0 0 1px var(--map-marker-stroke); } /* fill: an LDS activity sample, set by js/app.js */
 .legend-traffic-line { width: 22px; height: 5px; border-radius: 3px; box-shadow: 0 0 0 1px var(--map-marker-stroke); }
 .legend-types { gap: 4px 10px; }
+/* 0.8.0 — filled-in traffic values (data/estimates.json): dashed wherever they stand (line, chip, legend), in the
+   level's LDS activity class colour, which js/estimates.js passes as --level (never a colour of this file). */
+.legend-estimates { gap: 4px 10px; }
+.legend-levels { display: flex; gap: 6px; }
+.legend-level { display: inline-flex; flex-direction: column; gap: 2px; min-width: 52px; font-size: 11px; line-height: 1.2; color: var(--text-metadata); }
+.legend-level i { display: block; height: 5px; background: repeating-linear-gradient(90deg, var(--level) 0 7px, var(--map-marker-stroke) 7px 10px); box-shadow: 0 0 0 1px var(--map-marker-stroke); }
+.est-swatch { display: inline-block; flex: 0 0 22px; width: 22px; height: 5px; background: repeating-linear-gradient(90deg, var(--level, var(--scene-line-quiet)) 0 6px, var(--map-marker-stroke) 6px 9px); box-shadow: 0 0 0 1px var(--map-marker-stroke); }
 .map-panel:not(.is-3d) .legend-bar-item { display: none; }
 .map-status { position: absolute; left: 8px; bottom: calc(var(--bottom-panel-height) + 8px); z-index: 4; font-size: 11px; color: var(--text-metadata); background: color-mix(in srgb, var(--surface-card) 85%, transparent); padding: 2px 8px; border-radius: 6px; pointer-events: none; }
 .map-failure { position: absolute; inset: 25%; z-index: 8; padding: 20px; background: var(--surface-card); border: 1px solid var(--border-default); border-radius: var(--radius-md); display: grid; gap: 12px; align-content: center; justify-items: center; text-align: center; }
@@ -670,6 +692,9 @@ td small { display: block; color: var(--text-metadata); font-size: 12px; margin-
   .bar-row { grid-template-columns: 18px minmax(80px, 130px) minmax(0, 1fr) 74px; gap: 6px; }
   .agency-row { grid-template-columns: 56px minmax(0, 1fr) 40px 52px; }
   .legend-marks, .legend-types, .legend-reports { display: none; }
+  .legend-estimates .hint { display: none; }
+  .legend-levels { gap: 4px; }
+  .legend-level { min-width: 48px; }
   .map-failure { inset: 25% 12px; }
 }
 @media (min-width: 761px), (orientation: landscape) {

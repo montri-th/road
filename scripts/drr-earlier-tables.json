@@ -1,0 +1,1034 @@
+{
+ "schema": "citymeter-road-drr-earlier-tables/1",
+ "what": "What the Department of Rural Roads' earlier traffic tables say about the routes that have no kept count in its fiscal-year 2570 table (the page's DRR series). An extract, not the tables.",
+ "how": "Read on 2026-12-25 from the six CSV resources of the DRR Data Catalog dataset aadt1, in a browser session, because the build environment could not reach the portal. The parse rules are those of scripts/build-data.py for the DRR table: a route code of the form letters.4 digits; a row whose total and 12 classes are all blank or zero is 'noCount'; a row whose 12 classes do not add up to sum_AADT is held; a code listed with different totals in one table is held. The 2555–2566 table (v_aadt_2565.csv) carries one total per route and year, no classes.",
+ "portal": "https://dataportal.drr.go.th/dataset/aadt1",
+ "license": "Open Data Common (ตาม DRR Data Catalog)",
+ "retrieved": "2026-12-25",
+ "tables": [
+  {
+   "fiscalYear": 2570,
+   "file": "2570_traffic_aadt_drr.csv",
+   "bytes": 665683,
+   "sha256": "f1d826bb0b28d8893565d0a5440dfb81765149a10297af8abe41ebb2fbc97e8b",
+   "rows": 3831,
+   "routesKept": 3261,
+   "noCount": 472,
+   "totalMismatch": 1,
+   "codeFormat": 13,
+   "conflictingRows": 83,
+   "kind": "class"
+  },
+  {
+   "fiscalYear": 2569,
+   "file": "2569_traffic_aadt_drr.csv",
+   "bytes": 607474,
+   "sha256": "5d7cfbbeaec87095a832fa08d07d66ef209a4ddc8d5a08cdbfbc58a54ef29246",
+   "rows": 3431,
+   "routesKept": 3236,
+   "noCount": 94,
+   "totalMismatch": 1,
+   "codeFormat": 10,
+   "conflictingRows": 89,
+   "kind": "class"
+  },
+  {
+   "fiscalYear": 2568,
+   "file": "2568_traffic_aadt_drr.csv",
+   "bytes": 605406,
+   "sha256": "ace3a096445d642a3c0e5dc0baa3920a9618c456a38b3548f6dd0ba9c84bed13",
+   "rows": 3424,
+   "routesKept": 3227,
+   "noCount": 96,
+   "totalMismatch": 1,
+   "codeFormat": 10,
+   "conflictingRows": 90,
+   "kind": "class"
+  },
+  {
+   "fiscalYear": 2567,
+   "file": "pcu-update-67.csv",
+   "bytes": 605801,
+   "sha256": "e590e84f4103beda54a687fc8391c7a598613c7b83b8ce06021ccbb7283c359e",
+   "rows": 3415,
+   "routesKept": 3173,
+   "noCount": 138,
+   "totalMismatch": 0,
+   "codeFormat": 13,
+   "conflictingRows": 90,
+   "kind": "class"
+  },
+  {
+   "fiscalYear": 2566,
+   "file": "pcu-update-66.csv",
+   "bytes": 605133,
+   "sha256": "e8d28b75810c26e49d5eb6ad639674f057e01b2e810664fa4207120b08427712",
+   "rows": 3415,
+   "routesKept": 3173,
+   "noCount": 138,
+   "totalMismatch": 0,
+   "codeFormat": 13,
+   "conflictingRows": 90,
+   "kind": "class"
+  },
+  {
+   "fiscalYears": "2555–2566",
+   "file": "v_aadt_2565.csv",
+   "bytes": 1510201,
+   "sha256": "b1e0687c4124744241bb0818d7a0d821b1fed55af98040491d8c8dc2f43f5dd0",
+   "rows": 8250,
+   "rowsUnusable": 298,
+   "routesByYear": {
+    "2555": 557,
+    "2556": 687,
+    "2557": 692,
+    "2558": 670,
+    "2559": 669,
+    "2560": 669,
+    "2561": 668,
+    "2562": 668,
+    "2563": 669,
+    "2564": 669,
+    "2565": 668,
+    "2566": 666
+   },
+   "kind": "sum"
+  }
+ ],
+ "repeats": {
+  "note": "Routes listed in both tables, and how many carry the identical total: the tables repeat earlier values, so a table's fiscal year is the year of publication, not necessarily the year of the survey.",
+  "2566>2567": {
+   "both": 3173,
+   "identical": 588,
+   "ratioP10": 0.951,
+   "ratioP50": 0.969,
+   "ratioP90": 1.0
+  },
+  "2567>2568": {
+   "both": 3112,
+   "identical": 359
+  },
+  "2568>2569": {
+   "both": 3175,
+   "identical": 1981
+  },
+  "2569>2570": {
+   "both": 3232,
+   "identical": 3130
+  },
+  "sumTableYearOnYear": {
+   "pairs": 7183,
+   "identical": 3442
+  }
+ },
+ "lagTest": {
+  "note": "How an earlier table's total compares with the fiscal-year 2570 total of the same route (routes kept in both). Levels are the five bands of data/estimates.json applied to the tables' own totals (motorcycles included).",
+  "fields": [
+   "table",
+   "routes",
+   "identical",
+   "medianAbsDiffPct",
+   "within2xPct",
+   "sameLevelPct",
+   "within1LevelPct"
+  ],
+  "rows": [
+   [
+    "class 2569",
+    3232,
+    3130,
+    0.0,
+    99.0,
+    97.8,
+    99.9
+   ],
+   [
+    "class 2568",
+    3172,
+    1937,
+    0.0,
+    97.0,
+    89.9,
+    99.8
+   ],
+   [
+    "class 2567",
+    3094,
+    336,
+    7.7,
+    89.9,
+    81.4,
+    99.2
+   ],
+   [
+    "class 2566",
+    3094,
+    337,
+    5.1,
+    90.4,
+    82.3,
+    99.3
+   ],
+   [
+    "sum 2566",
+    642,
+    229,
+    10.5,
+    85.2,
+    78.3,
+    98.8
+   ],
+   [
+    "sum 2565",
+    643,
+    115,
+    21.0,
+    78.4,
+    71.2,
+    97.8
+   ],
+   [
+    "sum 2564",
+    641,
+    45,
+    34.7,
+    73.0,
+    64.3,
+    97.7
+   ],
+   [
+    "sum 2563",
+    641,
+    17,
+    36.3,
+    70.4,
+    60.7,
+    98.1
+   ],
+   [
+    "sum 2562",
+    640,
+    5,
+    42.8,
+    66.4,
+    57.7,
+    97.5
+   ],
+   [
+    "sum 2561",
+    636,
+    1,
+    44.4,
+    64.0,
+    56.3,
+    95.6
+   ],
+   [
+    "sum 2560",
+    635,
+    1,
+    49.6,
+    60.3,
+    51.5,
+    94.6
+   ],
+   [
+    "sum 2559",
+    634,
+    1,
+    49.5,
+    59.3,
+    52.1,
+    94.6
+   ],
+   [
+    "sum 2558",
+    634,
+    0,
+    52.7,
+    56.6,
+    49.1,
+    94.5
+   ],
+   [
+    "sum 2557",
+    618,
+    0,
+    54.2,
+    55.8,
+    50.3,
+    95.0
+   ],
+   [
+    "sum 2556",
+    605,
+    0,
+    52.7,
+    56.7,
+    51.2,
+    94.9
+   ],
+   [
+    "sum 2555",
+    463,
+    0,
+    53.3,
+    54.9,
+    49.5,
+    94.2
+   ]
+  ]
+ },
+ "withdrawn": {
+  "note": "Routes with a total in the fiscal-year 2568 table and none in the 2569 table (52), against the routes that stay (3,175): how many have a total of 2,000–2,600 with a motorcycle share of 35–39%. The cluster is why these values are shown as what the agency once published, not as counts.",
+  "gone": {
+   "routes": 52,
+   "total2000to2600": 23,
+   "motorcycleShare35to39": 21,
+   "both": 19
+  },
+  "stay": {
+   "routes": 3175,
+   "total2000to2600": 347,
+   "motorcycleShare35to39": 311,
+   "both": 42
+  },
+  "firstListedIn2568": {
+   "routes": 115,
+   "stillListedIn2570": 79,
+   "identicalIn2570": 65
+  }
+ },
+ "gapRoutes": {
+  "codes": 352,
+  "listedWithBlankCountsIn2570": 302,
+  "heldIn2570": 40,
+  "notListedIn2570": 10,
+  "withAnEarlierValue": 88,
+  "byTable": {
+   "class 2569": 2,
+   "class 2568": 39,
+   "class 2567": 7,
+   "sum 2566": 14,
+   "sum 2558": 1,
+   "sum 2557": 25
+  }
+ },
+ "fields": [
+  "routeCode",
+  "tableFiscalYear",
+  "total",
+  "motorcycles",
+  "tableKind",
+  "flag"
+ ],
+ "flags": {
+  "dup": "the route's 12 classes equal another route's in the same table"
+ },
+ "rows": [
+  [
+   "กส.4034",
+   2566,
+   1820,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "กส.4079",
+   2568,
+   251,
+   143,
+   "class",
+   null
+  ],
+  [
+   "จบ.3058",
+   2568,
+   2136,
+   755,
+   "class",
+   null
+  ],
+  [
+   "จบ.3059",
+   2568,
+   2499,
+   933,
+   "class",
+   null
+  ],
+  [
+   "จบ.4054",
+   2568,
+   2561,
+   951,
+   "class",
+   null
+  ],
+  [
+   "จบ.4055",
+   2568,
+   2434,
+   876,
+   "class",
+   null
+  ],
+  [
+   "จบ.4056",
+   2568,
+   2550,
+   937,
+   "class",
+   null
+  ],
+  [
+   "ฉช.3001",
+   2566,
+   9761,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "ชน.1019",
+   2567,
+   499,
+   115,
+   "class",
+   null
+  ],
+  [
+   "ชน.3018",
+   2566,
+   2599,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "ชน.3027",
+   2568,
+   2570,
+   937,
+   "class",
+   null
+  ],
+  [
+   "ชน.3057",
+   2567,
+   1809,
+   697,
+   "class",
+   null
+  ],
+  [
+   "ชน.4004",
+   2568,
+   2503,
+   1121,
+   "class",
+   null
+  ],
+  [
+   "ชน.4005",
+   2567,
+   675,
+   227,
+   "class",
+   null
+  ],
+  [
+   "ชน.4051",
+   2567,
+   1343,
+   806,
+   "class",
+   null
+  ],
+  [
+   "ชน.4052",
+   2566,
+   2646,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "ชน.4053",
+   2566,
+   1370,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "ชน.4054",
+   2566,
+   963,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "ชน.4062",
+   2567,
+   1791,
+   1208,
+   "class",
+   null
+  ],
+  [
+   "ชน.5059",
+   2566,
+   70,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "ชบ.5200",
+   2568,
+   1294,
+   442,
+   "class",
+   null
+  ],
+  [
+   "ชบ.5201",
+   2568,
+   448,
+   201,
+   "class",
+   null
+  ],
+  [
+   "ชบ.5202",
+   2568,
+   2354,
+   866,
+   "class",
+   null
+  ],
+  [
+   "ชม.7086",
+   2568,
+   1052,
+   426,
+   "class",
+   null
+  ],
+  [
+   "ชย.5027",
+   2558,
+   459,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นค.1025",
+   2566,
+   1587,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นค.1034",
+   2566,
+   1493,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นค.3010",
+   2566,
+   1867,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นค.3026",
+   2566,
+   3386,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นค.3041",
+   2566,
+   1991,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นค.4022",
+   2566,
+   2038,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นค.5027",
+   2566,
+   3919,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.2003",
+   2557,
+   534,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.2021",
+   2557,
+   2161,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.2024",
+   2557,
+   3449,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.2036",
+   2557,
+   1400,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.4001",
+   2557,
+   2199,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.4004",
+   2557,
+   2184,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.4006",
+   2557,
+   3281,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.4007",
+   2557,
+   4624,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.4008",
+   2557,
+   3181,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.4009",
+   2557,
+   3292,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.4010",
+   2557,
+   2430,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.4011",
+   2557,
+   2182,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.4013",
+   2557,
+   2446,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.4014",
+   2557,
+   3343,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.4016",
+   2557,
+   2250,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.4018",
+   2557,
+   1202,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.4019",
+   2557,
+   1335,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.4020",
+   2557,
+   2565,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.4022",
+   2557,
+   2121,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.4023",
+   2557,
+   2187,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.4026",
+   2557,
+   2063,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.4028",
+   2557,
+   1400,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.5002",
+   2557,
+   1400,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.5034",
+   2557,
+   1400,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นธ.5039",
+   2557,
+   1400,
+   null,
+   "sum",
+   null
+  ],
+  [
+   "นพ.3073",
+   2568,
+   945,
+   284,
+   "class",
+   null
+  ],
+  [
+   "นพ.5069",
+   2568,
+   515,
+   333,
+   "class",
+   null
+  ],
+  [
+   "นพ.5070",
+   2568,
+   2331,
+   877,
+   "class",
+   null
+  ],
+  [
+   "นพ.5071",
+   2568,
+   113,
+   54,
+   "class",
+   null
+  ],
+  [
+   "นพ.5072",
+   2568,
+   569,
+   250,
+   "class",
+   null
+  ],
+  [
+   "นว.1120",
+   2568,
+   3760,
+   2148,
+   "class",
+   null
+  ],
+  [
+   "บก.3027",
+   2568,
+   1641,
+   1075,
+   "class",
+   null
+  ],
+  [
+   "บก.4030",
+   2568,
+   1673,
+   855,
+   "class",
+   null
+  ],
+  [
+   "บก.4031",
+   2568,
+   2446,
+   933,
+   "class",
+   null
+  ],
+  [
+   "บก.5033",
+   2568,
+   1438,
+   1052,
+   "class",
+   null
+  ],
+  [
+   "ปข.1065",
+   2568,
+   1122,
+   565,
+   "class",
+   null
+  ],
+  [
+   "ปข.4066",
+   2568,
+   2207,
+   827,
+   "class",
+   null
+  ],
+  [
+   "ปจ.3047",
+   2568,
+   554,
+   188,
+   "class",
+   null
+  ],
+  [
+   "ปจ.5048",
+   2568,
+   2278,
+   822,
+   "class",
+   null
+  ],
+  [
+   "พท.2059",
+   2568,
+   2405,
+   888,
+   "class",
+   null
+  ],
+  [
+   "พท.5060",
+   2568,
+   2244,
+   872,
+   "class",
+   null
+  ],
+  [
+   "พบ.2049",
+   2568,
+   1400,
+   517,
+   "class",
+   null
+  ],
+  [
+   "พบ.2050",
+   2568,
+   2539,
+   941,
+   "class",
+   null
+  ],
+  [
+   "มห.3006",
+   2568,
+   2498,
+   935,
+   "class",
+   null
+  ],
+  [
+   "มห.4005",
+   2568,
+   2425,
+   880,
+   "class",
+   null
+  ],
+  [
+   "มห.5011",
+   2568,
+   2474,
+   924,
+   "class",
+   null
+  ],
+  [
+   "ลบ.5049",
+   2569,
+   1234,
+   510,
+   "class",
+   null
+  ],
+  [
+   "ศก.6066",
+   2568,
+   116,
+   86,
+   "class",
+   null
+  ],
+  [
+   "สก.3039",
+   2567,
+   1299,
+   95,
+   "class",
+   null
+  ],
+  [
+   "สต.5048",
+   2568,
+   290,
+   186,
+   "class",
+   null
+  ],
+  [
+   "สต.5049",
+   2568,
+   2274,
+   866,
+   "class",
+   null
+  ],
+  [
+   "สต.5050",
+   2568,
+   2487,
+   895,
+   "class",
+   null
+  ],
+  [
+   "สท.4010",
+   2569,
+   1322,
+   322,
+   "class",
+   null
+  ],
+  [
+   "สบ.4047",
+   2568,
+   2526,
+   773,
+   "class",
+   null
+  ],
+  [
+   "สส.2021",
+   2567,
+   5594,
+   495,
+   "class",
+   "dup"
+  ],
+  [
+   "อจ.5031",
+   2568,
+   2037,
+   991,
+   "class",
+   null
+  ]
+ ]
+}

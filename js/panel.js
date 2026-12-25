@@ -15,6 +15,7 @@
 import {KIND, SERIES, provinceByCode, thaiDate, highwayNumber} from './model.js';
 import {sharesFor, groupsOf, pct, GROUP_TH, GROUPS} from './mix.js';
 import {WEEKDAY_FULL_TH, monthsLabel} from './junctions.js';
+import {estimateCard, estimateTag} from './estimates.js';
 
 const NUMBER = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 0});
 const DECIMAL = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 1});
@@ -66,7 +67,7 @@ const routeLabel = (s, route) => {
 /* ---------- Overview ---------- */
 
 export function renderOverview({insight, series = 'doh', seriesMeta = {}, summary, agencies = [], logos = {}, types = [], typeCounts = new Map(), provinces = [],
-  status = [], focusMode = 'auto', asOf = '', provinceName = '', counts = {}, routeById = new Map(), fillFor = () => null, filtered = false, pattaya = null, bma = null, lao = null, junctions = null, vehicles = ''} = {}) {
+  status = [], focusMode = 'auto', asOf = '', provinceName = '', counts = {}, routeById = new Map(), fillFor = () => null, filtered = false, pattaya = null, bma = null, lao = null, junctions = null, vehicles = '', coverage = null} = {}) {
   const meta = seriesMeta[series] || {};
   let aha;
   if (!summary.sections) {
@@ -106,6 +107,18 @@ export function renderOverview({insight, series = 'doh', seriesMeta = {}, summar
       <p class="aha-copy">ไม่มีรายการปริมาณจราจรของ${esc(meta.label || '')}ในตัวกรองนี้</p>
       <div class="aha-actions"><button type="button" data-action="open-table" class="btn">ดูรายการ</button></div></section>`;
   }
+  // 0.8.0: how far the traffic values of the series' own lines go — counted, carried from an earlier year, estimated,
+  // held back — in the filter. Lines, never a length or a share of traffic; an estimate is never added to the counts.
+  const complete = coverage && coverage.total ? `<section class="panel-section coverage" aria-labelledby="coverage-title">
+    <div class="section-heading"><h3 id="coverage-title">ปริมาณจราจรครบแค่ไหน</h3><span class="hint">${esc(coverage.unit)} ${num(coverage.total)} บนแผนที่</span></div>
+    <ul class="coverage-list">
+      <li><i class="coverage-mark is-counted" aria-hidden="true"></i><b class="data-number">${num(coverage.counted)}</b><span>มียอดนับ${meta.fiscal ? 'ปีงบ' : 'ปี'} ${esc(String(meta.year || ''))}</span></li>
+      ${coverage.carried ? `<li><i class="coverage-mark is-filled" aria-hidden="true"></i><b class="data-number">${num(coverage.carried)}</b><span>ใช้ยอดนับปีก่อนหน้า</span></li>` : ''}
+      ${coverage.estimated ? `<li><i class="coverage-mark is-filled" aria-hidden="true"></i><b class="data-number">${num(coverage.estimated)}</b><span>ประมาณการ เป็นระดับและช่วง</span></li>` : ''}
+      ${coverage.none ? `<li><i class="coverage-mark is-none" aria-hidden="true"></i><b class="data-number">${num(coverage.none)}</b><span>ยังไม่มีค่า</span></li>` : ''}
+    </ul>
+    ${coverage.carried || coverage.estimated ? '<p class="hint">เส้นประบนแผนที่คือค่าที่เติม ไม่ใช่ยอดนับของปีล่าสุด และไม่อยู่ในอันดับ · กดที่เส้นเพื่อดูช่วงและผลทดสอบ</p>' : ''}
+  </section>` : '';
   const metrics = `<section class="metrics" aria-label="ตัวเลขของข้อมูลที่เลือก">
     ${metricTile(summary.byKind.doh, 'ตอนควบคุม ทล.', 'doh')}
     ${metricTile(summary.byKind.drr, 'สาย ทช.', 'drr')}
@@ -145,7 +158,7 @@ export function renderOverview({insight, series = 'doh', seriesMeta = {}, summar
     <div class="section-heading"><h3 id="province-title">จังหวัด</h3><span class="hint">${num(provinces.length)} จังหวัด · ตอนและสายบนแผนที่</span></div>
     <ul class="province-list">${provinces.slice(0, 20).map(p => `<li><button type="button" class="province-row" data-action="select-province" data-id="${esc(p.code)}" aria-label="${esc(p.name)} ${num(p.stations)} ตอนและสาย กดเพื่อดูจังหวัด"><i class="province-frame" aria-hidden="true"></i><span class="province-name">${esc(p.name)}</span><span class="province-count data-number">${num(p.stations)}<small>${num(p.lines)} สายทาง</small></span></button></li>`).join('')}</ul>
   </section>` : '';
-  return `${aha}${metrics}${pattaya ? renderPattayaBlock(pattaya) : ''}${lao ? renderLaoBlock(lao) : ''}${junctions ? renderJunctionList(junctions.index, junctions) : ''}${filtered ? '' : agencyList}${typeList}${upcoming}${provinceList}${vehicles ? vehiclesSection(vehicles, provinceName) : ''}<p class="hint panel-foot">CityMETER Road · ข้อมูล ${esc(thaiDate(asOf))}</p>`;
+  return `${aha}${complete}${metrics}${pattaya ? renderPattayaBlock(pattaya) : ''}${lao ? renderLaoBlock(lao) : ''}${junctions ? renderJunctionList(junctions.index, junctions) : ''}${filtered ? '' : agencyList}${typeList}${upcoming}${provinceList}${vehicles ? vehiclesSection(vehicles, provinceName) : ''}<p class="hint panel-foot">CityMETER Road · ข้อมูล ${esc(thaiDate(asOf))}</p>`;
 }
 
 /**
@@ -284,7 +297,7 @@ function renderLaoBlock(lao) {
 
 /* ---------- Route ---------- */
 
-export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Map(), fillFor = () => null, series = 'doh', seriesMeta = {}, mix = {}} = {}) {
+export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Map(), fillFor = () => null, series = 'doh', seriesMeta = {}, mix = {}, estimates = null} = {}) {
   if (!p) return '';
   const r = p.route;
   const type = types.get(r.typeId);
@@ -299,7 +312,7 @@ export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Ma
       <span class="station-text"><strong>${esc(s.name || 'ถนนไม่ระบุชื่อ')}</strong><span>${(r.kind === 'bma'
         ? [s.bmaDistrict ? `เขต${esc(s.bmaDistrict)}` : '', s.fromRef || s.toRef ? `${esc(s.fromRef || '…')} – ${esc(s.toRef || '…')}` : '', Number.isFinite(s.lengthKm) ? `${dec(s.lengthKm * 1000)} ม.` : '']
         : [s.fromRef && s.toRef ? `กม. ${esc(s.fromRef)}–${esc(s.toRef)}` : '', Number.isFinite(s.lengthKm) ? `${dec(s.lengthKm)} กม.` : '', s.provinceCode ? esc(provinceByCode(s.provinceCode)?.th || '') : '']).filter(Boolean).join(' · ')}</span></span>
-      ${t ? `<span class="row-volume">${volumeChip(c?.fill, c?.ink)}<span class="data-number">${num(t.v)}</span>${miniMix(t, mix)}</span>` : ''}</button></li>`;
+      ${t ? `<span class="row-volume">${volumeChip(c?.fill, c?.ink)}<span class="data-number">${num(t.v)}</span>${miniMix(t, mix)}</span>` : estimates ? estimateTag(estimates, estimates.byId.get(s.id), r.kind) : ''}</button></li>`;
   }).join('');
   const status = p.status.length ? `<section class="panel-section"><div class="section-heading"><h3>ประกาศล่าสุด</h3><span class="hint">ตามแหล่ง ไม่ใช่การเดินรถสด</span></div>
     <ul class="status-list">${p.status.map(s => `<li class="status-row tone-${esc(s.tone)}"><i class="status-dot" aria-hidden="true"></i><span class="status-text"><strong>${esc(s.road)}</strong><span>${esc(s.th)}${s.from ? ` · มีผล ${esc(thaiDate(s.from))}` : s.published ? ` · ประกาศ ${esc(thaiDate(s.published))}` : ''}</span></span>${link(s.url, 'แหล่ง')}</li>`).join('')}</ul></section>` : '';
@@ -424,6 +437,9 @@ export function renderSection(d, ctx = {}) {
       ${mixBlock(t, row, ctx.mix)}
     </section>`;
   }).join('');
+  // 0.8.0: a line with no count of the series year shows its filled-in value (a carried count or an estimate), or why
+  // it has none — never where a count stands.
+  const filled = !d.traffic.length && ctx.estimates ? estimateCard(ctx.estimates, ctx.estimates.byId.get(s.id), s.kind) : '';
   const route = d.route;
   return `<section class="detail-head station">
       <button type="button" class="btn quiet back" data-action="back">กลับ</button>
@@ -431,7 +447,7 @@ export function renderSection(d, ctx = {}) {
       <h2>${typeSwatch(type)} ${esc(s.name)}</h2>
       <p class="subtle">${esc([s.kind === 'doh' && s.sectionCode ? `รหัสตอน ${s.sectionCode}` : '', route && route.full && s.kind === 'doh' ? route.full : ''].filter(Boolean).join(' · '))}</p>
       <p class="store-status"><span class="status-pill tone-neutral">${esc(type?.th || '')}</span>${s.hierarchy && s.hierarchy !== 'ไม่ระบุ' ? ` <span class="status-pill tone-neutral">${esc(s.hierarchy)}</span>` : ''}</p>
-      ${traffic}
+      ${traffic}${filled}
       <dl class="facts">
         <dt>ผู้ดูแลตามแหล่ง</dt><dd><span class="operator-name">${logo ? logoMark(logo, {height: 22}) : ''}<span>${esc(agency?.th || kind.th || 'ไม่ระบุ')}</span></span>${s.district ? `<br><span class="hint">${esc([s.depot, s.district, s.division].filter(Boolean).join(' · '))}</span>` : ''}</dd>
         ${route && route.sections.length > 1 ? `<dt>สายทาง</dt><dd><button type="button" class="link-button" data-action="select-route" data-id="${esc(route.id)}">${esc(route.name)}</button> <span class="hint">${num(route.sections.length)} ${esc(kind.unitTh || 'ตอน')}</span></dd>` : ''}
