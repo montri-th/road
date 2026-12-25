@@ -769,5 +769,6 @@ button.ten-col:focus-visible { outline: 2px solid var(--interaction-focus-ring);
 .change-group summary { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; cursor: pointer; }
 .change-group .survey-list, .volume-card .survey-list { max-height: 320px; overflow: auto; overscroll-behavior: contain; }
 .change-mark { display: block; flex: 0 0 14px; width: 14px; height: 14px; border: 1px solid var(--border-emphasis); border-radius: 3px; }
+.change-mark.is-none { border-style: dashed; }
 .survey-row.is-static { cursor: default; }
 .survey-row.is-static:hover { background: transparent; border-color: transparent; }

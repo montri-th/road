@@ -166,15 +166,41 @@ test('ten years: the book’s rows, its years, and the survey each later count s
   assert.ok(cells > 1000);
 });
 
-test('the change over ten years: the page groups the places by the build’s own rule, and each opens its road', () => {
+test('the ten years of a road stand on that road: the same numbers in the name (0.9.1)', () => {
+  const digits = s => (s.replace(/\(.*?\)/g, '').match(/\d+/g) || []).join();
+  let lines = 0;
+  for (const r of ten) for (const id of r.lines) { lines += 1; assert.equal(digits(sections.get(id).name), digits(r.road), `${r.road} · ${r.junction} on ${sections.get(id).name}`); }
+  assert.ok(lines > 300);
+  for (const name of ['เกตุนุช', 'อุรุพงษ์', 'สวนมิสกวัน']) assert.ok(ten.some(r => r.junction === name), `${name}, as the book prints it`);
+});
+
+test('the change over ten years: the page groups the places by the build’s own rule, and each place opens its own ten years', () => {
   const c = raw.meta.change, groups = changeGroups(bma);
-  assert.deepEqual(groups.map(g => g.length), [c.downBeyondNoise, c.places - c.downBeyondNoise - c.upBeyondNoise, c.upBeyondNoise]);
+  assert.deepEqual(groups.map(g => g.length), [c.downBeyondNoise, c.places - c.downBeyondNoise - c.upBeyondNoise, c.upBeyondNoise, c.unclear]);
+  // 0.9.1: counts of one span of years more than twice apart tell no change; such a place shows its counts and no percentage.
+  assert.equal(c.unclearOver, 2); assert.ok(raw.meta.tests.repeat.within2xPct > 95, 'repeated counts are rarely that far apart');
+  const odd = groups[3].find(g => g.row.road === 'พระรามที่ 4' && g.row.junction === 'เกษมราษฎร์');
+  assert.deepEqual([odd.a, odd.b], [[8936, 47793], [33644, 42702, 42701]]);
+  assert.ok(groups.slice(0, 3).flat().every(g => g.before > 0 && g.after > 0));
   assert.equal(c.noisePct, raw.meta.tests.repeat.medianDifferencePct, 'the difference two survey days at one place usually have');
   const html = bmaChangeBlock(bma);
   assert.match(html, /−8\.3%/);
   assert.match(html, /ตารางไม่บอกสาเหตุ/); assert.match(html, /นับปีละหนึ่งวันต่อจุด/);
   assert.equal((html.match(/data-action="change-group"/g) || []).length, 3, 'every part of the bar opens its places');
-  assert.ok((html.match(/data-action="select-(section|junction)"/g) || []).length > 180);
+  // 0.9.1: a place opens itself, at the chart of its ten years. The card of its road leads with one place of the road, often another one.
+  const opens = [...html.matchAll(/data-action="select-junction" data-id="([^"]+)" data-show="ten"/g)].map(m => m[1]), rows = groups.flat().map(g => g.row);
+  assert.deepEqual(opens, rows.filter(r => r.place).map(r => r.place)); assert.ok(opens.length > 180);
+  assert.doesNotMatch(html, /data-action="select-section"/);
+  for (const r of rows.filter(r => r.place)) {
+    const j = surveys.get(r.place), own = j.place || j.id;
+    assert.equal(own, r.place, `${r.road} · ${r.junction}: the place's own latest survey`);
+    assert.ok(tenYearPlace(bma, own).includes(r.road), `${r.road} · ${r.junction}: its chart is there`);
+  }
+  const app = read('../js/app.js');
+  assert.match(app, /selectJunction\(id, \{show: target\.dataset\.show \|\| ''\}\)/); assert.match(app, /querySelector\(`#\$\{wish\.show\}-title`\)/);
+  assert.match(tenYearPlace(bma, opens[0]), /id="ten-title"/);
+  assert.match(html, /ยังบอกไม่ได้ <b class="data-number">10<\/b> จุด/); assert.match(html, /8,936–47,793<\/span> → <span class="data-number">33,644–42,702/);
+  assert.match(tenYearPlace(bma, odd.row.place), /ยอดปี 2560 ต่างจากยอดกลางของจุดนี้เกิน 2 เท่า/);
   for (const i of [0, 20, 40]) assert.ok(html.includes(FAMILIES.anomaly.lut[i]), 'the exact class samples of the LDS scale');
   assert.equal(bmaChangeBlock(null), '');
 });

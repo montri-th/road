@@ -95,10 +95,12 @@ def median(v):
 
 rows = []
 for r in table(T['tenYear']):
-    span = lambda s: median([v for y, v in zip(T['tenYear']['years'], r['values']) if v is not None and s[0] <= y <= s[1]])
-    before, after = span(c['from']), span(c['to'])
-    pct = round(100 * (after / before - 1), 1) if before and after else None
-    word = '' if pct is None else 'มากขึ้น' if after / before > 1 + c['noisePct'] / 100 else 'น้อยลง' if after / before < 1 / (1 + c['noisePct'] / 100) else 'ใกล้เคียงเดิม'
+    span = lambda s: [v for y, v in zip(T['tenYear']['years'], r['values']) if v and s[0] <= y <= s[1]]
+    a_, b_ = span(c['from']), span(c['to'])
+    before, after = median(a_), median(b_)
+    unclear = any(s and max(s) > c['unclearOver'] * min(s) for s in (a_, b_))          # counts of one span too far apart (0.9.1)
+    pct = round(100 * (after / before - 1), 1) if before and after and not unclear else None
+    word = 'ยังบอกไม่ได้' if before and after and unclear else '' if pct is None else 'มากขึ้น' if after / before > 1 + c['noisePct'] / 100 else 'น้อยลง' if after / before < 1 / (1 + c['noisePct'] / 100) else 'ใกล้เคียงเดิม'
     rows.append([r['road'], r['junction'], *r['values'], pct, word, r['place'], ' '.join(r['lines']), ' '.join(f'{y}:{s}' for y, s in r['surveys'].items())])
 tab('35_BMA_TEN_YEARS', ['road_name', 'junction_name', *[f'vehicles_12h_{y}' for y in T['tenYear']['years']], 'change_pct_2566_2568_vs_2559_2562', 'change_group', 'place_id', 'road_lines', 'survey_ids'], rows)
 

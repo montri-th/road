@@ -110,7 +110,7 @@ const state = {
   // the new-vehicle context of the overview read from Administrative Area's shared file.
   trend: {plaza: '', chip: '', cat: '', lengthChip: '', vehicles: {status: 'idle', doc: null}, vehiclesChip: ''}, lengths: null,
   // The BMA intersection counts (traffic plan T-34): read when the reader opens Bangkok, the pins or an intersection.
-  junctions: {status: 'idle', index: null}, junctionsOn: false, junctionLayer: null, junctionData: false,
+  junctions: {status: 'idle', index: null}, junctionsOn: false, junctionLayer: null, junctionData: false, panelShow: null,
   ready: false,
 };
 
@@ -445,6 +445,23 @@ function renderPanel() {
   const key = `${mode}:${state.panel.id}:${state.routeId}:${$('province').value}`;
   if (key !== renderPanel.lastKey) $('panel').scrollTop = 0;
   renderPanel.lastKey = key;
+  showPart(view);
+}
+
+/**
+ * A place opened from the ten-year list shows its ten years, not the top of its panel (0.9.1). The wish waits while the
+ * survey file loads and ends once it is met or another panel is open.
+ */
+function showPart(view) {
+  const wish = state.panelShow;
+  if (!wish) return;
+  if (state.panel.mode !== 'junction' || state.panel.id !== wish.id) { state.panelShow = null; return; }
+  const part = view.querySelector(`#${wish.show}-title`)?.closest('section'), panel = $('panel');
+  if (!part) return;
+  state.panelShow = null;
+  // What stays in place over the scrolling part: the panel's head, on a phone the sheet's close button.
+  const head = Math.max(0, ...[...panel.children].filter(e => getComputedStyle(e).position === 'sticky').map(e => e.offsetHeight));
+  panel.scrollTop += part.getBoundingClientRect().top - panel.getBoundingClientRect().top - head - 8;      // room for the marks above Thai letters
 }
 
 /** The compact first finding over the map (phone): the busiest record of the series, then two actions. */
@@ -521,9 +538,10 @@ function refreshJunctionLayer() {
   const open = currentJunction();
   layer.select(open ? open.place || open.id : '');
 }
-function selectJunction(id, {fromMap = false} = {}) {
+function selectJunction(id, {fromMap = false, show = ''} = {}) {
   if (state.panel.mode !== 'junction' || state.panel.id !== id) pushHistory();
   state.panel = {mode: 'junction', id};
+  state.panelShow = show ? {id, show} : null;
   state.routeId = '';
   // Opening an intersection shows the pins, so the open one is on the map with its ring.
   if (!state.junctionsOn) { state.junctionsOn = true; renderModeMenu(); }
@@ -621,7 +639,7 @@ function onPanelAction(event) {
   switch (action) {
     case 'select-route': selectRoute(id); break;
     case 'select-section': selectSection(id); break;
-    case 'select-junction': selectJunction(id); break;
+    case 'select-junction': selectJunction(id, {show: target.dataset.show || ''}); break;
     case 'select-province': selectProvince(id); break;
     case 'ten-year': pickTenYear(target); break;
     case 'change-group': { const g = target.closest('.change-block').querySelector(`[data-group="${id}"]`); g.open = !g.open; if (g.open) g.querySelector('summary').focus(); break; }
