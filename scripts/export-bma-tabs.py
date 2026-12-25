@@ -113,7 +113,7 @@ for g in T['grade']:
 tab('36_BMA_BRIDGES_TUNNELS', ['structure_type', 'structure_name', 'road_name', 'survey_date', 'survey_year_be', 'vehicles_12h', 'source_file', 'road_line_or_place_id'], rows)
 
 # 32 · the tests, in the columns of the tab that already holds the others
-rows, n = [], 200
+rows, n = [], 107                     # the tab ends at ET-106
 rule = m['gateRules']['estimate']
 NAME = {'works': 'ถนนสายหลักของ กทม. (สำนักการโยธา)', 'district': 'ถนนและซอยของสำนักงานเขต กทม.'}
 for k in ('works', 'district'):

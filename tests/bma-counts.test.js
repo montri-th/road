@@ -224,6 +224,16 @@ test('a line without a count: a level and a range, or the reason; the coverage k
   assert.match(panel, /สจส\. นับ/); assert.doesNotMatch(panel, /ยังไม่ประมาณ/, 'a bridge with a count shows no “no value” card');
 });
 
+test('Bangkok\'s series raises fewer bars, and the legend says how many', () => {
+  const app = read('../js/app.js');
+  assert.match(app, /const markLimit = \(\) => \(state\.series === 'bma' \? 50 : MARK_LIMIT\);/);
+  assert.equal(app.match(/slice\(0, markLimit\(\)\)/g).length, 2, 'bars and pins share one limit');
+  assert.doesNotMatch(app, /slice\(0, MARK_LIMIT\)/);
+  assert.match(app, /legend-marks-text'\)\.textContent = `หมุดและแท่ง = \$\{markLimit\(\)\} อันดับแรกในตัวกรอง`/);
+  registerDictionary(ROAD_EN);
+  assert.equal(translate('หมุดและแท่ง = 50 อันดับแรกในตัวกรอง'), 'Pins and bars = the top 50 in the filter');
+});
+
 test('English: every Thai sentence of these cards reads, names stay Thai', () => {
   registerDictionary(SHELL_EN); registerDictionary(ROAD_EN);
   registerNames([['กรุงเทพมหานคร', 'Bangkok']]);

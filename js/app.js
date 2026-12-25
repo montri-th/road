@@ -59,6 +59,8 @@ const AGENCY_OF = Object.freeze({doh: 'AGENCY:TH:DOH', drr: 'AGENCY:TH:DRR', exa
 const AGENCY_LABEL = Object.freeze({doh: 'กรมทางหลวง', drr: 'กรมทางหลวงชนบท', exat: 'การทางพิเศษแห่งประเทศไทย', bma: 'กรุงเทพมหานคร', pty: 'เมืองพัทยา', lao: 'ถนนในทะเบียนเทศบาล (นำร่อง)'});
 /** Bars and pins: the busiest records of the series in the scope (plus every record of an open route). */
 const MARK_LIMIT = 150;
+/** Bangkok's counts stand side by side in one city (0.9.0): fewer bars there, or they hide the lines that carry every value. */
+const markLimit = () => (state.series === 'bma' ? 50 : MARK_LIMIT);
 /** The chart lists the busiest rows of the scope; the table and the lines carry the rest. */
 const CHART_LIMIT = 30;
 const SERIES_IDS = SERIES;
@@ -283,7 +285,7 @@ function pinRow(s, row) {
 function updatePins() {
   if (!state.pins) return;
   const route = focusRoute();
-  const traffic = inScopeTraffic().slice(0, MARK_LIMIT);
+  const traffic = inScopeTraffic().slice(0, markLimit());
   if (route) {
     const rows = route.sections.filter(hasPoint).map(s => pinRow(s, seriesRow(s)));
     const ids = new Set(rows.map(r => r.id));
@@ -648,6 +650,7 @@ function renderLegend() {
   // Short: the unit, the series as its switch names it (ทล. 2568 · ทช. 2569 · กทพ. 2568) and the scale.
   $('legend-title').textContent = `${unitOf()} · ${{doh: 'ทล.', drr: 'ทช.', exat: 'กทพ.', bma: 'กทม.'}[state.series] || meta.label} ${meta.year} · สีแบบลอการิทึม`;
   if ($('legend-bar-text')) $('legend-bar-text').textContent = `แท่งสูงตาม${unitOf()}`;
+  if ($('legend-marks-text')) $('legend-marks-text').textContent = `หมุดและแท่ง = ${markLimit()} อันดับแรกในตัวกรอง`;
   $('legend-ramp').innerHTML = FAMILIES.activity.lut.map(c => `<i style="background:${c}"></i>`).join('');
   // Ticks of a series in the millions (EXAT, vehicles/year) read in millions so three fit a phone's legend (0.3.1).
   const tick = v => (meta.max >= 1e6 ? `${dec(v / 1e6)} ล้าน` : num(v));
@@ -1002,7 +1005,7 @@ function drawnScope() {
  */
 function sceneBars() {
   const route = focusRoute();
-  const rows = inScopeTraffic().slice(0, MARK_LIMIT);
+  const rows = inScopeTraffic().slice(0, markLimit());
   if (route) {
     const seen = new Set(rows.map(r => r.rank));
     const routeIds = new Set(route.sections.map(s => s.id));

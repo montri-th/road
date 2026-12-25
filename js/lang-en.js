@@ -114,7 +114,7 @@ export default {
     'เส้นทาง': 'Path',
     'ประเทศไทย › จังหวัด › สายทาง › ตอน — กดระดับใดก็ได้เพื่อย้อนกลับ ปุ่มย้อนกลับของเบราว์เซอร์ขึ้นไปหนึ่งระดับ': 'Thailand › province › route › section — press any level to go back; the browser’s back button goes up one level',
     'แนวถนน': 'Road lines',
-    'สีบอกประเภทถนนตามทะเบียนของหน่วยงาน: มอเตอร์เวย์ ทางหลวงแผ่นดิน ทางพิเศษ ทางหลวงชนบท และทางหลวงท้องถิ่น · แนวถนนของ กทม. มาจากแผนที่ถนนทางการของ กทม. (ชั้นสำนักการโยธาและสำนักงานเขต) · ถนนพัทยามีเฉพาะสายที่เอกสารของเมืองพัทยาระบุ และถนนในทะเบียนของเทศบาล 4 แห่ง (นำร่อง) แนววาดจาก OpenStreetMap ตามชื่อ · เส้นสีเทาบางคือถนนใน OpenStreetMap ที่ยังไม่ทราบผู้ดูแล แบ่งระดับ C1–C6 แบบ RoadDNA ระดับ C1–C5 ไม่รวมถนนที่วิ่งตามแนวของหน่วยงานในหน้านี้ ปิดได้ที่เมนูชั้นข้อมูล · เส้นหนาคือแนวที่มีปริมาณจราจร สีเข้มตามปริมาณของชุดที่เลือกแบบลอการิทึม (แต่ละขั้นสีคือคูณเท่ากัน) · แท่ง 3 มิติและหมุดแสดง 150 อันดับแรกในตัวกรอง และทุกตอนของสายที่เปิด': 'Colour tells the road type in the agency’s register: motorway, national highway, expressway, rural highway and local road · Bangkok’s roads come from the BMA’s official road map (the layers of the Public Works Department and the district offices) · Pattaya has only the roads its city documents name, and four municipalities (pilot) the roads of their own registers, drawn from OpenStreetMap by name · thin grey lines are OpenStreetMap roads whose maintainer is not known yet, in RoadDNA’s classes C1–C6; C1–C5 leave out the roads that run along an agency’s line on this page; switch them off in the layers menu · thick lines have a traffic count, darker with the selected series’ count on a log scale (each colour step is the same multiple) · 3D bars and pins show the top 150 in the filter and every section of an open route',
+    'สีบอกประเภทถนนตามทะเบียนของหน่วยงาน: มอเตอร์เวย์ ทางหลวงแผ่นดิน ทางพิเศษ ทางหลวงชนบท และทางหลวงท้องถิ่น · แนวถนนของ กทม. มาจากแผนที่ถนนทางการของ กทม. (ชั้นสำนักการโยธาและสำนักงานเขต) · ถนนพัทยามีเฉพาะสายที่เอกสารของเมืองพัทยาระบุ และถนนในทะเบียนของเทศบาล 4 แห่ง (นำร่อง) แนววาดจาก OpenStreetMap ตามชื่อ · เส้นสีเทาบางคือถนนใน OpenStreetMap ที่ยังไม่ทราบผู้ดูแล แบ่งระดับ C1–C6 แบบ RoadDNA ระดับ C1–C5 ไม่รวมถนนที่วิ่งตามแนวของหน่วยงานในหน้านี้ ปิดได้ที่เมนูชั้นข้อมูล · เส้นหนาคือแนวที่มีปริมาณจราจร สีเข้มตามปริมาณของชุดที่เลือกแบบลอการิทึม (แต่ละขั้นสีคือคูณเท่ากัน) · แท่ง 3 มิติและหมุดแสดง 150 อันดับแรกในตัวกรอง (ชุดของ กทม. 50 อันดับ) และทุกตอนของสายที่เปิด': 'Colour tells the road type in the agency’s register: motorway, national highway, expressway, rural highway and local road · Bangkok’s roads come from the BMA’s official road map (the layers of the Public Works Department and the district offices) · Pattaya has only the roads its city documents name, and four municipalities (pilot) the roads of their own registers, drawn from OpenStreetMap by name · thin grey lines are OpenStreetMap roads whose maintainer is not known yet, in RoadDNA’s classes C1–C6; C1–C5 leave out the roads that run along an agency’s line on this page; switch them off in the layers menu · thick lines have a traffic count, darker with the selected series’ count on a log scale (each colour step is the same multiple) · 3D bars and pins show the top 150 in the filter (50 for Bangkok’s series) and every section of an open route',
     'วัตถุซ้อนกัน': 'Stacked objects',
     'ชี้เมาส์บนแท่ง จุดด้านล่างบอกว่ามีแท่งซ้อนกันกี่ชิ้น กดซ้ำที่เดิมเพื่อสลับไปชิ้นถัดไป': 'Point at a bar: the dots below tell how many bars are stacked there; press again at the same place for the next one',
     'แถวใต้แถบเครื่องมือเปิดรายงานอุบัติเหตุ ปิดถนน และงานก่อสร้าง 30 วันล่าสุดจาก CityMETER (มูลนิธิ iTIC ผ่าน Longdo) · เป็นรายงานจากแหล่ง ไม่ใช่เหตุที่ยืนยัน · แผงของแต่ละตอนนับรายงานที่ห่างแนวไม่เกิน 200 ม.': 'The row under the toolbar shows accidents, road closures and works reported in the last 30 days, from CityMETER (iTIC Foundation via Longdo) · source reports, not verified incidents · each section’s panel counts the reports within 200 m of its line',
@@ -223,7 +223,6 @@ export default {
     'แท่งสูงตามคัน/ปี': 'Bar height = vehicles/year',
     'สีแบบลอการิทึม': 'log colour scale',
     'ความยาวแท่งตามค่าจริง': 'bar length = the value',
-    'หมุดและแท่ง = 150 อันดับแรกในตัวกรอง': 'Pins and bars = the top 150 in the filter',
     'แนวถนน กทม.': 'BMA map lines',
     'ถนนพัทยา': 'Pattaya roads',
     'พัทยา': 'Pattaya',
@@ -683,6 +682,7 @@ export default {
     'สจส. นับแยกคนละวัน ยอดของทางแยกข้างบนไม่รวมรถเหล่านี้': 'The BMA counts these on another day; the junction’s count above does not include them',
   },
   patterns: [
+    [/^หมุดและแท่ง = ([\d,]+) อันดับแรกในตัวกรอง$/, 'Pins and bars = the top $1 in the filter'],
     // Bangkok's own counts (0.9.0)
     [/^(?:กรุงเทพมหานคร|กทม\.) (?:ปี )?(25\d\d)–(\d\d)$/, m => `BMA ${spanEn(m[1], m[2])}`],
     [/^ปี (25\d\d)–(\d\d)$/, m => spanEn(m[1], m[2])],
