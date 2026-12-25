@@ -14,7 +14,7 @@
  *  - Area labels (province chips) — the generic HTML label host carried over from Transit.
  */
 export const ROAD_SOURCE = 'road-lines';
-export const ROAD_LAYERS = Object.freeze({casing: 'road-casing', line: 'road-line', trafficCasing: 'road-traffic-casing', traffic: 'road-traffic', selected: 'road-selected', hover: 'road-hover', hit: 'road-hit'});
+export const ROAD_LAYERS = Object.freeze({casing: 'road-casing', line: 'road-line', trafficCasing: 'road-traffic-casing', traffic: 'road-traffic', estimateCasing: 'road-estimate-casing', estimate: 'road-estimate', selected: 'road-selected', hover: 'road-hover', hit: 'road-hit'});
 export const OSM_LAYER = 'osm-road-context';
 /** The BMA intersection counts (traffic plan T-34): a plus sign per surveyed intersection, and a ring on the open one. */
 export const JUNCTION_SOURCE = 'bma-junctions';
@@ -27,6 +27,8 @@ export const OSM_HIT = 'osm-road-context-hit';
 export const OSM_MAJOR_SOURCE = 'osm-context-major';
 export const OSM_MAJOR_LAYER = 'osm-road-context-major';
 export const OSM_MAJOR_HIT = 'osm-road-context-major-hit';
+/** 0.8.0: the expected level of a C1–C5 context road (data/estimates.json, tier 4), experimental and off by default. */
+export const OSM_ESTIMATE_LAYER = 'osm-road-estimate';
 /**
  * Roads of OpenStreetMap as context (0.4.0; owner 2026-12-05: “ถนนใน OSM แบบที่เราใช้นำมาทำ RoadDNA สามารถนำมาแสดงร่วมได้
  * หรือไม่ ถ้ายังจับคู่หน่วยงานดูแลไม่ได้ก็ไม่เป็นไร”): every motor road of the basemap's own OSM tiles (OpenFreeMap,
@@ -44,7 +46,7 @@ const TILE_ONLY = ['minor', 'service'];
  * those roads (`major`, a FeatureCollection from data/lines-osm.json), and the tiles keep C6 only. Without the file
  * (`major` null, or not loaded yet) the tiles draw every class, as in 0.4.0.
  */
-export function installOsmContext(map, {sourceId, beforeId, visible = true, major = null} = {}) {
+export function installOsmContext(map, {sourceId, beforeId, visible = true, major = null, levelFills = [], estimate = false} = {}) {
   const rank = ['match', ['get', 'class'], 'motorway', 6, 'trunk', 5, 'primary', 4, 'secondary', 3, 'tertiary', 2, 1];
   const width = ['interpolate', ['exponential', 1.5], ['zoom'], 5, ['*', rank, 0.12], 10, ['*', rank, 0.3], 14, ['*', rank, 0.75], 17, ['*', rank, 1.5]];
   const tileFilter = classes => ['all', ['match', ['geometry-type'], ['LineString', 'MultiLineString'], true, false],
@@ -52,6 +54,11 @@ export function installOsmContext(map, {sourceId, beforeId, visible = true, majo
   const layout = on => ({'line-cap': 'round', 'line-join': 'round', visibility: on ? 'visible' : 'none'});
   const quiet = () => cssVar('--scene-line-quiet', '#B4BDB7');
   let shown = visible;
+  let estimated = estimate;
+  // 0.8.0: a context road that carries an expected level (`lv` 0–4) is drawn over its grey line in the level's class
+  // colour, dashed — the dash says “not a count” as on the agencies' lines. No road of this group has a count, so the
+  // layer is experimental: only while the reader has switched it on.
+  const levelColour = () => (levelFills.length === 5 ? ['match', ['get', 'lv'], 0, levelFills[0], 1, levelFills[1], 2, levelFills[2], 3, levelFills[3], 4, levelFills[4], quiet()] : quiet());
   const filter = tileFilter(major ? TILE_ONLY : Object.keys(OSM_CLASS));
   map.addLayer({id: OSM_LAYER, type: 'line', source: sourceId, 'source-layer': 'transportation', minzoom: 5, filter,
     layout: layout(visible), paint: {'line-color': quiet(), 'line-width': width}}, beforeId);
@@ -64,6 +71,9 @@ export function installOsmContext(map, {sourceId, beforeId, visible = true, majo
     if (!map.getLayer(OSM_MAJOR_LAYER)) {
       map.addLayer({id: OSM_MAJOR_LAYER, type: 'line', source: OSM_MAJOR_SOURCE, minzoom: 5, layout: layout(shown),
         paint: {'line-color': quiet(), 'line-width': width}}, beforeId);
+      map.addLayer({id: OSM_ESTIMATE_LAYER, type: 'line', source: OSM_MAJOR_SOURCE, minzoom: 7, filter: ['has', 'lv'],
+        layout: {'line-cap': 'butt', 'line-join': 'round', visibility: shown && estimated ? 'visible' : 'none'},
+        paint: {'line-color': levelColour(), 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 1.2, 11, 2.2, 15, 4.5], 'line-dasharray': [1.6, 1.1]}}, beforeId);
       map.addLayer({id: OSM_MAJOR_HIT, type: 'line', source: OSM_MAJOR_SOURCE, minzoom: 9,
         layout: {visibility: shown ? 'visible' : 'none'}, paint: {'line-color': '#000000', 'line-opacity': 0, 'line-width': 12}}, beforeId);
     }
@@ -80,7 +90,13 @@ export function installOsmContext(map, {sourceId, beforeId, visible = true, majo
   const ids = [OSM_LAYER, OSM_HIT, OSM_MAJOR_LAYER, OSM_MAJOR_HIT];
   return {
     setMajor: fc => { if (fc) addMajor(fc); },
-    setVisible: on => { shown = on; for (const id of ids) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); },
+    setVisible: on => {
+      shown = on;
+      for (const id of ids) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+      if (map.getLayer(OSM_ESTIMATE_LAYER)) map.setLayoutProperty(OSM_ESTIMATE_LAYER, 'visibility', shown && estimated ? 'visible' : 'none');
+    },
+    /** The experimental expected levels: drawn only with the grey context on and the reader's switch on. */
+    setEstimate: on => { estimated = on; if (map.getLayer(OSM_ESTIMATE_LAYER)) map.setLayoutProperty(OSM_ESTIMATE_LAYER, 'visibility', shown && estimated ? 'visible' : 'none'); },
     refreshColor: () => { for (const id of [OSM_LAYER, OSM_MAJOR_LAYER]) if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', quiet()); },
   };
 }
@@ -120,7 +136,9 @@ export function roadLinesAttribution({bma = false} = {}) {
 
 /**
  * features: [{type: 'Feature', id, geometry, properties: {sid, t, k, route, color, vd, vr, fd, fr}}] (js/app.js builds
- * them once from data/lines-*.json). update() changes only filters and paint.
+ * them once from data/lines-*.json). update() changes only filters and paint. 0.8.0: a line with no count of the series
+ * year may carry `el` (the level 0–4 of its filled-in value, data/estimates.json) and `ef` (that level's class HEX),
+ * set by js/app.js when the file arrives (refresh()).
  */
 export function installRoadLines(map, features, {beforeId, onSelect, onHover, attribution = roadLinesAttribution()} = {}) {
   map.addSource(ROAD_SOURCE, {type: 'geojson', data: {type: 'FeatureCollection', features}, promoteId: 'sid', tolerance: 0.45, attribution});
@@ -153,6 +171,18 @@ export function installRoadLines(map, features, {beforeId, onSelect, onHover, at
   map.addLayer({id: ROAD_LAYERS.traffic, type: 'line', source: ROAD_SOURCE, filter: ['has', 'vd'],
     layout: {'line-cap': 'round', 'line-join': 'round'},
     paint: {'line-color': trafficFill('doh'), 'line-width': trafficWidth(), 'line-opacity': 1}}, beforeId);
+  // Filled-in values (0.8.0): the level of a carried count or an estimate, in its LDS activity class colour, dashed over
+  // the marker ink. The dash is the cue that this is not the series' count (never colour alone); the line is thinner
+  // than a counted one and has no bar and no pin. Only the lines of the agency whose series is on screen.
+  const estimateFill = () => ['case', ['boolean', ['feature-state', 'quiet'], false], quiet(), ['get', 'ef']];
+  const estimateWidth = (add = 0) => ['interpolate', ['linear'], ['zoom'], 5, 1.5 + add, 9, 3 + add, 13, 5.5 + add, 16, 8.5 + add];
+  const estimateFilter = (series, scopeFilter) => ['all', ['has', 'el'], ['==', ['get', 'k'], series], ...(scopeFilter ? [scopeFilter] : [])];
+  map.addLayer({id: ROAD_LAYERS.estimateCasing, type: 'line', source: ROAD_SOURCE, filter: estimateFilter('doh'),
+    layout: {'line-cap': 'butt', 'line-join': 'round', visibility: 'none'},
+    paint: {'line-color': ink(), 'line-width': estimateWidth(1.5), 'line-opacity': 0.9}}, beforeId);
+  map.addLayer({id: ROAD_LAYERS.estimate, type: 'line', source: ROAD_SOURCE, filter: estimateFilter('doh'),
+    layout: {'line-cap': 'butt', 'line-join': 'round', visibility: 'none'},
+    paint: {'line-color': estimateFill(), 'line-width': estimateWidth(), 'line-dasharray': [1.6, 1.1]}}, beforeId);
   map.addLayer({id: ROAD_LAYERS.selected, type: 'line', source: ROAD_SOURCE, filter: ['==', ['get', 'route'], ''],
     layout: {'line-cap': 'round', 'line-join': 'round'},
     paint: {'line-color': cssVar('--map-selected-stroke', '#176B82'), 'line-width': 2.4, 'line-gap-width': widthAt(1, 2)}}, beforeId);
@@ -187,7 +217,7 @@ export function installRoadLines(map, features, {beforeId, onSelect, onHover, at
    * scope: Set of sids inside the filters (null = all); focusRoute: the route that keeps its colour when one is
    * selected (others quiet); series: the traffic series drawn.
    */
-  function update({scope = null, focusRoute = '', selectedRoute = '', selectedSid = -1, series = 'doh', showTraffic = true} = {}) {
+  function update({scope = null, focusRoute = '', selectedRoute = '', selectedSid = -1, series = 'doh', showTraffic = true, showEstimates = false} = {}) {
     const filter = scope ? ['in', ['get', 'sid'], ['literal', [...scope]]] : null;
     for (const id of [ROAD_LAYERS.casing, ROAD_LAYERS.line, ROAD_LAYERS.hit]) if (map.getLayer(id)) map.setFilter(id, filter);
     const key = keysOf(series)[0];
@@ -198,6 +228,11 @@ export function installRoadLines(map, features, {beforeId, onSelect, onHover, at
       map.setLayoutProperty(id, 'visibility', showTraffic ? 'visible' : 'none');
     }
     if (map.getLayer(ROAD_LAYERS.traffic)) map.setPaintProperty(ROAD_LAYERS.traffic, 'line-color', trafficFill(series));
+    for (const id of [ROAD_LAYERS.estimateCasing, ROAD_LAYERS.estimate]) {
+      if (!map.getLayer(id)) continue;
+      map.setFilter(id, estimateFilter(series, filter));
+      map.setLayoutProperty(id, 'visibility', showEstimates && showTraffic ? 'visible' : 'none');
+    }
     // The selected outline: a whole route while its panel is open, one record while its panel is open.
     map.setFilter(ROAD_LAYERS.selected, selectedRoute ? ['==', ['get', 'route'], selectedRoute] : ['==', ['get', 'sid'], Number.isFinite(selectedSid) ? selectedSid : -1]);
     // Quiet = feature state (no re-tiling): every record outside the focused route.
@@ -213,6 +248,12 @@ export function installRoadLines(map, features, {beforeId, onSelect, onHover, at
     if (map.getLayer(ROAD_LAYERS.line)) map.setPaintProperty(ROAD_LAYERS.line, 'line-color', colour());
     if (map.getLayer(ROAD_LAYERS.selected)) map.setPaintProperty(ROAD_LAYERS.selected, 'line-color', cssVar('--map-selected-stroke', '#176B82'));
     if (map.getLayer(ROAD_LAYERS.trafficCasing)) map.setPaintProperty(ROAD_LAYERS.trafficCasing, 'line-color', ink());
+    if (map.getLayer(ROAD_LAYERS.estimateCasing)) map.setPaintProperty(ROAD_LAYERS.estimateCasing, 'line-color', ink());
+  }
+  /** The features' properties changed (0.8.0: the filled-in levels arrived): hand them to the map again. */
+  function refresh() {
+    map.getSource(ROAD_SOURCE)?.setData({type: 'FeatureCollection', features});
+    quietIds = new Set();
   }
   /** Replace the per-feature colours (theme change: categorical fills differ by theme). */
   function recolor(colorOf) {
@@ -227,7 +268,7 @@ export function installRoadLines(map, features, {beforeId, onSelect, onHover, at
     for (const id of Object.values(ROAD_LAYERS)) if (map.getLayer(id)) map.removeLayer(id);
     if (map.getSource(ROAD_SOURCE)) map.removeSource(ROAD_SOURCE);
   }
-  return {update, retheme, recolor, dispose, setHover, layerIds: ROAD_LAYERS};
+  return {update, retheme, recolor, refresh, dispose, setHover, layerIds: ROAD_LAYERS};
 }
 
 /** Small symbol images drawn per theme (pixel ratio 2): one shape per report kind, so the cue never rests on colour. */

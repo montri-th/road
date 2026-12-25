@@ -1,7 +1,7 @@
 {
   "artifact": "CityMETER Road — 3D map of Thailand's public roads (agency lines, the BMA official road map and Pattaya City roads from 0.3.0): types, reported traffic volumes and their vehicle mix (0.5.0) per agency series from the agencies' full tables, who maintains them and what is changing",
-  "productVersion": "0.7.8",
-  "updatedOn": "2026-12-06",
+  "productVersion": "0.8.0",
+  "updatedOn": "2026-12-25",
   "ldsVersion": "0.9.7",
   "release": "v0.9.7-owner.1",
   "revision": "standalone-0.9.7-r1",
@@ -17,13 +17,13 @@
   },
   "colors": {
     "applied": "assets/theme.css — foundation pairs, map roles, data states, categorical series 1–10 (fill and ink); --basemap-* and --scene-* are context tokens, never data",
-    "analytical": "js/scales.js — activity (a traffic series in its own unit — vehicles/day DOH and DRR, vehicles/year EXAT — sample of the 41-value LUT on a log scale within one series' min–max, 0.3.0) and count (records per agency, official lengths; equal-interval classes round(i×40/(n−1))), identical HEX on both themes",
+    "analytical": "js/scales.js — activity (a traffic series in its own unit — vehicles/day DOH and DRR, vehicles/year EXAT — sample of the 41-value LUT on a log scale within one series' min–max, 0.3.0) and count (records per agency, official lengths; equal-interval classes round(i×40/(n−1))), identical HEX on both themes; 0.8.0: the filled-in layer reads five fixed bands of vehicles with four wheels or more per day (<1,000 · 1,000–2,999 · 3,000–9,999 · 10,000–29,999 · ≥30,000) on the activity classes round(i×40/4) = LUT 0·10·20·30·40 (js/estimates.js LEVEL_FILLS), with a legend of its own; the dash is the non-colour cue for “not a count of the series year”",
     "roadTypes": "LDS categorical series: motorway series-1, national highway series-8, expressway series-2, rural highway series-10, local road series-6 (BMA map, Pattaya City evidence), type not confirmed series-9 — identity, resolved per theme"
   },
   "firstAha": "the busiest three records of the chosen traffic series in the scope (DOH 2568 by default; DRR FY2569 and EXAT FY2568 on the switch, never compared), framed in the 3D city preset with their bars; the province share of the ranked records by the DOH table's province (DRR: by the drawn line, labelled)",
   "grainContract": "one record = one source observation of 02_ROAD_RECORDS; drawn records = DOH control sections, DRR lines, EXAT systems with a line; routes group records of one source and one code for display; lengths never added across sources or years",
   "mapContract": {
-    "lines": "js/map-layers.js — one GeoJSON source of every drawn record; colour by road type, width by type rank; filters and focus change filters and feature states only; traffic lines (LUT HEX, marker-ink casing) for the current series; selected route or record outlined; a wide invisible hit line",
+    "lines": "js/map-layers.js — one GeoJSON source of every drawn record; colour by road type, width by type rank; filters and focus change filters and feature states only; traffic lines (LUT HEX, marker-ink casing) for the current series; 0.8.0: filled-in values of lines with no count (data/estimates.json) as dashed lines over the marker ink, thinner than a counted line, in the five class colours of the activity scale, only for the agency of the series on screen, never a bar or a pin; the expected levels of OSM context roads the same way but experimental and off by default; selected route or record outlined; a wide invisible hit line",
     "scene": "js/scene.js — one MapLibre custom layer (three.js 0.186.1): octagonal bars at the halfway point of the busiest 150 records of the current series in the scope and of every record of an open route (0.3.0), unlit exact LUT colour with marker-ink rims (hover and selection change the rims only), quiet grey bars outside a focused route; focus massing (OpenFreeMap buildings) around the first finding or the open record; depth cleared before the scene",
     "pins": "js/pins.js — HTML buttons for keyboard and screen readers on the bar tops: the busiest 150 records of the series in the scope (rank labels, ten below zoom 10), or a route's records with the rest as quiet context",
     "provinces": "frames only (no count fill: the traffic scale is the map's one data scale); chips with record counts at the country scale in the overview; a province view holds every record whose line passes the province (at least 500 m inside, 0.2.0) and the records the DOH table counts there",
