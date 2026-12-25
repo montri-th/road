@@ -49,9 +49,13 @@ import {buildBreadcrumb, renderBreadcrumb, breadcrumbText} from './breadcrumb.js
 import {createCodec, createNavigator} from './shell/url.js';
 import {mapBudget, budgetPixelRatio, reloadOnContextLoss} from './shell/maplibre-guard.js';
 import {pageTitle} from './shell/title.js';
+import {createMarket} from './shell/market.js';
+import {pageFreshness} from './shell/fresh-line.js';
 import {FAMILIES, inkFor} from './scales.js';
 import {BMA_TRAFFIC_URL, decodeBmaTraffic, placeStretches, isRecord, bmaSeriesMeta, bmaClassInfo, bmaCoverage, bmaChangeBlock, tenYearReadout} from './bma-counts.js';
 import {ESTIMATES_URL, LEVEL_FILLS, decodeEstimates, estimateCounts, estimateLegend, osmLevelNote, publishedRow} from './estimates.js';
+
+const freshness = pageFreshness();        // which source waits for its next round (data/freshness.json)
 
 const $ = id => document.getElementById(id);
 const FIELDS = ['search', 'type', 'agency', 'province'];
@@ -398,6 +402,15 @@ function panelContext() {
     bmaTraffic: state.bma, showFilled: state.estimatesOn};
 }
 
+// Reading the market (shared shell, js/shell/market.js): the area on screen, or the whole country without one, or the stretch of road or the crossing that is open.
+const market = createMarket({fetchJSON, dataset: 'road'});
+function marketView() {
+  const {mode} = state.panel, s = mode === 'section' && currentSection(), j = mode === 'junction' && currentJunction();
+  if (s) return hasPoint(s) ? {lon: s.lng, lat: s.lat, province: s.provinceCode || ''} : {code: s.provinceCode || ''};
+  if (j) return Number.isFinite(j.lon) && Number.isFinite(j.lat) ? {lon: j.lon, lat: j.lat, province: 'BKK'} : {code: 'BKK'};        // the crossings are Bangkok's own survey
+  return mode === 'overview' ? {code: $('province').value || 'TH'} : null;
+}
+
 function renderPanel() {
   const view = $('panel-view');
   const mode = state.panel.mode;
@@ -443,6 +456,7 @@ function renderPanel() {
     $('map-aha').hidden = true;
   }
   view.innerHTML = html;
+  market.mount(view, marketView());
   view.dataset.mode = mode;
   if (mode === 'section') renderSectionReports();
   const key = `${mode}:${state.panel.id}:${state.routeId}:${$('province').value}`;
