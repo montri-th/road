@@ -73,7 +73,13 @@ export function registerDataNames(state) {
   for (const a of d.agencies || []) if (!a.en) add(a.th);
   for (const s of d.status || []) add(s.road);
   for (const s of d.meta?.sources || []) { add(s.title); add(String(s.title || '').split(' — ')[0]); add(s.provider); period(s.period); }
-  for (const k of Object.keys(d.traffic || {})) for (const r of d.traffic[k] || []) add(r.n);
+  for (const k of Object.keys(d.traffic || {})) for (const r of d.traffic[k] || []) { add(r.n); add(r.place); }
+  // 0.9.0: the places สจส. surveyed, the directions of a bridge and the survey tables' own titles.
+  if (state.bma) {
+    for (const l of state.bma.byLine.values()) { for (const h of l.history) add(h.name); for (const x of l.bridge?.directions || []) add(x.name); }
+    const m = state.bma.meta;
+    for (const v of [m.series.title, m.series.provider, m.bridgeSource?.title]) add(v);
+  }
   keepThai([...thai]);
 }
 

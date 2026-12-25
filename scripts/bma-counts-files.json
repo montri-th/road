@@ -1,0 +1,506 @@
+{
+ "schema": "citymeter-road-bma-counts-files/1",
+ "what": "The files of the traffic surveys of สำนักการจราจรและขนส่ง กรุงเทพมหานคร that scripts/build-bma-counts.py reads, and the other files of the four source pages the owner gave on 2026-12-25 with what became of them.",
+ "page": "https://traffic.bangkok.go.th/re_intersection/intersection/intersection.html",
+ "retrieved": "2026-12-25",
+ "how": "Downloaded from the pages’ own links on 2026-12-25; the SHA-256 of all 54 survey files was also read from the live site in a browser the same day and is the same.",
+ "months": [
+  {
+   "month": "2022-06",
+   "file": "2565/June2022.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2565/June2022.xlsx",
+   "bytes": 39890,
+   "sha256": "2e2f961924af7abdaa4c8889b0c0aff6a54256c0a03355ff7c981a3f62dc5fc9",
+   "modified": "2023-05-25"
+  },
+  {
+   "month": "2022-07",
+   "file": "2565/July2022.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2565/July2022.xlsx",
+   "bytes": 35451,
+   "sha256": "c17f27e145be32c6c6e809e1234b73a41a07a7a6a1ac1b7c27af0c88417b08d2",
+   "modified": "2023-05-25"
+  },
+  {
+   "month": "2022-08",
+   "file": "2565/Aug2022.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2565/Aug2022.xlsx",
+   "bytes": 43791,
+   "sha256": "facb4882189072e6fbd21b72936ec8cd7e23c3e84485a025c2d9a0c233865ece",
+   "modified": "2023-05-25"
+  },
+  {
+   "month": "2022-09",
+   "file": "2565/Sep2022.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2565/Sep2022.xlsx",
+   "bytes": 48138,
+   "sha256": "4cbc567e512c3821e912f1587dc5780a1815cf45971cd305329f3e49f6f6306f",
+   "modified": "2023-05-25"
+  },
+  {
+   "month": "2022-10",
+   "file": "2565/Oct2022.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2565/Oct2022.xlsx",
+   "bytes": 35778,
+   "sha256": "b081068c1fe2b9b62a428da16e97a4265f5f1411cab42c4ce78e7dda84fee054",
+   "modified": "2023-05-25"
+  },
+  {
+   "month": "2022-11",
+   "file": "2565/Nov2022.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2565/Nov2022.xlsx",
+   "bytes": 35318,
+   "sha256": "a7892c336bd47654bc3d9bca5a6e06605ffce8f3941718885e616e13bc8b3cf6",
+   "modified": "2023-05-25"
+  },
+  {
+   "month": "2022-12",
+   "file": "2565/Dec2022.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2565/Dec2022.xlsx",
+   "bytes": 37929,
+   "sha256": "879bf5541b10fc2ff4a536975794fb2754ace7c1b65dde710872818b002fd3b2",
+   "modified": "2023-05-25"
+  },
+  {
+   "month": "2023-01",
+   "file": "2566/Jan2023.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2566/Jan2023.xlsx",
+   "bytes": 36869,
+   "sha256": "764642edf5aa9f176c277a75da466f835e46cae30df52b7537fb89654286e939",
+   "modified": "2023-05-25"
+  },
+  {
+   "month": "2023-02",
+   "file": "2566/Feb2023.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2566/Feb2023.xlsx",
+   "bytes": 34013,
+   "sha256": "ac15ac9997d2094ed19128b1fc0832d1a27e2b0ea9a52b95e76a7d6dbcb5ea84",
+   "modified": "2023-05-25"
+  },
+  {
+   "month": "2023-03",
+   "file": "2566/Mar2023.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2566/Mar2023.xlsx",
+   "bytes": 36436,
+   "sha256": "2e62fda73add345fa6f8bec52cb85cd83b30545aab09bfb49306d323599db618",
+   "modified": "2023-05-25"
+  },
+  {
+   "month": "2023-04",
+   "file": "2566/Apr2023.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2566/Apr2023.xlsx",
+   "bytes": 31167,
+   "sha256": "5c3825b2e32c29130b31a419402d0004ad6bb88e12f349cc052c348cffa83c3e",
+   "modified": "2023-06-06"
+  },
+  {
+   "month": "2023-05",
+   "file": "2566/May2023.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2566/May2023.xlsx",
+   "bytes": 36377,
+   "sha256": "66c9b2cf034f00ee0ca906dbf8b0d7454ba0607ddbfe029adee7e3015dca0bd9",
+   "modified": "2023-06-26"
+  },
+  {
+   "month": "2023-06",
+   "file": "2566/Jun2023.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2566/Jun2023.xlsx",
+   "bytes": 38676,
+   "sha256": "38654024ba7ab94798e4af65e3271c9411deadb47da11d3c10d3c90481aabbf9",
+   "modified": "2023-07-21"
+  },
+  {
+   "month": "2023-07",
+   "file": "2566/Jul2023.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2566/Jul2023.xlsx",
+   "bytes": 35444,
+   "sha256": "e00ee684bd7e6d2e54d8392469f54518c44307278dab1f44181a2e2270eef60c",
+   "modified": "2023-08-23"
+  },
+  {
+   "month": "2023-08",
+   "file": "2566/Aug2023.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2566/Aug2023.xlsx",
+   "bytes": 39523,
+   "sha256": "bf53de50c7c89160cd46c618b9394e039a2c87804bfd4fa9ce5d182a229602a5",
+   "modified": "2023-09-29"
+  },
+  {
+   "month": "2023-09",
+   "file": "2566/Sep2023.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2566/Sep2023.xlsx",
+   "bytes": 39628,
+   "sha256": "21f37d560ec3980a598e326eb32953e12b3b5299f80473467ebcf6d8dda19539",
+   "modified": "2023-11-13"
+  },
+  {
+   "month": "2023-10",
+   "file": "2566/Oct2023.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2566/Oct2023.xlsx",
+   "bytes": 38954,
+   "sha256": "779da13894a0ba9191c8553b6ef949cf34fddd2210689fe955f7eae36e6a64ff",
+   "modified": "2023-12-21"
+  },
+  {
+   "month": "2023-11",
+   "file": "2566/Nov2023.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2566/Nov2023.xlsx",
+   "bytes": 42271,
+   "sha256": "e6693d9353eb425834c52ef8fe06ccf79d9f20ec4b27f15f2a45b940258025da",
+   "modified": "2024-01-12"
+  },
+  {
+   "month": "2023-12",
+   "file": "2566/Dec2023.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2566/Dec2023.xlsx",
+   "bytes": 34212,
+   "sha256": "a202498065d4f13b045b85f88e20e91f4a2dc2fda9088e6327b57b750b75d9e2",
+   "modified": "2024-02-01"
+  },
+  {
+   "month": "2024-01",
+   "file": "2567/Jan2024.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2567/Jan2024.xlsx",
+   "bytes": 43137,
+   "sha256": "7d8bba0be0de616431e89bb33f224e3e320e76722c3a54764c94631a5a6d45ab",
+   "modified": "2024-03-06"
+  },
+  {
+   "month": "2024-02",
+   "file": "2567/Feb2024.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2567/Feb2024.xlsx",
+   "bytes": 42776,
+   "sha256": "88129e983deb30765550aee4596f43c98f650315076efbd879e74fc46892eedd",
+   "modified": "2024-03-21"
+  },
+  {
+   "month": "2024-03",
+   "file": "2567/Mar2024.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2567/Mar2024.xlsx",
+   "bytes": 36893,
+   "sha256": "ac41304ebeb8961e907ae183d14c1d07e11c94ac53bccf117159bd4d17bd8fa3",
+   "modified": "2024-05-07"
+  },
+  {
+   "month": "2024-04",
+   "file": "2567/Apr2024.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2567/Apr2024.xlsx",
+   "bytes": 36666,
+   "sha256": "df3e87ea733538d89b49f787728e058fcadb80538dd67696136d51c533539e07",
+   "modified": "2024-06-05"
+  },
+  {
+   "month": "2024-05",
+   "file": "2567/May2024.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2567/May2024.xlsx",
+   "bytes": 42377,
+   "sha256": "b40a981362eafb510bd61465441f81d615ae6e214db7961db951ad55e02d84b8",
+   "modified": "2024-07-12"
+  },
+  {
+   "month": "2024-06",
+   "file": "2567/June2024.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2567/June2024.xlsx",
+   "bytes": 37501,
+   "sha256": "b0d49a1317618d57b28b66d65762893ea9c310a2f19e8d73a68dd3864412f321",
+   "modified": "2024-08-16"
+  },
+  {
+   "month": "2024-07",
+   "file": "2567/July2024.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2567/July2024.xlsx",
+   "bytes": 44011,
+   "sha256": "541e39db94924592fe3d59f1970901579eed81c6915cf9b054dbb37f778f7070",
+   "modified": "2024-09-27"
+  },
+  {
+   "month": "2024-08",
+   "file": "2567/Aug2024.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2567/Aug2024.xlsx",
+   "bytes": 42120,
+   "sha256": "afc9d8cf9517c091a63bc5f5541825c7bd7f174ac11043ba51c05d3921f1ae43",
+   "modified": "2024-10-07"
+  },
+  {
+   "month": "2024-09",
+   "file": "2567/Sep2024.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2567/Sep2024.xlsx",
+   "bytes": 37889,
+   "sha256": "890d7121ae68125f59ff86cbaab4102dd3d3977b3b5b8f1daa36d49188119a51",
+   "modified": "2024-10-24"
+  },
+  {
+   "month": "2024-10",
+   "file": "2567/Oct2024.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2567/Oct2024.xlsx",
+   "bytes": 38520,
+   "sha256": "183f130e89768957a81e90635d7b137e5105da4f5dc81f661f1483ce9b13843d",
+   "modified": "2024-11-22"
+  },
+  {
+   "month": "2024-11",
+   "file": "2567/Nov2024.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2567/Nov2024.xlsx",
+   "bytes": 41119,
+   "sha256": "eda994caa50b167be4c688a8529b711355f7791cf8309c05a2b190bc33c1c207",
+   "modified": "2025-01-06"
+  },
+  {
+   "month": "2024-12",
+   "file": "2567/Dec2024.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2567/Dec2024.xlsx",
+   "bytes": 36537,
+   "sha256": "b7016c945490b6a1f0b6443dd7d4bd8cd2ba635a6512de45f3ecd57af47fdbad",
+   "modified": "2025-02-03"
+  },
+  {
+   "month": "2025-01",
+   "file": "2568/Jan2025.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2568/Jan2025.xlsx",
+   "bytes": 43393,
+   "sha256": "54090e129ea6a26bd46d10843b4e701a83370933b13a24752905fdde8d43b7d2",
+   "modified": "2025-04-18"
+  },
+  {
+   "month": "2025-02",
+   "file": "2568/Feb2025.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2568/Feb2025.xlsx",
+   "bytes": 38311,
+   "sha256": "d0484b404260a90a1cccc4403aa6fcb1e92136e9416bfc047a4cc64faa90ce07",
+   "modified": "2025-04-18"
+  },
+  {
+   "month": "2025-03",
+   "file": "2568/Mar2025.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2568/Mar2025.xlsx",
+   "bytes": 39865,
+   "sha256": "027d8f2dc15e36781e87a64d438495ba3aa7e17b8e951ce290525e055f9a7dba",
+   "modified": "2025-04-25"
+  },
+  {
+   "month": "2025-04",
+   "file": "2568/Apr2025.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2568/Apr2025.xlsx",
+   "bytes": 39387,
+   "sha256": "1dcbd2bd610591fbd56dd697c92aecb9f0e9f07192564b711a437f2664c54912",
+   "modified": "2025-06-12"
+  },
+  {
+   "month": "2025-05",
+   "file": "2568/May2025.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2568/May2025.xlsx",
+   "bytes": 37089,
+   "sha256": "09a58bd1f40cdc81402b3a6eeea2db158c13e8be6ac9f28d46d5ce5798f73671",
+   "modified": "2025-06-24"
+  },
+  {
+   "month": "2025-06",
+   "file": "2568/June2025.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2568/June2025.xlsx",
+   "bytes": 32671,
+   "sha256": "8e8b9cede5685d5ba7d09ac927f412036eba63635495d0c015b4ccf0dd4cf824",
+   "modified": "2025-07-23"
+  },
+  {
+   "month": "2025-07",
+   "file": "2568/July2025.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2568/July2025.xlsx",
+   "bytes": 38080,
+   "sha256": "2e9ba09be452a316d42a0852b93958bcd9353bd9a713f8ac6ec7aa617878bc10",
+   "modified": "2025-09-05"
+  },
+  {
+   "month": "2025-08",
+   "file": "2568/Aug2025.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2568/Aug2025.xlsx",
+   "bytes": 36671,
+   "sha256": "29d717297ec8fd760cfbfd0dde8724de8f9f9a31931c45f418d982923b1ae56d",
+   "modified": "2025-10-03"
+  },
+  {
+   "month": "2025-09",
+   "file": "2568/Sep2025.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2568/Sep2025.xlsx",
+   "bytes": 36922,
+   "sha256": "6e7ccc965ac0e50693dfa1ce8069852c0711c3cae0cc0fed716d1a5d21972585",
+   "modified": "2025-10-31"
+  },
+  {
+   "month": "2025-10",
+   "file": "2568/Oct2025.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2568/Oct2025.xlsx",
+   "bytes": 39281,
+   "sha256": "ced574f02dc813fb1246bc5a93742f40463ab9b33bb6098c19626a74856925f4",
+   "modified": "2025-11-28"
+  },
+  {
+   "month": "2025-11",
+   "file": "2568/Nov2025.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2568/Nov2025.xlsx",
+   "bytes": 34531,
+   "sha256": "e6b25e7d1c4d61e3c4b63f81824df957c4047365f1bb5342442d2c115b8782d6",
+   "modified": "2025-12-22"
+  },
+  {
+   "month": "2025-12",
+   "file": "2568/Dec2025.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2568/Dec2025.xlsx",
+   "bytes": 33134,
+   "sha256": "f6b624831d3bc8462eb0fd5b5da0af986dcc7a52062faf16e808cae3164092cc",
+   "modified": "2026-02-05"
+  },
+  {
+   "month": "2026-01",
+   "file": "2569/Jan2026.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2569/Jan2026.xlsx",
+   "bytes": 35296,
+   "sha256": "0667ed4cac41f7ee8ea0887c50624f80bfd8f7a8954b2f5fe5f61f4bcf88a926",
+   "modified": "2026-02-18"
+  },
+  {
+   "month": "2026-02",
+   "file": "2569/Feb2026.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2569/Feb2026.xlsx",
+   "bytes": 38596,
+   "sha256": "e123d397fbade2db48bff2358a0480e3ada566c169b4a5ac1c4088ad10dc14d5",
+   "modified": "2026-03-20"
+  },
+  {
+   "month": "2026-03",
+   "file": "2569/Mar2026.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2569/Mar2026.xlsx",
+   "bytes": 34729,
+   "sha256": "d4d02f2692e9e27e1eead0e6e0d113fdd28d00193c10fe13320062f380ea7269",
+   "modified": "2026-04-20"
+  },
+  {
+   "month": "2026-04",
+   "file": "2569/Apr2026.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2569/Apr2026.xlsx",
+   "bytes": 39091,
+   "sha256": "bb94050d1136887adee381f9abb62316a50965cfe2a5a6e2d97de8dede42ad9a",
+   "modified": "2026-05-22"
+  },
+  {
+   "month": "2026-05",
+   "file": "2569/May2026.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2569/May2026.xlsx",
+   "bytes": 36568,
+   "sha256": "8228305e83a2505f2ebdf463560f780a2c522e0312d3b6d49f01e1e04bfc598b",
+   "modified": "2026-06-16"
+  },
+  {
+   "month": "2026-07",
+   "file": "2569/July2026.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2569/July2026.xlsx",
+   "bytes": 35367,
+   "sha256": "27a3c97caa74637c4ef2f18e895cf10bc2d907e493d03dbebbe5ec7d020046d0",
+   "modified": "2026-08-26"
+  },
+  {
+   "month": "2026-08",
+   "file": "2569/Aug2026.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2569/Aug2026.xlsx",
+   "bytes": 39523,
+   "sha256": "1f95b0f78ce7a1ac2393786584038daf16871e6edd36c81cd5d519079a2502bd",
+   "modified": "2026-11-06"
+  },
+  {
+   "month": "2026-09",
+   "file": "2569/Sep2026.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2569/Sep2026.xlsx",
+   "bytes": 37884,
+   "sha256": "76f7ecf381e8e866841e795eb82cbc9b95ca0e1cefc748d3285bc3285ad72e02",
+   "modified": "2026-11-06"
+  },
+  {
+   "month": "2026-10",
+   "file": "2569/Oct2026.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2569/Oct2026.xlsx",
+   "bytes": 35779,
+   "sha256": "d65631e8ac3d261c8410faf474f482036cd5de34ea72a31894828209c356a2c8",
+   "modified": "2026-11-24"
+  },
+  {
+   "month": "2026-11",
+   "file": "2569/Nov2026.xlsx",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2569/Nov2026.xlsx",
+   "bytes": 38056,
+   "sha256": "125489a441ac637388142b6b13e1ad959732746fe2fbf1aef7511ed0b6f2d573",
+   "modified": "2026-12-21"
+  }
+ ],
+ "yearly": [
+  {
+   "year": 2564,
+   "title": "ปริมาณจราจรบริเวณทางแยกในกรุงเทพมหานคร ปี 2564 จำแนกตามประเภทรถ และช่วงเวลา จัดเรียงตามวันที่สำรวจ",
+   "page": "https://traffic.bangkok.go.th/TrafficINFO/TrafficStat/eng.html",
+   "file": "015.pdf",
+   "url": "https://traffic.bangkok.go.th/TrafficINFO/TrafficStat/015.pdf",
+   "bytes": 2546853,
+   "sha256": "966f8ec3667685237f8c1475884d18ad98fc6ffa323003abad97a0b6540d98fd",
+   "modified": "2023-05-25"
+  }
+ ],
+ "bridges": {
+  "file": "2567/Bridge67.xlsx",
+  "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2567/Bridge67.xlsx",
+  "bytes": 26539,
+  "sha256": "424a5862a72d9d39c2cc0257c952d1137c7e0bb76220584df21a06a3699023b4",
+  "modified": "2024-11-22"
+ },
+ "missingOnThePage": [
+  "2026-06"
+ ],
+ "other": [
+  {
+   "file": "bma/pdf/BridgeJan2021.pdf",
+   "url": "https://traffic.bangkok.go.th/re_intersection/intersection/2564/BridgeJan2021.pdf",
+   "bytes": 60448,
+   "sha256": "34b72a02550b26e4c483bf998c8eb309993af9e5444216763b3bba7607193c8d",
+   "modified": "2023-05-25"
+  },
+  {
+   "file": "bma/pdf/008.pdf",
+   "url": "https://traffic.bangkok.go.th/TrafficINFO/TrafficStat/008.pdf",
+   "bytes": 53592,
+   "sha256": "99395d78ca0987416177420d1f4522e3f38bce50b40694b2a794aa4e02d3a684",
+   "modified": "2023-05-25"
+  },
+  {
+   "file": "bma/pdf/009.pdf",
+   "url": "https://traffic.bangkok.go.th/TrafficINFO/TrafficStat/009.pdf",
+   "bytes": 44225,
+   "sha256": "a264a00484cbd7534ac354e427289321928d75811bb4595ad074da595e317e8a",
+   "modified": "2023-05-25"
+  },
+  {
+   "file": "bma/pdf/016.pdf",
+   "url": "https://traffic.bangkok.go.th/TrafficINFO/TrafficStat/016.pdf",
+   "bytes": 299920,
+   "sha256": "d64fe6053755dd51edcd5ad0bbb3bf83e915fd1a8a039f3b9a45d4a3919c85cf",
+   "modified": "2023-05-25"
+  },
+  {
+   "file": "pattaya/pattaya-2567.csv",
+   "url": "https://data.pattaya.go.th/dataset/ca13c63c-0dff-44dd-ac95-0fabe2e2422b/resource/53ed6a7c-aaf0-4847-9fb0-e70f374e0b39/download/112-.csv",
+   "bytes": 30544,
+   "sha256": "3d4b35c12426d0ceb8bc6708260d8620aefbec04cfdd445627744474514bff84",
+   "modified": "2026-07-27"
+  },
+  {
+   "file": "pattaya/pattaya-2568.csv",
+   "url": "https://data.pattaya.go.th/dataset/ca13c63c-0dff-44dd-ac95-0fabe2e2422b/resource/1d74f54d-6ef6-46a0-ad5f-6a26fa96405c/download/-68.csv",
+   "bytes": 29827,
+   "sha256": "5324c8fc948dbdf9188acee18dd40c1b63909749bdcd2f05baa845ab8cfef81a",
+   "modified": "2026-07-27"
+  },
+  {
+   "file": "pattaya/pattaya-combined.csv",
+   "url": "https://data.pattaya.go.th/dataset/ca13c63c-0dff-44dd-ac95-0fabe2e2422b/resource/fdd7e1b8-815e-4b18-93ed-486068abf493/download/112-.csv",
+   "bytes": 67731,
+   "sha256": "ae850f9b224ccde1356d6d94e36e92a8be0d6ec6b81727be42bdc85d83bcc255",
+   "modified": "2026-07-27"
+  }
+ ]
+}

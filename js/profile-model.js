@@ -36,7 +36,8 @@ export function computeInsight(rows = [], {sectionById = new Map(), scopeIds = n
   }
   const topProvince = [...provinces.entries()].sort((a, b) => b[1] - a[1])[0] || null;
   return {
-    series: meta.id || '', rows: inScope.length, total: rows.length, lead,
+    // `ranked`: a Bangkok road counted only where it ends is a lower bound and holds no rank (0.9.0).
+    series: meta.id || '', rows: inScope.length, ranked: inScope.filter(r => !r.end).length, total: rows.length, lead,
     max: inScope[0]?.v ?? null, min: inScope.length ? inScope[inScope.length - 1].v : null,
     topProvince: topProvince ? {code: topProvince[0], count: topProvince[1], of: shareRows.length, name: provinceByCode(topProvince[0])?.th || topProvince[0], basis: tableBasis ? 'table' : 'line'} : null,
     unmapped: rows.filter(r => !r.id).length,

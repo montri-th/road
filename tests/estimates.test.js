@@ -212,7 +212,7 @@ test('every word of the layer has English (the draft dictionary), numbers and na
   const all = [...est.byId.values()];
   for (const r of all) for (const p of [...pieces(estimateCard(est, r, kindOf(r.id))), ...pieces(estimateTag(est, r, kindOf(r.id)))]) seen.add(p);
   for (const p of [...pieces(estimateLegend(est, {osm: true})), ...[0, 1, 2, 3, 4].map(l => osmLevelNote(est, l)),
-    'ค่าที่เติมของ ทล. และ ทช.', 'เส้นประบนเส้นที่ไม่มียอดนับปีล่าสุด · ยอดนับปีก่อนหน้า 13 เส้น · ประมาณการ 1,252 เส้น · ไม่ใช่ยอดนับของปีล่าสุด ไม่อยู่ในอันดับ',
+    'ค่าที่เติมของเส้นที่ไม่มียอดนับ', 'เส้นประ · ทล. และ ทช. ยอดนับปีก่อนหน้า 13 เส้น ประมาณการ 1,252 เส้น · ไม่ใช่ยอดนับ ไม่อยู่ในอันดับ',
     'ระดับที่คาดของถนนใน OSM (ทดลอง)', 'ถนนระดับ C1–C5 ที่ยังไม่ทราบผู้ดูแล · ยังไม่มีจุดนับของถนนกลุ่มนี้ให้ทดสอบ · ปิดอยู่ตั้งต้น',
     'แสดงค่าที่เติม', 'ซ่อนค่าที่เติม', 'แสดงระดับที่คาดของถนนใน OSM (ทดลอง)', 'ซ่อนระดับที่คาดของถนนใน OSM',
     'ปริมาณจราจรครบแค่ไหน', 'ตอนควบคุม ทล. 3,073 บนแผนที่', 'สาย ทช. 3,700 บนแผนที่', 'มียอดนับปี 2568', 'มียอดนับปีงบ 2570', 'ใช้ยอดนับปีก่อนหน้า',
@@ -243,7 +243,7 @@ test('the page keeps a filled-in value apart from the counts', () => {
   assert.match(app, /'data\/estimates\.json': \['ค่าที่เติมของเส้นที่ไม่มียอดนับ'/);
   // Only a line with no count takes a level, and it never becomes a traffic value of a series (vd, vr, ve).
   const apply = /function applyEstimates\(\) \{[\s\S]*?\n\}/.exec(app)[0];
-  assert.match(apply, /!s\.aadt\.length/);
+  assert.match(apply, /!s\.aadt\.some\(a => a\.series === s\.kind\)/);
   assert.ok(!/properties\.(vd|vr|ve|fd|fr|fe)\b/.test(apply));
   // Dashed, the agency of the series on screen only, off until switched on for the experimental layer.
   assert.match(layers, /id: ROAD_LAYERS\.estimate, [^\n]*\n[^\n]*\n[^\n]*'line-dasharray'/);

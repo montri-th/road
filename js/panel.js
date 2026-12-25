@@ -9,13 +9,15 @@
  * text, the key insight fast). Units: ตอน = one DOH control section record, สาย = one DRR line or one route, ระบบ = one
  * EXAT system, แนว = one line of the BMA official road map (0.3.0), สาย (พัทยา) = one road of the Pattaya City evidence
  * drawn from OpenStreetMap (0.3.0); คัน/วัน = the vehicles per day a DOH or DRR table reports, คัน/ปี = the passages
- * through EXAT toll plazas in fiscal 2568 (0.3.0) — each series in its own unit (meta.unit), never compared across.
+ * through EXAT toll plazas in fiscal 2568 (0.3.0), คัน/12 ชม. = the vehicles of one survey day, 07.00–19.00, on Bangkok's
+ * roads (0.9.0) — each series in its own unit (meta.unit), never compared across.
  * Missing is never zero; a value comes with its unit, year and source or not at all.
  */
 import {KIND, SERIES, provinceByCode, thaiDate, highwayNumber} from './model.js';
 import {sharesFor, groupsOf, pct, GROUP_TH, GROUPS} from './mix.js';
-import {WEEKDAY_FULL_TH, monthsLabel} from './junctions.js';
+import {WEEKDAY_FULL_TH, monthsLabel, periodLabel, latestSurveys} from './junctions.js';
 import {estimateCard, estimateTag} from './estimates.js';
+import {bmaCountCard, bmaFilledCard, gradeBlock, tenYearPlace} from './bma-counts.js';
 
 const NUMBER = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 0});
 const DECIMAL = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 1});
@@ -64,10 +66,17 @@ const routeLabel = (s, route) => {
   return route?.name || s.name;
 };
 
+/** A row of the first finding: Bangkok's roads are counted at many places, so the place stands beside the road. */
+const rowLabel = (r, series, routeById) => (series === 'bma' && r.bridge ? r.n : [routeLabel(r.section, routeById.get(r.section.routeId)), series === 'bma' ? r.place : ''].filter(Boolean).join(' · '));
+
+/** What Bangkok's first number is (0.9.0): one survey day at one place, and how much the same place varies. */
+const surveyCopy = (first, meta) => `<p class="aha-copy"><span>ถนนที่ สจส. นับรถได้มากที่สุดในหนึ่งวัน เมื่อใช้ครั้งล่าสุดของแต่ละจุด</span> · <span>${esc(thaiDate(first.date))}</span>${first.place ? ` · <span lang="th" translate="no">${esc(first.place)}</span>` : ''}</p>
+      <p class="hint">7.00–19.00 น. ไม่นับจักรยานยนต์ · แต่ละจุดนับคนละวัน${Number.isFinite(meta.repeat) ? ` และนับที่จุดเดิมซ้ำต่างกันค่ากลาง ${num(meta.repeat)}%` : ''}</p>`;
+
 /* ---------- Overview ---------- */
 
 export function renderOverview({insight, series = 'doh', seriesMeta = {}, summary, agencies = [], logos = {}, types = [], typeCounts = new Map(), provinces = [],
-  status = [], focusMode = 'auto', asOf = '', provinceName = '', counts = {}, routeById = new Map(), fillFor = () => null, filtered = false, pattaya = null, bma = null, lao = null, junctions = null, vehicles = '', coverage = null} = {}) {
+  status = [], focusMode = 'auto', asOf = '', provinceName = '', counts = {}, routeById = new Map(), fillFor = () => null, filtered = false, pattaya = null, bma = null, lao = null, junctions = null, vehicles = '', coverage = null, change = ''} = {}) {
   const meta = seriesMeta[series] || {};
   let aha;
   if (!summary.sections) {
@@ -86,21 +95,21 @@ export function renderOverview({insight, series = 'doh', seriesMeta = {}, summar
     const chip = fillFor(first.v, series);
     const others = rest.map((r, i) => {
       const c = fillFor(r.v, series);
-      return `<li><button type="button" class="lead-row" data-action="select-section" data-id="${esc(r.id)}"><span class="lead-rank data-number">${i + 2}</span>${volumeChip(c?.fill, c?.ink)}<span class="lead-name">${esc(routeLabel(r.section, routeById.get(r.section.routeId)))}</span><span class="lead-value data-number">${num(r.v)}</span></button></li>`;
+      return `<li><button type="button" class="lead-row" data-action="select-section" data-id="${esc(r.id)}"><span class="lead-rank data-number">${i + 2}</span>${volumeChip(c?.fill, c?.ink)}<span class="lead-name">${esc(rowLabel(r, series, routeById))}</span><span class="lead-value data-number">${r.end ? '≥' : ''}${num(r.v)}</span></button></li>`;
     }).join('');
     // A place beside the value only when the agency's table names it (DOH: the survey station's province).
     const where = first.provinceTable ? provinceByCode(first.provinceTable)?.th || '' : '';
-    const share = insight.topProvince && insight.rows > 3 ? `<p class="aha-secondary"><strong class="data-number">${num(insight.topProvince.count)}</strong> ใน ${num(insight.topProvince.of)} อันดับแรกอยู่ใน${esc(insight.topProvince.name)}${insight.topProvince.basis === 'line' ? ' <span class="hint">ตามแนวที่วาด</span>' : ''}</p>` : '';
+    const share = series !== 'bma' && insight.topProvince && insight.rows > 3 ? `<p class="aha-secondary"><strong class="data-number">${num(insight.topProvince.count)}</strong> ใน ${num(insight.topProvince.of)} อันดับแรกอยู่ใน${esc(insight.topProvince.name)}${insight.topProvince.basis === 'line' ? ' <span class="hint">ตามแนวที่วาด</span>' : ''}</p>` : '';
     const toggle = focusMode === 'auto'
       ? '<button type="button" data-action="clear-focus" class="btn">ดูทั้งหมด</button>'
       : '<button type="button" data-action="explore-top" class="btn primary">โฟกัสทางที่รถมากที่สุด</button>';
     aha = `<section class="aha${focusMode === 'auto' ? ' is-auto' : ''}" aria-label="ข้อค้นพบ"><div class="aha-top"><p class="eyebrow">ข้อค้นพบแรก${provinceName ? ` · ${esc(provinceName)}` : ''}</p>${seriesSwitch(series, seriesMeta)}</div>
-      <h2><span class="aha-number data-number">${num(first.v)}</span><span class="aha-unit">${esc(unitOf(meta))}</span></h2>
+      <h2><span class="aha-number data-number">${first.end ? '≥' : ''}${num(first.v)}</span><span class="aha-unit">${esc(unitOf(meta))}</span></h2>
       <p class="aha-headline">${volumeChip(chip?.fill, chip?.ink)}<button type="button" class="link-button" data-action="select-section" data-id="${esc(first.id)}">${esc(routeLabel(first.section, route))}</button>${where ? `<span class="aha-place"> · ${esc(where)}</span>` : ''}</p>
-      <p class="aha-copy">${series === 'drr' ? 'สาย' : series === 'exat' ? 'ทางพิเศษ' : 'ช่วงทาง'}ที่รถ${series === 'exat' ? 'ผ่านด่าน' : ''}มากที่สุดของ${esc(meta.label || '')} · ${esc(meta.period || '')}</p>
+      ${series === 'bma' ? surveyCopy(first, meta) : `<p class="aha-copy">${series === 'drr' ? 'สาย' : series === 'exat' ? 'ทางพิเศษ' : 'ช่วงทาง'}ที่รถ${series === 'exat' ? 'ผ่านด่าน' : ''}มากที่สุดของ${esc(meta.label || '')} · ${esc(meta.period || '')}</p>`}
       <ol class="aha-lead" start="2">${others}</ol>
       ${share}
-      <div class="aha-actions">${toggle}<button type="button" data-action="open-charts" class="btn quiet">${num(insight.rows)} อันดับ</button></div></section>`;
+      <div class="aha-actions">${toggle}<button type="button" data-action="open-charts" class="btn quiet">${num(insight.ranked ?? insight.rows)} อันดับ</button></div></section>`;
   } else {
     aha = `<section class="aha" aria-label="ข้อค้นพบ"><div class="aha-top"><p class="eyebrow">ข้อค้นพบแรก${provinceName ? ` · ${esc(provinceName)}` : ''}</p>${seriesSwitch(series, seriesMeta)}</div>
       <h2><span class="aha-number data-number">${num(summary.sections)}</span><span class="aha-unit">${esc(summary.unit || 'ตอนและสาย')}</span></h2>
@@ -110,14 +119,15 @@ export function renderOverview({insight, series = 'doh', seriesMeta = {}, summar
   // 0.8.0: how far the traffic values of the series' own lines go — counted, carried from an earlier year, estimated,
   // held back — in the filter. Lines, never a length or a share of traffic; an estimate is never added to the counts.
   const complete = coverage && coverage.total ? `<section class="panel-section coverage" aria-labelledby="coverage-title">
-    <div class="section-heading"><h3 id="coverage-title">ปริมาณจราจรครบแค่ไหน</h3><span class="hint">${esc(coverage.unit)} ${num(coverage.total)} บนแผนที่</span></div>
+    <div class="section-heading"><h3 id="coverage-title">ปริมาณจราจรครบแค่ไหน</h3><span class="hint">${esc(coverage.unit)} ${num(coverage.total)}${coverage.unitName ? ` ${esc(coverage.unitName)}` : ' บนแผนที่'}</span></div>
     <ul class="coverage-list">
-      <li><i class="coverage-mark is-counted" aria-hidden="true"></i><b class="data-number">${num(coverage.counted)}</b><span>มียอดนับ${meta.fiscal ? 'ปีงบ' : 'ปี'} ${esc(String(meta.year || ''))}</span></li>
+      <li><i class="coverage-mark is-counted" aria-hidden="true"></i><b class="data-number">${num(coverage.counted)}</b><span>${coverage.countedWord ? esc(coverage.countedWord) : `มียอดนับ${meta.fiscal ? 'ปีงบ' : 'ปี'} ${esc(String(meta.year || ''))}`}</span></li>
       ${coverage.carried ? `<li><i class="coverage-mark is-filled" aria-hidden="true"></i><b class="data-number">${num(coverage.carried)}</b><span>ใช้ยอดนับปีก่อนหน้า</span></li>` : ''}
       ${coverage.estimated ? `<li><i class="coverage-mark is-filled" aria-hidden="true"></i><b class="data-number">${num(coverage.estimated)}</b><span>ประมาณการ เป็นระดับและช่วง</span></li>` : ''}
       ${coverage.none ? `<li><i class="coverage-mark is-none" aria-hidden="true"></i><b class="data-number">${num(coverage.none)}</b><span>ยังไม่มีค่า</span></li>` : ''}
     </ul>
     ${coverage.carried || coverage.estimated ? '<p class="hint">เส้นประบนแผนที่คือค่าที่เติม ไม่ใช่ยอดนับของปีล่าสุด และไม่อยู่ในอันดับ · กดที่เส้นเพื่อดูช่วงและผลทดสอบ</p>' : ''}
+    ${coverage.district?.total ? `<p class="hint">ถนนและซอยที่สำนักงานเขตดูแล ${num(coverage.district.total)} แนว มียอดนับ ${num(coverage.district.counted)} แนว ที่เหลือยังไม่ประมาณเพราะผลทดสอบไม่ผ่านเกณฑ์</p>` : ''}
   </section>` : '';
   const metrics = `<section class="metrics" aria-label="ตัวเลขของข้อมูลที่เลือก">
     ${metricTile(summary.byKind.doh, 'ตอนควบคุม ทล.', 'doh')}
@@ -158,7 +168,7 @@ export function renderOverview({insight, series = 'doh', seriesMeta = {}, summar
     <div class="section-heading"><h3 id="province-title">จังหวัด</h3><span class="hint">${num(provinces.length)} จังหวัด · ตอนและสายบนแผนที่</span></div>
     <ul class="province-list">${provinces.slice(0, 20).map(p => `<li><button type="button" class="province-row" data-action="select-province" data-id="${esc(p.code)}" aria-label="${esc(p.name)} ${num(p.stations)} ตอนและสาย กดเพื่อดูจังหวัด"><i class="province-frame" aria-hidden="true"></i><span class="province-name">${esc(p.name)}</span><span class="province-count data-number">${num(p.stations)}<small>${num(p.lines)} สายทาง</small></span></button></li>`).join('')}</ul>
   </section>` : '';
-  return `${aha}${complete}${metrics}${pattaya ? renderPattayaBlock(pattaya) : ''}${lao ? renderLaoBlock(lao) : ''}${junctions ? renderJunctionList(junctions.index, junctions) : ''}${filtered ? '' : agencyList}${typeList}${upcoming}${provinceList}${vehicles ? vehiclesSection(vehicles, provinceName) : ''}<p class="hint panel-foot">CityMETER Road · ข้อมูล ${esc(thaiDate(asOf))}</p>`;
+  return `${aha}${complete}${change}${metrics}${pattaya ? renderPattayaBlock(pattaya) : ''}${lao ? renderLaoBlock(lao) : ''}${junctions ? renderJunctionList(junctions.index, junctions) : ''}${filtered ? '' : agencyList}${typeList}${upcoming}${provinceList}${vehicles ? vehiclesSection(vehicles, provinceName) : ''}<p class="hint panel-foot">CityMETER Road · ข้อมูล ${esc(thaiDate(asOf))}</p>`;
 }
 
 /**
@@ -297,7 +307,7 @@ function renderLaoBlock(lao) {
 
 /* ---------- Route ---------- */
 
-export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Map(), fillFor = () => null, series = 'doh', seriesMeta = {}, mix = {}, estimates = null} = {}) {
+export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Map(), fillFor = () => null, series = 'doh', seriesMeta = {}, mix = {}, estimates = null, bmaTraffic = null, showFilled = true} = {}) {
   if (!p) return '';
   const r = p.route;
   const type = types.get(r.typeId);
@@ -307,12 +317,15 @@ export function renderRoute(p, {types = new Map(), logos = {}, agencies = new Ma
   const rows = p.sections.map(s => {
     const t = s.traffic.find(x => x.series === series) || s.traffic[0];
     const c = t ? fillFor(t.v, t.series) : null;
+    // Bangkok's roads (0.9.0): a count at the road's end is a lower bound; a main road without one carries its estimate.
+    const least = t?.series === 'bma' && bmaTraffic?.byLine.get(s.id)?.end ? '≥' : '';
+    const filled = r.kind === 'bma' ? (bmaTraffic && showFilled ? estimateTag(bmaTraffic, bmaTraffic.byId.get(s.id), 'bma') : '') : estimates ? estimateTag(estimates, estimates.byId.get(s.id), r.kind) : '';
     return `<li><button type="button" class="station-row${s.inScope ? '' : ' is-quiet'}" data-action="select-section" data-id="${esc(s.id)}">
       <span class="station-seq" aria-hidden="true">${esc(r.kind === 'doh' ? s.sectionCode : '•')}</span>
       <span class="station-text"><strong>${esc(s.name || 'ถนนไม่ระบุชื่อ')}</strong><span>${(r.kind === 'bma'
         ? [s.bmaDistrict ? `เขต${esc(s.bmaDistrict)}` : '', s.fromRef || s.toRef ? `${esc(s.fromRef || '…')} – ${esc(s.toRef || '…')}` : '', Number.isFinite(s.lengthKm) ? `${dec(s.lengthKm * 1000)} ม.` : '']
         : [s.fromRef && s.toRef ? `กม. ${esc(s.fromRef)}–${esc(s.toRef)}` : '', Number.isFinite(s.lengthKm) ? `${dec(s.lengthKm)} กม.` : '', s.provinceCode ? esc(provinceByCode(s.provinceCode)?.th || '') : '']).filter(Boolean).join(' · ')}</span></span>
-      ${t ? `<span class="row-volume">${volumeChip(c?.fill, c?.ink)}<span class="data-number">${num(t.v)}</span>${miniMix(t, mix)}</span>` : estimates ? estimateTag(estimates, estimates.byId.get(s.id), r.kind) : ''}</button></li>`;
+      ${t ? `<span class="row-volume">${volumeChip(c?.fill, c?.ink)}<span class="data-number">${least}${num(t.v)}</span>${miniMix(t, mix)}</span>` : filled}</button></li>`;
   }).join('');
   const status = p.status.length ? `<section class="panel-section"><div class="section-heading"><h3>ประกาศล่าสุด</h3><span class="hint">ตามแหล่ง ไม่ใช่การเดินรถสด</span></div>
     <ul class="status-list">${p.status.map(s => `<li class="status-row tone-${esc(s.tone)}"><i class="status-dot" aria-hidden="true"></i><span class="status-text"><strong>${esc(s.road)}</strong><span>${esc(s.th)}${s.from ? ` · มีผล ${esc(thaiDate(s.from))}` : s.published ? ` · ประกาศ ${esc(thaiDate(s.published))}` : ''}</span></span>${link(s.url, 'แหล่ง')}</li>`).join('')}</ul></section>` : '';
@@ -426,6 +439,8 @@ export function renderSection(d, ctx = {}) {
   const kind = KIND[s.kind] || {};
   const eyebrow = s.kind === 'doh' ? `ตอนควบคุม · ทล.${esc(highwayNumber(s.routeCode))}` : s.kind === 'drr' ? `สายทางชนบท · ${esc(s.routeCode)}` : 'ระบบทางพิเศษ';
   const traffic = d.traffic.map(t => {
+    // A river bridge of DRR counted by สจส. (0.9.0): Bangkok's own card, in its own unit.
+    if (t.series === 'bma') return bmaCountCard(ctx.bmaTraffic, s.id, {fillFor, mix: mixBlock(t, {}, ctx.mix)});
     const c = fillFor(t.v, t.series);
     const m = t.meta || {};
     const row = (m.rowsById || new Map()).get(s.id) || {};
@@ -439,7 +454,7 @@ export function renderSection(d, ctx = {}) {
   }).join('');
   // 0.8.0: a line with no count of the series year shows its filled-in value (a carried count or an estimate), or why
   // it has none — never where a count stands.
-  const filled = !d.traffic.length && ctx.estimates ? estimateCard(ctx.estimates, ctx.estimates.byId.get(s.id), s.kind) : '';
+  const filled = !d.traffic.some(t => t.series === s.kind || t.series === 'bma') && ctx.estimates ? estimateCard(ctx.estimates, ctx.estimates.byId.get(s.id), s.kind) : '';
   const route = d.route;
   return `<section class="detail-head station">
       <button type="button" class="btn quiet back" data-action="back">กลับ</button>
@@ -473,8 +488,13 @@ const metres = v => (Number.isFinite(v) ? `${dec(v)} ม.` : '');
 /** A source value shown only when the source writes a word (the BMA map also holds codes such as “D” or “2,1”). */
 const word = v => (/[ก-๙]/.test(v || '') ? v : '');
 
-function renderBmaLine(d, {types = new Map(), logos = {}, agencies = new Map(), bma = null, junctionsOn = false} = {}) {
+function renderBmaLine(d, {types = new Map(), logos = {}, agencies = new Map(), bma = null, bmaTraffic = null, showFilled = true, fillFor = () => null, mix = {}, junctionsOn = false} = {}) {
   const s = d.section;
+  // 0.9.0: the count of สจส. on this line, else its estimate or the reason it has none. Without the file: say so.
+  const t = (d.traffic || []).find(x => x.series === 'bma');
+  const volume = t ? bmaCountCard(bmaTraffic, s.id, {fillFor, mix: mixBlock(t, {}, mix)})
+    : bmaTraffic && showFilled ? bmaFilledCard(bmaTraffic, s)
+      : '<section class="volume-card is-empty" aria-label="ปริมาณจราจร"><p class="eyebrow">ปริมาณจราจร</p><p class="hint">แนวนี้ไม่มียอดนับของ สจส.</p></section>';
   const type = types.get(s.typeId);
   const agency = agencies.get(s.agencyId);
   const logo = logos[agency?.logo];
@@ -485,7 +505,8 @@ function renderBmaLine(d, {types = new Map(), logos = {}, agencies = new Map(), 
       <p class="eyebrow">ถนนในแผนที่ กทม.${s.bmaDistrict ? ` · เขต${esc(s.bmaDistrict)}` : ''}</p>
       <h2>${typeSwatch(type)} ${esc(s.name || 'ถนนไม่ระบุชื่อในแผนที่')}</h2>
       <p class="store-status"><span class="status-pill tone-neutral">${esc(type?.th || '')}</span>${word(s.mapType) ? ` <span class="status-pill tone-neutral">${esc(s.mapType)}</span>` : ''}</p>
-      <section class="volume-card is-empty" aria-label="ปริมาณจราจร"><p class="eyebrow">ปริมาณจราจร</p><p class="hint">ยังไม่มีตัวเลขปริมาณจราจรของถนน กทม. ในชุดข้อมูลนี้ · ตัวเลขที่มีคือของกรมทางหลวง กรมทางหลวงชนบท และการทางพิเศษแห่งประเทศไทย · ปริมาณรถที่ทางแยกซึ่ง สจส. สำรวจเป็นยอดของวันสำรวจที่ทางแยก ไม่ใช่ปริมาณของแนวนี้</p><p><button type="button" class="btn quiet small" data-action="toggle-layer" data-id="junctions" aria-pressed="${junctionsOn}">${junctionsOn ? 'ซ่อนทางแยกบนแผนที่' : 'ดูทางแยกที่ สจส. สำรวจ'}</button></p></section>
+      ${volume}
+      <p><button type="button" class="btn quiet small" data-action="toggle-layer" data-id="junctions" aria-pressed="${junctionsOn}">${junctionsOn ? 'ซ่อนทางแยกที่ สจส. สำรวจ' : 'ดูทางแยกที่ สจส. สำรวจ'}</button></p>
       <dl class="facts">
         <dt>ผู้ดูแลตามแผนที่</dt><dd><span class="operator-name">${logo ? logoMark(logo, {height: 22}) : ''}<span>${esc(agency?.th || 'กรุงเทพมหานคร')}</span></span>${s.unit ? `<br><span class="hint">${esc(s.unit)} · ชั้นแผนที่ของหน่วยนี้</span>` : ''}</dd>
         ${route && route.sections.length > 1 ? `<dt>ชื่อเดียวกัน</dt><dd><button type="button" class="link-button" data-action="select-route" data-id="${esc(route.id)}">${esc(route.name)}</button> <span class="hint">${num(route.sections.length)} แนวในแผนที่</span></dd>` : ''}
@@ -536,7 +557,7 @@ const hoursLabel = d => `${d.from}–${d.to} น.`;
  * light · heavy · other split, each road's count, and the three dayparts × six classes of the source. Every number is
  * of that one day at the intersection; none is a line's volume or an average day.
  */
-export function renderJunction(j, {meta = {}, mix = {}} = {}) {
+export function renderJunction(j, {meta = {}, mix = {}, others = [], hasLine = () => false, bmaTraffic = null, fillFor = () => null} = {}) {
   if (!j) return '';
   const ink = mix.ink || {};
   const src = meta.source || {};
@@ -549,11 +570,18 @@ export function renderJunction(j, {meta = {}, mix = {}} = {}) {
       <p class="hint junction-shares">${groupShares(d.mix)}</p>
     </li>`).join('');
   const heads = j.dayparts.map(d => `<th scope="col"><abbr title="${esc(d.label)}">${esc(hoursLabel(d))}</abbr></th>`).join('');
-  const roads = j.approaches.map(a => `<tr><th scope="row"><span lang="th" translate="no">${esc(a.name)}</span></th>${a.byDaypart.map(v => `<td class="data-number">${num(v)}</td>`).join('')}<td class="data-number"><b>${num(a.total)}</b></td></tr>`).join('');
+  // 0.9.0: a road whose line is on the map opens it; the count is read there as the road's own (js/bma-counts.js).
+  const roadName = a => { const id = a.lines.find(hasLine), name = `<span lang="th" translate="no">${esc(a.name)}</span>`; return id ? `<button type="button" class="link-button" data-action="select-section" data-id="${esc(id)}">${name}</button>` : name; };
+  const roads = j.approaches.map(a => `<tr><th scope="row">${roadName(a)}</th>${a.byDaypart.map(v => `<td class="data-number">${num(v)}</td>`).join('')}<td class="data-number"><b>${num(a.total)}</b></td></tr>`).join('');
   const classes = (j.classes || []).map((c, i) => `<tr><th scope="row">${esc(c.column)}<br><span class="hint">${esc(GROUP_TH[c.level1] || c.level1)}${c.fit === 'approx' ? ' · ใกล้เคียง' : ''}</span></th>${j.dayparts.map(d => `<td class="data-number">${num(d.cells[i])}</td>`).join('')}<td class="data-number"><b>${num(j.day.cells[i])}</b></td></tr>`).join('');
   const where = j.point
-    ? `<span class="data-number">${esc(j.point[1].toFixed(5))}, ${esc(j.point[0].toFixed(5))}</span><br><span class="hint">ตามไฟล์ของแหล่ง</span>`
-    : `ไม่ปักบนแผนที่<br><span class="hint">พิกัดในไฟล์อ่านเป็นจุดในกรุงเทพฯ ไม่ได้ (“${esc(j.coordText)}”) จึงไม่เดาตำแหน่ง</span>`;
+    ? `<span class="data-number">${esc(j.point[1].toFixed(5))}, ${esc(j.point[0].toFixed(5))}</span><br><span class="hint">${j.where === 'crossing' ? 'คำนวณจากจุดที่ถนนในตารางตัดกันบนแผนที่ กทม. เพราะไฟล์ไม่มีพิกัดที่อ่านได้' : j.where === 'same' ? 'ตำแหน่งของการสำรวจครั้งอื่นที่แยกชื่อเดียวกันและถนนเดียวกัน เพราะพิกัดของครั้งนี้ไม่มีหรือใช้ไม่ได้' : 'ตามไฟล์ของแหล่ง'}</span>`
+    : `ไม่ปักบนแผนที่<br><span class="hint">${j.where === 'conflict' ? `พิกัดในไฟล์ (${esc(j.coordText)}) ไม่อยู่บนถนนที่ตารางระบุ จึงไม่ใช้`
+      : j.coordText ? `พิกัดในไฟล์อ่านเป็นจุดในกรุงเทพฯ ไม่ได้ (“${esc(j.coordText)}”) จึงไม่เดาตำแหน่ง` : 'ไฟล์ของเดือนนี้ไม่มีพิกัด และหาจุดตัดของถนนในตารางไม่ได้'}</span>`;
+  const again = others.length ? `<section class="panel-section" aria-labelledby="junction-again-title">
+      <div class="section-heading"><h3 id="junction-again-title">สำรวจครั้งอื่นที่จุดนี้</h3><span class="hint">${num(others.length)} ครั้ง · รวมทั้งแยก</span></div>
+      <ul class="survey-list">${others.map(o => `<li><button type="button" class="survey-row" data-action="select-junction" data-id="${esc(o.id)}"><span>${esc(thaiDate(o.date))}</span><span class="data-number">${num(o.total)}</span></button></li>`).join('')}</ul>
+    </section>` : '';
   return `<section class="detail-head station junction">
       <button type="button" class="btn quiet back" data-action="back">กลับ</button>
       <p class="eyebrow">ทางแยกที่ สจส. สำรวจ · กรุงเทพมหานคร</p>
@@ -583,19 +611,20 @@ export function renderJunction(j, {meta = {}, mix = {}} = {}) {
       </details>
       <ul class="junction-notes">
         <li>สำรวจวันเดียว: เป็นตัวเลขของวันที่สำรวจ ไม่ใช่ค่าเฉลี่ยรายวัน · แต่ละแยกสำรวจคนละวัน</li>
-        <li>ยอดของถนน/ซอยเป็นยอดที่ทางแยกนี้ ไม่ใช่ปริมาณรถของแนวถนนบนแผนที่</li>
+        <li>ถนนที่ผ่านแยกนับรถที่เข้าแยกจากทั้งสองด้าน จึงใช้เป็นยอดของแนวถนนได้ · ถนนที่สิ้นสุดที่แยกมีเฉพาะรถที่เข้าแยก</li>
         <li>ตารางไม่นับจักรยานยนต์ · เมล์เล็กและสามล้อเป็น “อื่น ๆ ตามแหล่ง”</li>
       </ul>
     </section>
+    ${tenYearPlace(bmaTraffic, j.place, {fillFor})}${gradeBlock(bmaTraffic, j.place)}${again}
     <section class="panel-section">
       <dl class="facts">
         <dt>วันสำรวจ</dt><dd>${esc(surveyDay(j))}<br><span class="hint">${esc(`${j.day.from}.00–${j.day.to}.00 น.`)} · 3 ช่วงเวลาตามแหล่ง</span></dd>
         <dt>ตำแหน่ง</dt><dd>${where}</dd>
-        <dt>แหล่ง</dt><dd>${esc(src.title || '')}${j.file ? ` · ${esc(monthsLabel([j.file.month]))}` : ''}<br><span class="hint">${esc(src.provider || '')}</span></dd>
+        <dt>แหล่ง</dt><dd>${esc(src.title || '')}${j.file ? ` · ${j.file.month ? esc(monthsLabel([j.file.month])) : `ปี ${j.file.year}`}` : ''}<br><span class="hint">${esc(src.provider || '')}</span></dd>
         <dt>เงื่อนไขการใช้</dt><dd>แหล่งไม่ระบุเงื่อนไขการใช้ซ้ำ${reuse.decidedOn ? `<br><span class="hint">ใช้ตามการตัดสินของเจ้าของเดโม ${esc(thaiDate(reuse.decidedOn))} · เอาออกเมื่อหน่วยงานขอ</span>` : ''}</dd>
         <dt>ตรวจเมื่อ</dt><dd>${esc(thaiDate(src.checked)) || '—'}</dd>
       </dl>
-      <p class="links">${src.url ? link(src.url, 'เปิดแหล่งข้อมูล') : ''}${j.file?.download ? ` ${link(j.file.download, 'ไฟล์ของเดือนนี้')}` : ''}</p>
+      <p class="links">${src.url ? link(src.url, 'เปิดแหล่งข้อมูล') : ''}${j.file?.download ? ` ${link(j.file.download, j.file.month ? 'ไฟล์ของเดือนนี้' : `ไฟล์ของปี ${j.file.year}`)}` : ''}</p>
       <p class="hint record-id" translate="no">${esc(j.id)}</p>
     </section>`;
 }
@@ -608,12 +637,13 @@ export function renderJunctionList(index, {on = false, status = 'ready'} = {}) {
   const head = (hint) => `<div class="section-heading"><h3 id="junction-title">ทางแยกที่ สจส. สำรวจ</h3><span class="hint">${hint}</span></div>`;
   if (status === 'loading' || !index) return `<section class="panel-section" aria-labelledby="junction-title">${head('กำลังโหลด')}</section>`;
   if (status === 'error') return `<section class="panel-section" aria-labelledby="junction-title">${head('โหลดไม่สำเร็จ')}<p class="hint">โหลดรายชื่อทางแยกไม่สำเร็จ ส่วนอื่นของหน้ายังใช้ได้</p></section>`;
-  const rows = index.rows;
+  // 0.9.0: every monthly file since June 2565 is on the map; the list keeps to the latest month.
+  const rows = latestSurveys(index), month = index.months.slice(-1);
   return `<section class="panel-section junction-block" aria-labelledby="junction-title">
-    ${head(`${num(rows.length)} แยก · ${esc(monthsLabel(index.months))}`)}
-    <p class="hint">ปริมาณรถตามประเภทรถ 7.00–19.00 น. ในวันที่สำรวจ แยกละหนึ่งวัน · ไม่ใช่ปริมาณของแนวถนน</p>
+    ${head(`${num(index.places)} จุด · ${esc(periodLabel(index))}`)}
+    <p class="hint">ปริมาณรถตามประเภทรถ 7.00–19.00 น. ครั้งละหนึ่งวัน รวม ${num(index.rows.length)} ครั้ง · ยอดของถนนแต่ละสายอยู่ในชุดปริมาณจราจรของ กทม.</p>
     <p><button type="button" class="btn quiet small" data-action="toggle-layer" data-id="junctions" aria-pressed="${on}">${on ? 'ซ่อนบนแผนที่' : 'ดูบนแผนที่'}</button></p>
-    <details class="junction-more"><summary>รายชื่อ ${num(rows.length)} แยก</summary>
+    <details class="junction-more"><summary>เดือนล่าสุด ${esc(monthsLabel(month))} · ${num(rows.length)} แยก</summary>
       <ul class="junction-list">${rows.map(r => `<li><button type="button" class="junction-row" data-action="select-junction" data-id="${esc(r.id)}"><i class="report-sym is-junctions" aria-hidden="true"></i><span class="junction-name"><span lang="th" translate="no">${esc(r.name)}</span><small>${esc(thaiDate(r.date))}${Number.isFinite(r.lat) ? '' : ' · ไม่มีจุดบนแผนที่'}</small></span><span class="junction-count data-number">${num(r.total)}</span></button></li>`).join('')}</ul>
       <p class="hint">ตัวเลข = คันที่นับ 7.00–19.00 น. ทั้งแยกในวันสำรวจ ไม่นับจักรยานยนต์</p>
     </details>

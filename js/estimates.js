@@ -62,6 +62,7 @@ export function decodeEstimates(raw, {roadBuilt = ''} = {}) {
 export function publishedRow(est, row, kind) {
   if (!est || !row) return false;
   if (row.tier === 0) return true;
+  if (kind === 'bma') return est.meta.publish?.works === true;   // 0.9.0: the BMA map's main roads (data/bma-traffic.json)
   if (row.tier === 2) return est.meta.publish?.tier2 === true;
   return est.meta.publish?.tier3?.vehicles?.[kind] === true;
 }
@@ -132,10 +133,10 @@ export function estimateCard(est, row, kind = 'doh') {
 }
 
 /** The dashed lines' own legend: five levels of one definition, apart from the series' ramp. */
-export function estimateLegend(est, {osm = false} = {}) {
+export function estimateLegend(est, {osm = false, bma = false} = {}) {
   if (!est) return '';
   const steps = LEVEL_FILLS.map((c, i) => `<span class="legend-level"><i style="--level:${c}" aria-hidden="true"></i><span class="data-number">${esc(levelTick(est.meta, i))}</span></span>`).join('');
-  return `<span class="legend-title">ค่าที่เติม (เส้นประ)</span><span class="legend-levels" title="ระดับของเส้นที่ไม่มียอดนับปีล่าสุด: ยอดนับปีก่อนหน้า หรือประมาณการที่ทดสอบย้อนแล้ว · LDS activity 5 ระดับ สีเดียวกันทั้งสองธีม">${steps}</span><span class="hint">รถ 4 ล้อขึ้นไปต่อวัน${osm ? ' · รวมระดับที่คาดของถนนใน OSM (ทดลอง)' : ''}</span>`;
+  return `<span class="legend-title">ค่าที่เติม (เส้นประ)</span><span class="legend-levels" title="${bma ? 'ระดับของแนวที่ไม่มียอดนับ: ประมาณการที่ทดสอบย้อนแล้ว · LDS activity 5 ระดับ สีเดียวกันทั้งสองธีม' : 'ระดับของเส้นที่ไม่มียอดนับปีล่าสุด: ยอดนับปีก่อนหน้า หรือประมาณการที่ทดสอบย้อนแล้ว · LDS activity 5 ระดับ สีเดียวกันทั้งสองธีม'}">${steps}</span><span class="hint">${bma ? 'คันใน 12 ชม. ไม่นับจักรยานยนต์' : 'รถ 4 ล้อขึ้นไปต่อวัน'}${osm ? ' · รวมระดับที่คาดของถนนใน OSM (ทดลอง)' : ''}</span>`;
 }
 
 /** How many lines the layer fills, for the layer menu: carried counts and estimates of the agencies it may show. */

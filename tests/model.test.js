@@ -31,7 +31,7 @@ test('codes and dates read the way the panels write them', () => {
   assert.equal(kindOf('BMAMAP:1:42'), 'bma');
   assert.equal(kindOf('PTYOSM:pattaya-tai'), 'pty');
   assert.equal(nameKey('ถ. พหลโยธิน (ช่วง 1)'), 'พหลโยธินช่วง1', 'the page groups BMA lines by the build\'s name key');
-  assert.deepEqual([...SERIES], ['doh', 'drr', 'exat']);
+  assert.deepEqual([...SERIES], ['doh', 'drr', 'exat', 'bma']);
   assert.equal(routeKeyOf({kind: 'doh', routeCode: '0007', id: 'x'}), 'DOH:0007');
   assert.equal(routeKeyOf({kind: 'exat', routeCode: '1', id: 'ROADOBS:EXAT:TFC:1'}), 'EXAT:1');
   assert.equal(thaiDate('2026-12-04'), '4 ธ.ค. 2569');

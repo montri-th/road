@@ -158,8 +158,8 @@ export function installRoadLines(map, features, {beforeId, onSelect, onHover, at
     layout: {'line-cap': 'round', 'line-join': 'round'},
     paint: {'line-color': colour(), 'line-width': widthAt(), 'line-opacity': 0.95}}, beforeId);
   // Outside the focused route the traffic line goes quiet with its road (the comparison stays inside the focus).
-  // Feature keys of the series: DOH vd/fd, DRR vr/fr, EXAT ve/fe (value / LUT fill).
-  const KEYS = {doh: ['vd', 'fd'], drr: ['vr', 'fr'], exat: ['ve', 'fe']};
+  // Feature keys of the series: DOH vd/fd, DRR vr/fr, EXAT ve/fe, Bangkok's counts vb/fb (value / LUT fill).
+  const KEYS = {doh: ['vd', 'fd'], drr: ['vr', 'fr'], exat: ['ve', 'fe'], bma: ['vb', 'fb']};
   const keysOf = series => KEYS[series] || KEYS.doh;
   const trafficFill = series => ['case', ['boolean', ['feature-state', 'quiet'], false], quiet(), ['get', keysOf(series)[1]]];
   // The traffic line keeps its LUT HEX; a casing in the marker ink keeps its pale end readable on both themes (LDS:
@@ -335,8 +335,8 @@ export function installReportLayer(map, {beforeId, onPick} = {}) {
 }
 
 /**
- * The BMA intersections surveyed by สจส. (traffic plan T-34): a plus sign per intersection whose file coordinate reads as
- * a point, a ring on the one open in the panel. Points only: a road's count at an intersection is never drawn on a line.
+ * The places surveyed by สจส. (traffic plan T-34; every monthly file since 0.9.0): a plus sign per place, a ring on the one
+ * open in the panel. The counts themselves are drawn on the road lines as a series of their own (js/bma-counts.js).
  */
 export function installJunctionLayer(map, {beforeId, onPick} = {}) {
   const ink = () => cssVar('--map-marker-stroke', '#182327');
