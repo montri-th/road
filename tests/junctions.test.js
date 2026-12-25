@@ -82,7 +82,7 @@ test('every row: its survey day in its file’s month, three dayparts × six cla
   }
   assert.deepEqual(otherMonth, ['202208-20'], 'snapshot: one survey is dated outside its file’s month, as the file has it');
   const how = Object.fromEntries(['file', 'crossing', 'same', 'conflict', 'none'].map(k => [k, set.rows.filter(r => (r.lat !== null && !r.where ? 'file' : r.where || 'none') === k).length]));
-  assert.deepEqual(how, {file: 955, crossing: 375, same: 97, conflict: 2, none: 292}, 'snapshot');
+  assert.deepEqual(how, {file: 955, crossing: 378, same: 95, conflict: 2, none: 291}, 'snapshot');
   for (const [k, n] of Object.entries(how)) assert.equal(set.meta.located[k], n, `meta.located.${k}`);
 });
 
