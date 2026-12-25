@@ -219,7 +219,7 @@ export function countNearLine(points = [], parts = [], radiusM = 200) {
 }
 
 export const safeURL = value => {
-  try { const u = new URL(value); return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : ''; } catch { return ''; }
+  try { const u = new URL(value); return (u.protocol === 'https:' || u.protocol === 'http:') && !/(^|\.)github(usercontent)?\.com$/.test(u.hostname) ? u.href : ''; } catch { return ''; }
 };
 
 /** Thai date for an ISO date: '2026-12-04' → '4 ธ.ค. 2569'. */
