@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CityMETER Road 0.4.1 · the OpenStreetMap roads of classes C1–C5 that do NOT run along an agency line of the demo.
 
-Owner 2026-12-05 11:23 (VERBATIM “ทำข้อ 2”, on Claude's option 2 of 10:5x): the grey OSM context of 0.4.0 drew every
+Owner 2026-12-05 11:23 (implement option 2 for the grey OSM layer, on Claude's option 2 of 10:5x): the grey OSM context of 0.4.0 drew every
 motor road of the basemap tiles, and 88–93% of the length of classes C1–C4 (56% of C5) runs within 25 m of a DOH,
 DRR or EXAT line the demo already draws, so one road showed twice and the grey line's “maintainer not known” was
 wrong for most major roads. The basemap tiles carry no way ids, so they cannot be thinned per road. This script

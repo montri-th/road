@@ -3,7 +3,7 @@
 
     python3 -I scripts/export-estimates-tabs.py --data data --out <estimates-tabs.xlsx>
 
-The research master keeps what the page shows (owner 2026-12-25: “update google sheet ให้ตรงกัน”). Three tabs, values only,
+The research master keeps what the page shows (owner 2026-12-25: bring the Google Sheet into line with the demo). Three tabs, values only,
 one header row each, written from data/estimates.json, data/road.json and scripts/drr-earlier-tables.json — never typed:
 
   31_TRAFFIC_ESTIMATES    one row per DOH or DRR line with no count of the series year: its tier, level, carried count or

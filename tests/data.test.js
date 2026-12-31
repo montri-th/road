@@ -107,7 +107,7 @@ test('grain: one drawn record per source observation, unique ids, sources never 
     assert.ok(data.meta.sources.some(x => x.id === 'SRC-ROAD-BMA-CPUD-MAP-20261204'), 'the BMA map is named as a source of the page');
     assert.equal(data.meta.bma.drawn + Object.values(data.meta.bma.held).reduce((a, b) => a + b, 0), data.meta.geometry.bma.features, 'every BMA map feature drawn or held for a stated reason');
   } else {
-    // 0.3.2 (owner 2026-12-05, “เอาลง”): the BMA map states no reuse terms, so none of its lines is published.
+    // 0.3.2 (owner 2026-12-05, remove the entire set of Bangkok road lines): the BMA map states no reuse terms, so none of its lines is published.
     assert.equal(by('bma'), 0, 'no BMA map line while the map is withheld');
     assert.equal(data.meta.geometry.bma, undefined, 'no BMA map file described');
     // 0.4.2: the path holds a placeholder with no line (Cloudflare Pages answers a removed path from an older deployment).

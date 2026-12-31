@@ -3,8 +3,8 @@
 
     python3 -I scripts/build-estimates.py --data data --doh-history <doh_aadt_2560_2567.csv>
 
-Owner, 2026-12-25 (VERBATIM): “พี่ช่วยเสนอแนวทางในการคาดการณ์ปริมาณจราจร ในเส้นถนนที่เรายังไม่มีข้อมูลจราจรตอนนี้ ให้ครบถ้วนทุกเส้นได้อย่างไร”
-and, on the proposal, “ปรับปรุงตามที่พี่เสนอ update google sheet ให้ตรงกัน แล้ว publish”.
+Owner, 2026-12-25: propose how to estimate traffic volumes for every road without counts
+and, on the proposal, implement the proposal, update Google Sheets to match, then publish.
 
 The page keeps every observed count as it is. This file adds, for the DOH and DRR lines that have none, the best value
 the evidence allows, on a ladder — and says which rung each value stands on:
