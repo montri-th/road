@@ -49,6 +49,8 @@ import {buildBreadcrumb, renderBreadcrumb, breadcrumbText} from './breadcrumb.js
 import {createCodec, createNavigator} from './shell/url.js';
 import {mapBudget, budgetPixelRatio, reloadOnContextLoss} from './shell/maplibre-guard.js';
 import {pageTitle} from './shell/title.js';
+import {installFinder} from './shell/finder.js';
+import * as FIND from './find.js';
 import {createMarket} from './shell/market.js';
 import {pageFreshness} from './shell/fresh-line.js';
 import {FAMILIES, inkFor} from './scales.js';
@@ -1843,6 +1845,8 @@ async function init() {
     try { $('theme').value = localStorage.getItem('citymeter-road-theme') || 'auto'; } catch {}
     applyTheme();
     wireEvents();
+    // A name typed opens what it names (js/shell/finder.js; the names of this page: js/find.js).
+    state.finder = installFinder({register: FIND, context: async () => { const junctions = await fetchJSON('data/bma-intersections.json').catch(() => null); return {routeNames: state.data.routeNames, sections: state.sections, junctions: junctions?.rows || [], provinceName: code => (state.provinces?.features || []).filter(f => (f.id || f.properties.code) === code).flatMap(f => [f.properties.name, f.properties.nameEn])}; }});
     update();
     if (state.panel.mode !== 'overview') openMobilePanel();
     state.ready = true;
