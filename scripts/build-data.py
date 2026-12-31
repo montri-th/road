@@ -13,7 +13,7 @@ Inputs (all read-only, none published):
             SRC-ROAD-DOH-CL2568-20261111), Road_DRR_FY2569_20261203.geojson.gz and Road_EXAT_MOT_20261203.geojson.gz
             (16_NETWORK_FILES, SHA-256 checked against the sheet).
   --logos   agency marks from the research team's Agency_Logos folder (17_AGENCIES logo_sha256 checked).
-  --raw     0.3.0 (owner 2026-12-04: “ทำไม ไม่มีถนนในความดูแลของกทมเลย ทำให้มีได้มั้ย … ตัวเลขปริมาณจราจร … มีไม่ครบ”):
+  --raw     0.3.0 (owner 2026-12-04: add missing Bangkok roads and address incomplete traffic counts):
             the agency files behind three 07_SOURCES rows, fetched from the agencies on 2026-12-04 —
             Bangkok_Official_Road_Map_Lines_20261204.geojson.gz (SRC-ROAD-BMA-CPUD-MAP-20261204: the three layers of
             cpudgiapp.bangkok.go.th ROAD/ROAD_BMA/MapServer, outSR 4326, 11,100 features), doh-aadt-2568.csv
@@ -80,7 +80,7 @@ LINE_FILES = {
 RAW_FILES = {
     'bma': ('Bangkok_Official_Road_Map_Lines_20261204.geojson.gz', 'SRC-ROAD-BMA-CPUD-MAP-20261204'),
     'doh_aadt': ('doh-aadt-2568.csv', 'SRC-ROAD-DOH-AADT2568-20261204'),
-    # 0.4.0 (owner 2026-12-05, “ทำเลย” on downloading the DRR table named FY2570): the series reads the DRR's newest table;
+    # 0.4.0 (owner 2026-12-05, approved proceeding immediately on downloading the DRR table named FY2570): the series reads the DRR's newest table;
     # the FY2569 table stays an input, the comparison the page states beside the series (meta.series.drr.previous).
     'drr_aadt': ('2570_traffic_aadt_drr.csv', 'SRC-ROAD-DRR-AADT2570-20261205'),
     'drr_aadt_prev': ('drr-aadt-2569.csv', 'SRC-ROAD-DRR-AADT2569-20261204'),
@@ -105,7 +105,7 @@ ATTACHED = {
 PATTAYA_OSM = 'pattaya-osm-lines-20261204.json'
 # T-35 (traffic plan v1.5): Pattaya City's counts per intersection and month, 2567–2568 (Pattaya Data Platform, Open Data
 # Common), one of the files attached for 29_TRAFFIC_SOURCES (its SHA-256 from Pattaya_Road_SHA256_20261204.txt). A zero is
-# a month not counted (owner 2026-12-06 00:15, VERBATIM “แปลว่าไม่ได้นับ”; plan D-07, F-21): written null with that reason,
+# a month not counted (owner 2026-12-06 00:15 zero means no count was taken; plan D-07, F-21): written null with that reason,
 # never 0. Years are CE in the file (2567 → 2024), as js/temporal.js reads them.
 PATTAYA_TRAFFIC = ('Pattaya_Road_TrafficCombined_20261204.csv', 'ae850f9b224ccde1356d6d94e36e92a8be0d6ec6b81727be42bdc85d83bcc255')
 PATTAYA_TRAFFIC_SOURCE = {
@@ -147,7 +147,7 @@ PATTAYA_UNITS = {'เมืองพัทยา', 'สำนักช่าง'
 # A Pattaya line that runs along an agency line (DOH, DRR, EXAT) for at least this share of its length within
 # PATTAYA_NEAR_M metres is not drawn as a city road (it would draw one road twice under two maintainers).
 PATTAYA_NEAR_M, PATTAYA_OVERLAP_MAX = 25, 0.5
-# Local registers drawn from OSM by name (0.4.0, pilot; owner 2026-12-05, VERBATIM “ทำเลย” on “จะใช้วิธีจับชื่อกับ
+# Local registers drawn from OSM by name (0.4.0, pilot; owner 2026-12-05 approved proceeding immediately on “จะใช้วิธีจับชื่อกับ
 # OpenStreetMap กับถนนเทศบาลหรือไม่ โดยนำร่อง 4 แห่งก่อน”): the four municipalities with the most register rows.
 # DLA code → the agency id of their rows in 02_ROAD_RECORDS. Outlines: CityMETER production MUNICIPALITY (via the
 # Administrative Area demo's frames, simplified 20 m); ways: scripts/extract-municipal-osm.py.
@@ -156,7 +156,7 @@ LAO_PILOT = {'03120102': 'AGENCY:TH:DLA:3120102', '03400102': 'AGENCY:TH:KHON-KA
 LAO_FILES = {'boundary': ('municipal-pilot-boundaries-20261205.geojson', '47dfd18c0134b43d86c456a2a4b143aa91d0116d563eb4e58075097ac69cf6b3'),
              'ways': ('municipal-osm-ways-20261205.json', '6a6cb238f0697a2c58d2ff99e7be61673a7941a2654ade1046673609862ba34d')}
 LAO_OSM_SOURCE_ID = 'SRC-ROAD-OSM-LAO-PILOT-20261124'
-# Grey OSM context without duplicates (0.4.1; owner 2026-12-05 11:23, VERBATIM “ทำข้อ 2”): classes C1–C5 come from our
+# Grey OSM context without duplicates (0.4.1; owner 2026-12-05 11:23 implement option 2 for the grey OSM layer): classes C1–C5 come from our
 # own extract, without every way that runs along an agency line (measured by scripts/extract-osm-context.py) and every
 # way the build draws as a municipal or Pattaya register road; C6 stays on the basemap tiles (about 3% along an agency
 # line, measured on a 1-in-20 sample of ways on 2026-12-05).
@@ -176,11 +176,10 @@ EXAT_SYSTEM_OF = {'เฉลิมมหานคร': '1', 'ศรีรัช'
 # BMA's. In layer 1 a line whose ประเภทถนน is “ส่วนบุคคล” (private) is not drawn as a road BMA maintains.
 BMA_LAYERS = {0: 'สำนักการโยธา', 1: 'สำนักงานเขต'}
 BMA_PRIVATE = {'ส่วนบุคคล'}
-# 0.3.2–0.4.2 (owner 2026-12-05 09:10, VERBATIM: “เอาลง”): the BMA map portal states no reuse terms, and the research
+# 0.3.2–0.4.2 (owner 2026-12-05 09:10: remove the entire set of Bangkok road lines): the BMA map portal states no reuse terms, and the research
 # master's rights rule (MCP_SPATIAL_POLICY rights_gate) does not let public access stand for permission, so the lines
 # were off the page while a letter to the agency was drafted.
-# 0.5.0 (owner 2026-12-05 23:32, VERBATIM: “… ถ้าขออนุมัติใช้ข้อมูลเฉยๆคือไม่ต้องขอ ใช้ได้เลย ผมอนุมัติ เพราะเค้าเป็นข้อมูล
-# เปิดอยู่แล้ว …”): the owner holds that the map is open data and approves its use without asking; the letter is not
+# 0.5.0 (owner 2026-12-05 23:32: approved immediate use of open data without a separate request solely for permission): the owner holds that the map is open data and approves its use without asking; the letter is not
 # sent. The lines are back with the agency named as their source, and they come off again if the agency asks
 # (DATA_METHOD.md §11). The withheld branch stays for that case.
 BMA_MAP_PUBLISHED = True
@@ -209,8 +208,7 @@ LOGO_FILES = {
     'AGENCY:TH:DLA': ('dla.png', 'agency_direct_mark'),
 }
 LOGO_DISPLAY_PX = 160
-# Every mark close to 1:1 (owner 2026-12-06 00:24, VERBATIM: “โลโก้การทางพิเศษ และหน่วยงานอื่นๆ ให้ใช้ version ที่ proportion
-# ใกล้เคียง 1:1 เวลาจัดหน้าจะได้ alignment เดียวกัน”), so every name beside a mark starts on the same line. EXAT's official file is
+# Every mark close to 1:1 (owner 2026-12-06 00:24: choose nearly 1:1 logo variants for the Expressway Authority and other agencies to align them consistently), so every name beside a mark starts on the same line. EXAT's official file is
 # horizontal (viewBox 240 × 60): its emblem lockup — the road mark with “EXAT” and the small Thai name under it, ink at
 # x 1.0–60.25 and y 4.5–55.75 (measured rendering the file at 4×) — stands left of the wordmark, five groups whose paths all
 # start at x ≥ 67. The build drops those groups and frames the lockup in a square viewBox; shapes and colours stay the
@@ -673,7 +671,7 @@ def main():
     prov_by_name = {f['properties']['name']: f['properties']['code'] for f in prov_fc['features']}
     tree = STRtree(prov_geoms)
 
-    # Every province a drawn line passes through (owner 2026-12-04, “ทำตามที่เสนอได้เลย”: a province view shows every road
+    # Every province a drawn line passes through (owner 2026-12-04, approved the proposed province matching method: a province view shows every road
     # that passes through it, not only the roads whose halfway point lies in it). A province counts when at least
     # PASS_MIN_M of the simplified line lies inside its outline, so a line that only touches a border of the simplified
     # outlines is not counted there; the halfway province always counts. Longest stretch first.
@@ -839,7 +837,7 @@ def main():
     report['bma'] = dict(bma_counts)
 
     # ---------- Pattaya City (0.3.0) ----------
-    # Owner 2026-12-04: “ของเมืองพัทยาด้วย”. Pattaya City publishes no local-road register and no road lines (the
+    # Owner 2026-12-04: include Pattaya roads too. Pattaya City publishes no local-road register and no road lines (the
     # summary rows of 28_PATTAYA_ROADS, checked 2026-12-04: its GIS report names a ROAD layer of 3,607 lines that is
     # not downloadable). The evidence rows name roads two ways: works Pattaya City or its สำนักช่าง procured or
     # budgeted (responsible_agency given: the city maintains them, as far as those documents show) and roads listed in
@@ -1175,7 +1173,7 @@ def main():
     route_rows.sort(key=lambda r: (TYPE_ORDER.index(r['t']) if r['t'] in TYPE_ORDER else 99, r['k'], r['code']))
 
     # ---------- traffic series: the agencies' full tables (0.3.0) ----------
-    # Owner 2026-12-04: “ตัวเลขปริมาณจราจรดูดีนะในกราฟ แต่มีไม่ครบทุกเส้นถนน”. 0.1–0.2 read the research team's
+    # Owner 2026-12-04: traffic charts look good but counts are missing for some roads. 0.1–0.2 read the research team's
     # top-100 picks (26_TRAFFIC_PRIORITY); 0.3.0 reads every row of the two agency tables the sheet names
     # (07_SOURCES, SHA-256 checked) and joins them to the drawn lines here (a display join, labelled):
     #   DOH 2568 — a survey station joins the control-section line with the same route and section codes whose

@@ -1812,7 +1812,7 @@ function partial(key) {
 
 async function init() {
   try {
-    // The BMA map's lines (data/lines-bma.json) were withheld in 0.3.2–0.4.2 (owner 2026-12-05 09:10, “เอาลง”) and are
+    // The BMA map's lines (data/lines-bma.json) were withheld in 0.3.2–0.4.2 (owner 2026-12-05 09:10, remove the entire set of Bangkok road lines) and are
     // back from 0.5.0 (owner 23:32: open data, used without asking); while withheld the build writes a placeholder
     // with no line (BMA_MAP_PUBLISHED), which adds nothing to the map.
     const resources = ['data/road.json', 'data/lines-doh.json', 'data/lines-drr.json', 'data/lines-exat.json', 'data/provinces.geojson', 'data/agency-logos.json', 'data/lines-pty.json', 'data/lines-lao.json', 'data/lines-bma.json', BMA_TRAFFIC_URL];

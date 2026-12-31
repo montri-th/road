@@ -30,8 +30,7 @@ export const OSM_MAJOR_HIT = 'osm-road-context-major-hit';
 /** 0.8.0: the expected level of a C1–C5 context road (data/estimates.json, tier 4), experimental and off by default. */
 export const OSM_ESTIMATE_LAYER = 'osm-road-estimate';
 /**
- * Roads of OpenStreetMap as context (0.4.0; owner 2026-12-05: “ถนนใน OSM แบบที่เราใช้นำมาทำ RoadDNA สามารถนำมาแสดงร่วมได้
- * หรือไม่ ถ้ายังจับคู่หน่วยงานดูแลไม่ได้ก็ไม่เป็นไร”): every motor road of the basemap's own OSM tiles (OpenFreeMap,
+ * Roads of OpenStreetMap as context (0.4.0; owner 2026-12-05: consider displaying RoadDNA-style OpenStreetMap roads even where the responsible agency remains unmatched): every motor road of the basemap's own OSM tiles (OpenFreeMap,
  * OpenMapTiles `transportation`), drawn quiet under the agencies' lines, by RoadDNA's road classes (production web-v3
  * dataset-roadDna: C1 motorway · C2 trunk · C3 primary · C4 secondary · C5 tertiary · C6 local/other). A context line
  * carries no maintainer, no value and no count; it is never added to any number on the page.
@@ -40,7 +39,7 @@ export const OSM_CLASS = Object.freeze({motorway: 'C1', trunk: 'C2', primary: 'C
 /** Classes the basemap tiles still draw once the deduplicated C1–C5 file (data/lines-osm.json, 0.4.1) is in. */
 const TILE_ONLY = ['minor', 'service'];
 /**
- * 0.4.1 (owner 2026-12-05, “ทำข้อ 2”): 88–93% of the OSM length of C1–C4 (56% of C5) ran within 25 m of a line the
+ * 0.4.1 (owner 2026-12-05, implement option 2 for the grey OSM layer): 88–93% of the OSM length of C1–C4 (56% of C5) ran within 25 m of a line the
  * page already draws for DOH, DRR or EXAT, so one road showed twice and “maintainer not known” was wrong for most
  * major roads. The tiles carry no way ids and cannot be thinned per road; C1–C5 now come from our own extract without
  * those roads (`major`, a FeatureCollection from data/lines-osm.json), and the tiles keep C6 only. Without the file

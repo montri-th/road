@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CityMETER Road 0.4.0 · the named OpenStreetMap road ways inside the municipalities of the local-register pilot.
 
-Owner 2026-12-05 (VERBATIM: “ทำเลย”, on “จะใช้วิธีจับชื่อกับ OpenStreetMap กับถนนเทศบาลหรือไม่ โดยนำร่อง 4 แห่งก่อน”):
+Owner 2026-12-05: approved proceeding immediately, on “จะใช้วิธีจับชื่อกับ OpenStreetMap กับถนนเทศบาลหรือไม่ โดยนำร่อง 4 แห่งก่อน”):
 the roads a municipality lists in its own register (02_ROAD_RECORDS, no line of the agency) are drawn from the OSM
 way(s) that carry the same name inside that municipality. This script only extracts the candidates; the matching rules
 live in scripts/build-data.py (municipal pilot block) so every hold and match is counted in data/build-report.json.

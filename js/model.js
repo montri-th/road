@@ -20,7 +20,7 @@
  * (per drawn control-section line, the survey station with the highest count inside its chainage) and DRR FY2569 (per
  * route; every drawn line of the route reads the route's value). One series is read at a time.
  *
- * BMA (0.3.0, owner 2026-12-04 “ทำไม ไม่มีถนนในความดูแลของกทมเลย”): one record = one line of the BMA official road map
+ * BMA (0.3.0, owner 2026-12-04 why roads managed by Bangkok are missing): one record = one line of the BMA official road map
  * (สำนักการโยธา and สำนักงานเขต layers), a source observation of the map — never merged with the registry rows of
  * 02_ROAD_RECORDS. A BMA “route” is the lines of one road name (`nameKey`), a presentation group.
  */

@@ -3,7 +3,7 @@
 
     python3 -I scripts/build-bma-counts.py --raw <unpacked source archive> --data data [--out data]
 
-Sources (owner 2026-12-25 13:11, VERBATIM: “เพิ่ม sources ให้ครับ … ช่วยปรับปรุง web demo และ sheet และ publish”): the page
+Sources (owner 2026-12-25 13:11: use the additional sources to update the demo and sheet, then publish): the page
 traffic.bangkok.go.th/re_intersection/intersection/intersection.html — 53 monthly files (June 2565 – November 2569, June
 2569 is not on the page) and the river-bridge file of October 2567; the list of every survey of 2564 (015.pdf of the
 statistics page TrafficINFO/TrafficStat/eng.html, read by its printed totals); and three yearly books of the same department, whose

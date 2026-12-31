@@ -1,7 +1,7 @@
 /**
  * CityMETER · Road — Bangkok's own traffic counts on its roads (0.9.0). Pure: no DOM access, no map.
  *
- * Owner, 2026-12-25 13:11 (VERBATIM): “เพิ่ม sources ให้ครับ … ช่วยปรับปรุง web demo และ sheet และ publish”, with the
+ * Owner, 2026-12-25 13:11: use the additional sources to update the demo and sheet, then publish, with the
  * survey pages of สำนักการจราจรและขนส่ง กรุงเทพมหานคร (สจส.). data/bma-traffic.json (scripts/build-bma-counts.py, schema
  * citymeter-road-bma-traffic/1) reads them on the lines of the BMA road map and on the DRR's river bridges:
  *   counted   the vehicles of one survey day, 07.00–19.00, without motorcycles. A line shows one real survey with its

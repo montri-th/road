@@ -133,7 +133,7 @@ test('the plan’s contract states the per-day month index (D-09)', () => {
   assert.match(contract.seasonality, /ค่าของเดือน ÷ จำนวนวันของเดือนตามปฏิทิน/);
   assert.match(contract.seasonality, /ค่ารวม 12 เดือน ÷ จำนวนวันของปี/);
   assert.match(contract.seasonality, /\(D-09\)/);
-  assert.ok(plan.decision.ownerDecisions.some(d => d.id === 'D-09' && d.status === 'decided' && /ได้ครับ ลุย$/.test(d.ownerWords)));
+  assert.ok(plan.decision.ownerDecisions.some(d => d.id === 'D-09' && d.status === 'decided' && /^compare all three monthly views/.test(d.ownerAsked)));
 });
 
 test('helpers', () => {

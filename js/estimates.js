@@ -1,8 +1,7 @@
 /**
  * CityMETER · Road — the filled-in traffic layer (0.8.0). Pure: no DOM access, no map.
  *
- * Owner, 2026-12-25 (VERBATIM): “พี่ช่วยเสนอแนวทางในการคาดการณ์ปริมาณจราจร ในเส้นถนนที่เรายังไม่มีข้อมูลจราจรตอนนี้ ให้ครบถ้วนทุกเส้น
- * ได้อย่างไร” and, on the proposal, “ปรับปรุงตามที่พี่เสนอ update google sheet ให้ตรงกัน แล้ว publish”.
+ * Owner, 2026-12-25: propose how to estimate traffic volumes for every road without measured counts and, on the proposal, implement the proposal, update Google Sheets to match, then publish.
  *
  * data/estimates.json (scripts/build-estimates.py, schema citymeter-road-estimates/1) gives every DOH and DRR line with
  * no count of the series year one row, on a ladder the page never flattens:
