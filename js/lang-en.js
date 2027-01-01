@@ -370,6 +370,8 @@ export default {
     'จังหวัดบนแผนที่': 'Provinces on the map',
     'หมุดช่วงทางที่มีปริมาณจราจร ใช้ลูกศรเลือกหมุดถัดไป': 'Pins of records with a traffic count; use the arrows for the next pin',
     'กทพ./กระทรวงคมนาคม': 'EXAT / Ministry of Transport',
+    'ขอบเขตจังหวัด: OpenGISData-Thailand (CC BY 4.0) | แนวถนน: กรมทางหลวง · กรมทางหลวงชนบท · กทพ./กระทรวงคมนาคม · แผนที่ถนน กทม. · ถนนพัทยาและถนนในทะเบียนเทศบาล © OpenStreetMap contributors':
+      'Province outlines: OpenGISData-Thailand (CC BY 4.0) | Road lines: Department of Highways · Department of Rural Roads · EXAT / Ministry of Transport · BMA road map · Pattaya roads and roads of municipal registers © OpenStreetMap contributors',
     'แผนที่ถนน กทม.': 'BMA road map',
     'ถนนพัทยาและถนนในทะเบียนเทศบาล © OpenStreetMap contributors': 'Pattaya and municipal register roads © OpenStreetMap contributors',
     'เงื่อนไขการใช้': 'Terms of use',
